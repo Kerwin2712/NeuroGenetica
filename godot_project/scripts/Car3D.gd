@@ -51,6 +51,7 @@ var total_collisions: int = 0
 @onready var ray_right_far: RayCast3D = $Sensors/RayRightFar
 @onready var ball: RigidBody3D = $Ball
 @onready var ball_collision: CollisionShape3D = $Ball/CollisionShape3D
+@onready var collision_area: Area3D = $CollisionArea
 @onready var sports_car: Node3D = $"1980s Sports Car"
 @onready var ground_ray: RayCast3D = $"1980s Sports Car/RayCast3D"
 @onready var label_3d: Label3D = $Billboard/Label3D
@@ -58,6 +59,7 @@ var total_collisions: int = 0
 
 var debug_show_rays: bool = false
 var sphere_offset: Vector3 = Vector3(0.0, -0.381, 0.0)
+var impact_cooldowns: Dictionary = {}
 @export_range(5.0, 60.0, 1.0) var steering_angle: float = 23.0
 
 func _ready():
@@ -70,6 +72,8 @@ func _ready():
 	ball.max_contacts_reported = 8
 	if not ball.body_entered.is_connected(_on_ball_body_entered):
 		ball.body_entered.connect(_on_ball_body_entered)
+	if not collision_area.body_entered.is_connected(_on_collision_area_body_entered):
+		collision_area.body_entered.connect(_on_collision_area_body_entered)
 
 	update_label()
 
@@ -241,7 +245,21 @@ func read_sensors() -> PackedFloat32Array:
 	return inputs
 
 func _on_ball_body_entered(body: Node3D):
+	register_body_impact(body)
+	if ball.linear_velocity.length() > 2.0:
+		ball.linear_velocity *= 0.4
+
+func _on_collision_area_body_entered(body: Node3D):
+	register_body_impact(body)
+
+func register_body_impact(body: Node3D):
+	if body == ball:
+		return
+
 	var other_car = body.get_parent() as Car3D
+	if other_car and other_car != self and car_id > other_car.car_id:
+		return
+
 	var impact_velocity = ball.linear_velocity
 	impact_velocity.y = 0.0
 	if body is RigidBody3D:
@@ -252,10 +270,15 @@ func _on_ball_body_entered(body: Node3D):
 	if impact_speed <= 2.0:
 		return
 
+	var body_id = body.get_instance_id()
+	var now = Time.get_ticks_msec()
+	if now < int(impact_cooldowns.get(body_id, 0)):
+		return
+	impact_cooldowns[body_id] = now + 500
+
 	total_collisions += 1
 	var damage = (impact_speed * 1.4) + 3.0
 	take_damage(damage)
-	ball.linear_velocity *= 0.4
 	if other_car and other_car != self:
 		other_car.take_damage(damage * 0.7)
 

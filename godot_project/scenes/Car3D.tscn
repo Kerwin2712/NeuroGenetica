@@ -4,7 +4,6 @@
 [ext_resource type="PackedScene" uid="uid://0tf8vk1ced4" path="res://1980s-sports-car.blend" id="2_sports_car"]
 
 [sub_resource type="PhysicsMaterial" id="PhysicsMaterial_4hvwc"]
-bounce = 0.0
 
 [sub_resource type="SphereShape3D" id="SphereShape3D_36vhj"]
 radius = 1.0
@@ -12,6 +11,9 @@ radius = 1.0
 [sub_resource type="SphereMesh" id="SphereMesh_36vhj"]
 radius = 1.0
 height = 2.0
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_CollisionArea"]
+size = Vector3(1.5784363, 0.6859131, 4.258728)
 
 [node name="Car3D" type="CharacterBody3D" unique_id=1695643709]
 collision_mask = 3
@@ -23,7 +25,6 @@ top_level = true
 visible = false
 collision_mask = 3
 physics_material_override = SubResource("PhysicsMaterial_4hvwc")
-gravity_scale = 1.0
 angular_damp = 5.0
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="Ball" unique_id=761924954]
@@ -34,8 +35,17 @@ shape = SubResource("SphereShape3D_36vhj")
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.60973716, 0)
 mesh = SubResource("SphereMesh_36vhj")
 
+[node name="CollisionArea" type="Area3D" parent="." unique_id=279318246]
+transform = Transform3D(1, 0, 0, 0, 0.8, 0, 0, 0, 1, 0, 0, 0)
+collision_layer = 0
+collision_mask = 3
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="CollisionArea" unique_id=1917200383]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.018087804, 0.5240708, -0.063079834)
+shape = SubResource("BoxShape3D_CollisionArea")
+
 [node name="1980s Sports Car" parent="." unique_id=1878714327 instance=ExtResource("2_sports_car")]
-transform = Transform3D(-0.9998784, 0, 0.015595431, 0, 1, 0, -0.015595431, 0, -0.9998784, 0, 0, 0)
+transform = Transform3D(-1.0693545, 0, 0.015578529, 0, 1, 0, -0.016679073, 0, -0.99879473, 0, 0, 0)
 
 [node name="RayCast3D" type="RayCast3D" parent="1980s Sports Car" unique_id=727669115]
 target_position = Vector3(0, -2.5, 0)
