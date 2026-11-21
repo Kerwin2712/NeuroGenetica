@@ -1,0 +1,417 @@
+[gd_scene load_steps=11 format=3]
+
+[ext_resource type="Script" path="res://scripts/SimulationManager3D.gd" id="1_sim3d"]
+[ext_resource type="Script" path="res://scripts/CameraRig3D.gd" id="3_camrig3d"]
+
+[sub_resource type="Environment" id="Environment_main"]
+background_mode = 1
+background_color = Color(0.15, 0.18, 0.22, 1)
+ambient_light_source = 2
+ambient_light_color = Color(0.45, 0.48, 0.52, 1)
+tonemap_mode = 2
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_grass"]
+albedo_color = Color(0.09, 0.32, 0.14, 1)
+roughness = 0.9
+
+[sub_resource type="PlaneMesh" id="PlaneMesh_ground"]
+material = SubResource("StandardMaterial3D_grass")
+size = Vector2(1600, 1400)
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_hud"]
+bg_color = Color(0.06, 0.08, 0.12, 0.88)
+corner_radius_top_left = 8
+corner_radius_top_right = 8
+corner_radius_bottom_right = 8
+corner_radius_bottom_left = 8
+content_margin_left = 12.0
+content_margin_top = 10.0
+content_margin_right = 12.0
+content_margin_bottom = 10.0
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_hp"]
+bg_color = Color(0.1, 0.75, 0.25, 1)
+corner_radius_top_left = 4
+corner_radius_top_right = 4
+corner_radius_bottom_right = 4
+corner_radius_bottom_left = 4
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_menu"]
+bg_color = Color(0.05, 0.07, 0.11, 0.96)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.2, 0.45, 0.75, 0.6)
+corner_radius_top_left = 14
+corner_radius_top_right = 14
+corner_radius_bottom_right = 14
+corner_radius_bottom_left = 14
+content_margin_left = 26.0
+content_margin_top = 22.0
+content_margin_right = 26.0
+content_margin_bottom = 22.0
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_traffic"]
+bg_color = Color(0.08, 0.09, 0.13, 0.95)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.3, 0.4, 0.5, 0.7)
+corner_radius_top_left = 12
+corner_radius_top_right = 12
+corner_radius_bottom_right = 12
+corner_radius_bottom_left = 12
+content_margin_left = 20.0
+content_margin_top = 10.0
+content_margin_right = 20.0
+content_margin_bottom = 12.0
+
+[node name="Race3D" type="Node3D"]
+script = ExtResource("1_sim3d")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment_main")
+
+[node name="DirectionalLight3D" type="DirectionalLight3D" parent="."]
+transform = Transform3D(0.707107, -0.45452, 0.541675, 0, 0.766044, 0.642788, -0.707107, -0.45452, 0.541675, 0, 40, 0)
+light_color = Color(1, 0.97, 0.9, 1)
+light_energy = 1.2
+shadow_enabled = true
+
+[node name="Ground" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.01, 0)
+mesh = SubResource("PlaneMesh_ground")
+
+[node name="TrackSlot" type="Node3D" parent="."]
+
+[node name="CameraRig3D" type="Camera3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 0.258819, 0.965926, 0, -0.965926, 0.258819, 0, 26, 0)
+current = true
+fov = 65.0
+script = ExtResource("3_camrig3d")
+
+[node name="CanvasLayer" type="CanvasLayer" parent="."]
+
+[node name="HUD" type="Control" parent="CanvasLayer"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="TopModeBanner" type="PanelContainer" parent="CanvasLayer/HUD"]
+layout_mode = 1
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -340.0
+offset_top = 14.0
+offset_right = 340.0
+offset_bottom = 48.0
+grow_horizontal = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_hud")
+
+[node name="ModeLabel" type="Label" parent="CanvasLayer/HUD/TopModeBanner"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 13
+horizontal_alignment = 1
+vertical_alignment = 1
+text = "🏆 MODO COPA: Tú vs IAs (WASD para conducir) | [ESC]: Menú Principal"
+
+[node name="TrafficLightPanel" type="PanelContainer" parent="CanvasLayer/HUD"]
+visible = false
+layout_mode = 1
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -140.0
+offset_top = 58.0
+offset_right = 140.0
+offset_bottom = 150.0
+grow_horizontal = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_traffic")
+
+[node name="VBox" type="VBoxContainer" parent="CanvasLayer/HUD/TrafficLightPanel"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="LightsHBox" type="HBoxContainer" parent="CanvasLayer/HUD/TrafficLightPanel/VBox"]
+layout_mode = 2
+alignment = 1
+theme_override_constants/separation = 16
+
+[node name="Light1" type="ColorRect" parent="CanvasLayer/HUD/TrafficLightPanel/VBox/LightsHBox"]
+custom_minimum_size = Vector2(34, 34)
+layout_mode = 2
+color = Color(0.15, 0.15, 0.15, 1)
+
+[node name="Light2" type="ColorRect" parent="CanvasLayer/HUD/TrafficLightPanel/VBox/LightsHBox"]
+custom_minimum_size = Vector2(34, 34)
+layout_mode = 2
+color = Color(0.15, 0.15, 0.15, 1)
+
+[node name="Light3" type="ColorRect" parent="CanvasLayer/HUD/TrafficLightPanel/VBox/LightsHBox"]
+custom_minimum_size = Vector2(34, 34)
+layout_mode = 2
+color = Color(0.15, 0.15, 0.15, 1)
+
+[node name="CountdownLabel" type="Label" parent="CanvasLayer/HUD/TrafficLightPanel/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+horizontal_alignment = 1
+text = "¡PREPARADOS!"
+
+[node name="LeftPanel" type="PanelContainer" parent="CanvasLayer/HUD"]
+layout_mode = 0
+offset_left = 16.0
+offset_top = 16.0
+offset_right = 290.0
+offset_bottom = 125.0
+theme_override_styles/panel = SubResource("StyleBoxFlat_hud")
+
+[node name="VBox" type="VBoxContainer" parent="CanvasLayer/HUD/LeftPanel"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="RoundLabel" type="Label" parent="CanvasLayer/HUD/LeftPanel/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 15
+text = "🏆 Modo Copa - Ronda 1"
+
+[node name="AliveLabel" type="Label" parent="CanvasLayer/HUD/LeftPanel/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 14
+text = "🏎️ Autos en Pista: 10 / 10"
+
+[node name="SpeedLabel" type="Label" parent="CanvasLayer/HUD/LeftPanel/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.9, 0.85, 0.2, 1)
+theme_override_font_sizes/font_size = 13
+text = "⚡ Simulación: 1x [Espacio]"
+
+[node name="TeamLabel" type="Label" parent="CanvasLayer/HUD/LeftPanel/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.4, 0.85, 1, 1)
+theme_override_font_sizes/font_size = 12
+text = "🤖 Rival: Escudería GT Pro"
+
+[node name="RightPanel" type="PanelContainer" parent="CanvasLayer/HUD"]
+layout_mode = 1
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -340.0
+offset_top = 16.0
+offset_right = -16.0
+offset_bottom = 165.0
+grow_horizontal = 0
+theme_override_styles/panel = SubResource("StyleBoxFlat_hud")
+
+[node name="VBox" type="VBoxContainer" parent="CanvasLayer/HUD/RightPanel"]
+layout_mode = 2
+theme_override_constants/separation = 5
+
+[node name="CarNameLabel" type="Label" parent="CanvasLayer/HUD/RightPanel/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 16
+text = "🎯 Auto: TÚ (Jugador 1)"
+
+[node name="CarModeLabel" type="Label" parent="CanvasLayer/HUD/RightPanel/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 13
+text = "🎮 [TÚ: WASD o Flechas]"
+
+[node name="HpLabel" type="Label" parent="CanvasLayer/HUD/RightPanel/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 12
+text = "Energía / Resistencia:"
+
+[node name="HpBar" type="ProgressBar" parent="CanvasLayer/HUD/RightPanel/VBox"]
+custom_minimum_size = Vector2(0, 16)
+layout_mode = 2
+theme_override_styles/fill = SubResource("StyleBoxFlat_hp")
+value = 100.0
+
+[node name="SpeedLabel" type="Label" parent="CanvasLayer/HUD/RightPanel/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 13
+text = "Velocidad: 0 km/h | Vuelta: 0/2"
+
+[node name="CamModeLabel" type="Label" parent="CanvasLayer/HUD/RightPanel/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.4, 0.8, 1, 1)
+theme_override_font_sizes/font_size = 13
+text = "🎮 Vista GTA Cenital [Tecla V]"
+
+[node name="BottomPanel" type="PanelContainer" parent="CanvasLayer/HUD"]
+layout_mode = 1
+anchors_preset = 2
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_left = 16.0
+offset_top = -180.0
+offset_right = 310.0
+offset_bottom = -16.0
+grow_vertical = 0
+theme_override_styles/panel = SubResource("StyleBoxFlat_hud")
+
+[node name="LeaderboardLabel" type="Label" parent="CanvasLayer/HUD/BottomPanel"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 12
+text = "🏁 POSICIONES EN VIVO:
+1º Auto #1 (100% HP)
+2º Auto #2 (100% HP)
+3º Auto #3 (100% HP)"
+
+[node name="HelpPanel" type="PanelContainer" parent="CanvasLayer/HUD"]
+layout_mode = 1
+anchors_preset = 3
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -460.0
+offset_top = -78.0
+offset_right = -16.0
+offset_bottom = -16.0
+grow_horizontal = 0
+grow_vertical = 0
+theme_override_styles/panel = SubResource("StyleBoxFlat_hud")
+
+[node name="HelpLabel" type="Label" parent="CanvasLayer/HUD/HelpPanel"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.85, 0.88, 0.92, 0.9)
+theme_override_font_sizes/font_size = 11
+text = "🎮 [WASD]: Conducir  |  [TAB]: Modo Espectador  |  [ESC]: Menú
+💾 [G]: Guardar Generación  |  [I]: Telemetría  |  [V]: Cámara"
+
+[node name="ToastBanner" type="PanelContainer" parent="CanvasLayer/HUD"]
+visible = false
+layout_mode = 1
+anchors_preset = 7
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -320.0
+offset_top = -65.0
+offset_right = 320.0
+offset_bottom = -22.0
+grow_horizontal = 2
+grow_vertical = 0
+theme_override_styles/panel = SubResource("StyleBoxFlat_hud")
+
+[node name="ToastLabel" type="Label" parent="CanvasLayer/HUD/ToastBanner"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.9, 0.3, 1)
+theme_override_font_sizes/font_size = 13
+horizontal_alignment = 1
+vertical_alignment = 1
+text = "Aviso del sistema"
+
+[node name="TelemetryWindow" type="PanelContainer" parent="CanvasLayer/HUD"]
+visible = false
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -380.0
+offset_top = -200.0
+offset_right = 380.0
+offset_bottom = 200.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_hud")
+
+[node name="VBox" type="VBoxContainer" parent="CanvasLayer/HUD/TelemetryWindow"]
+layout_mode = 2
+
+[node name="Scroll" type="ScrollContainer" parent="CanvasLayer/HUD/TelemetryWindow/VBox"]
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="Text" type="RichTextLabel" parent="CanvasLayer/HUD/TelemetryWindow/VBox/Scroll"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+bbcode_enabled = true
+text = "Telemetría..."
+
+[node name="ResultsPanel" type="PanelContainer" parent="CanvasLayer/HUD"]
+visible = false
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -340.0
+offset_top = -230.0
+offset_right = 340.0
+offset_bottom = 230.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_menu")
+
+[node name="VBox" type="VBoxContainer" parent="CanvasLayer/HUD/ResultsPanel"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="TitleLabel" type="Label" parent="CanvasLayer/HUD/ResultsPanel/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.85, 0.2, 1)
+theme_override_font_sizes/font_size = 24
+horizontal_alignment = 1
+text = "🏆 ¡¡VICTORIA ÉPICA!!"
+
+[node name="SubtitleLabel" type="Label" parent="CanvasLayer/HUD/ResultsPanel/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.8, 0.85, 0.9, 1)
+theme_override_font_sizes/font_size = 14
+horizontal_alignment = 1
+text = "Resultados oficiales de la Ronda 1"
+
+[node name="HSeparator" type="HSeparator" parent="CanvasLayer/HUD/ResultsPanel/VBox"]
+layout_mode = 2
+
+[node name="Scroll" type="ScrollContainer" parent="CanvasLayer/HUD/ResultsPanel/VBox"]
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="TableText" type="RichTextLabel" parent="CanvasLayer/HUD/ResultsPanel/VBox/Scroll"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+bbcode_enabled = true
+text = "Resultados..."
+
+[node name="ButtonsHBox" type="HBoxContainer" parent="CanvasLayer/HUD/ResultsPanel/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="BtnNextRound" type="Button" parent="CanvasLayer/HUD/ResultsPanel/VBox/ButtonsHBox"]
+custom_minimum_size = Vector2(0, 42)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 14
+text = "🏆 Siguiente Ronda"
+
+[node name="BtnRetryRace" type="Button" parent="CanvasLayer/HUD/ResultsPanel/VBox/ButtonsHBox"]
+custom_minimum_size = Vector2(0, 42)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 14
+text = "🔄 Reintentar"
+
+[node name="BtnReturnMenu" type="Button" parent="CanvasLayer/HUD/ResultsPanel/VBox/ButtonsHBox"]
+custom_minimum_size = Vector2(0, 42)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 14
+text = "🏠 Menú Principal"
