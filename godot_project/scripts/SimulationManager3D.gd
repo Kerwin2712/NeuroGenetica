@@ -1,11 +1,17 @@
 extends Node3D
 class_name SimulationManager3D
 
+# Escena de carrera: consume una RaceConfig, instancia pista y vehículos, y
+# ejecuta el flujo de competición. No contiene menú: al abandonar emite
+# exited_to_menu y el SceneRouter libera esta escena.
+
+signal exited_to_menu
+
 enum MatchState {
-	MENU,          # Pantalla de inicio para elegir modo y equipo rival
+	MENU,          # Reservado (la carrera ya no contiene menú)
 	COUNTDOWN,     # Semáforo de salida (3.. 2.. 1.. ¡GO!)
 	RACING,        # Carrera activa
-	RESULTS        # Pantalla de resultados finales y podio
+	RESULTS        # Pantalla de resultados finales
 }
 
 enum GameMode {
@@ -13,9 +19,8 @@ enum GameMode {
 	SPECTATOR_AI   # Modo Espectador: Solo Redes Neuronales con cámara libre
 }
 
-@export var car_scene: PackedScene = preload("res://scenes/Car3D.tscn")
-@export var default_car_count: int = 10
-@export var laps_to_win: int = 2
+# Configuración de la partida. El SceneRouter la asigna antes de add_child().
+var race_config: RaceConfig = null
 
 var match_state: MatchState = MatchState.MENU
 var current_game_mode: GameMode = GameMode.CUP_PLAYER
@@ -24,18 +29,21 @@ var cup_round: int = 1
 var generation: int = 1
 var round_timer: float = 0.0
 var max_round_time: float = 90.0 # Segundos máximos antes de dar bandera a cuadros
+var laps_to_win: int = 2
 
 var cars: Array[Car3D] = []
 var cup_points: Dictionary = {}
 var focused_car_idx: int = 0
 
+var track: Track3D = null
+var car_scene: PackedScene = null
+var _exiting: bool = false
+
 # Semáforo de salida
 var countdown_time: float = 3.6
 var traffic_light_step: int = -1
 
-# Equipos de IA pre-entrenados y guardados
-var available_teams: Array[Dictionary] = []
-var selected_team_idx: int = 1 # Por defecto: Escudería GT Pro
+# Equipo rival (resuelto desde RaceConfig)
 var current_team_name: String = "Escudería GT Pro"
 
 var toast_message: String = ""
@@ -56,11 +64,10 @@ var car_colors = [
 ]
 
 # Referencias a nodos
-@onready var track: Track3D = $Track3D
+@onready var track_slot: Node3D = $TrackSlot
 @onready var camera_rig: CameraRig3D = $CameraRig3D
 
-# Nodos de Interfaz (HUD)
-@onready var hud_main_menu: PanelContainer = $CanvasLayer/HUD/MainMenuPanel
+# Nodos de Interfaz (HUD de carrera)
 @onready var hud_traffic_light: PanelContainer = $CanvasLayer/HUD/TrafficLightPanel
 @onready var light_1: ColorRect = $CanvasLayer/HUD/TrafficLightPanel/VBox/LightsHBox/Light1
 @onready var light_2: ColorRect = $CanvasLayer/HUD/TrafficLightPanel/VBox/LightsHBox/Light2
@@ -94,12 +101,6 @@ var car_colors = [
 @onready var hud_telemetry_window: PanelContainer = $CanvasLayer/HUD/TelemetryWindow
 @onready var hud_telemetry_text: RichTextLabel = $CanvasLayer/HUD/TelemetryWindow/VBox/Scroll/Text
 
-# Botones del Menú Principal
-@onready var btn_cup_mode: Button = $CanvasLayer/HUD/MainMenuPanel/VBox/ModesHBox/BtnCupMode
-@onready var btn_spectator_mode: Button = $CanvasLayer/HUD/MainMenuPanel/VBox/ModesHBox/BtnSpectator
-@onready var btn_team_select: OptionButton = $CanvasLayer/HUD/MainMenuPanel/VBox/TeamHBox/TeamOptionBtn
-@onready var btn_start_race: Button = $CanvasLayer/HUD/MainMenuPanel/VBox/BtnStartRace
-
 # Botones de la Pantalla de Resultados
 @onready var btn_next_round: Button = $CanvasLayer/HUD/ResultsPanel/VBox/ButtonsHBox/BtnNextRound
 @onready var btn_retry_race: Button = $CanvasLayer/HUD/ResultsPanel/VBox/ButtonsHBox/BtnRetryRace
@@ -109,116 +110,64 @@ var time_scales = [1.0, 2.0, 4.0]
 var time_scale_idx = 0
 
 func _ready():
-	load_all_teams_catalog()
-	setup_menu_ui()
-	spawn_race_grid(default_car_count)
-	switch_to_menu_state()
+	if race_config == null:
+		# Permite abrir Race3D.tscn directamente para depurar.
+		race_config = RaceConfig.default_config()
 
-func load_all_teams_catalog():
-	available_teams.clear()
+	_apply_config()
+	_instantiate_track()
+	spawn_race_grid(current_car_count)
+	_connect_hud_buttons()
+	start_race_countdown()
 
-	# Equipos de fábrica
-	var default_paths = [
-		{"name": "🔰 Escudería Novatos (Aprendizaje)", "path": "res://saved_teams/Escuderia_Novatos.json", "tier": 0},
-		{"name": "🏎️ Escudería GT Pro (Curvas Rápidas)", "path": "res://saved_teams/Escuderia_GT_Pro.json", "tier": 1},
-		{"name": "👑 Escudería Élite (Campeones)", "path": "res://saved_teams/Escuderia_Elite_Leyendas.json", "tier": 2}
-	]
+func _exit_tree():
+	# Nunca dejar el reloj acelerado al salir de la carrera.
+	Engine.time_scale = 1.0
 
-	for item in default_paths:
-		if FileAccess.file_exists(item["path"]):
-			available_teams.append(item)
-		else:
-			available_teams.append({"name": item["name"], "path": "", "tier": item["tier"]})
+func _apply_config():
+	laps_to_win = race_config.laps_to_win
+	max_round_time = race_config.max_round_time
+	current_car_count = race_config.car_count
+	current_team_name = race_config.team_name
+	current_game_mode = GameMode.SPECTATOR_AI if race_config.mode_id == "spectator" else GameMode.CUP_PLAYER
 
-	# Equipos guardados por el usuario
-	var user_dir = "user://saved_teams"
-	if DirAccess.dir_exists_absolute(ProjectSettings.globalize_path(user_dir)):
-		var dir = DirAccess.open(user_dir)
-		if dir:
-			dir.list_dir_begin()
-			var fn = dir.get_next()
-			while fn != "":
-				if not dir.current_is_dir() and fn.ends_with(".json"):
-					available_teams.append({
-						"name": "📂 Guardado: " + fn.get_basename(),
-						"path": user_dir + "/" + fn,
-						"tier": 3
-					})
-				fn = dir.get_next()
-			dir.list_dir_end()
+	var vehicle_path := race_config.get_vehicle_scene()
+	car_scene = load(vehicle_path) as PackedScene
+	if car_scene == null:
+		push_error("RaceConfig: no se pudo cargar el vehículo " + vehicle_path)
+		car_scene = load("res://scenes/Car3D.tscn") as PackedScene
 
-func setup_menu_ui():
-	# Conectar botones del menú
-	if btn_cup_mode and not btn_cup_mode.pressed.is_connected(_on_btn_cup_mode_pressed):
-		btn_cup_mode.pressed.connect(_on_btn_cup_mode_pressed)
-	if btn_spectator_mode and not btn_spectator_mode.pressed.is_connected(_on_btn_spectator_mode_pressed):
-		btn_spectator_mode.pressed.connect(_on_btn_spectator_mode_pressed)
-	if btn_start_race and not btn_start_race.pressed.is_connected(_on_btn_start_race_pressed):
-		btn_start_race.pressed.connect(_on_btn_start_race_pressed)
+func _instantiate_track():
+	var track_path := race_config.get_track_scene()
+	var packed := load(track_path) as PackedScene
+	if packed == null:
+		push_error("RaceConfig: no se pudo cargar el circuito " + track_path)
+		return
+	track = packed.instantiate() as Track3D
+	track_slot.add_child(track)
 
-	# Llenar dropdown de equipos
-	if btn_team_select:
-		btn_team_select.clear()
-		for i in range(available_teams.size()):
-			btn_team_select.add_item(available_teams[i]["name"], i)
-		btn_team_select.select(1)
-		if not btn_team_select.item_selected.is_connected(_on_team_selected):
-			btn_team_select.item_selected.connect(_on_team_selected)
-
-	# Conectar botones de resultados
+func _connect_hud_buttons():
 	if btn_next_round and not btn_next_round.pressed.is_connected(advance_to_next_cup_round):
 		btn_next_round.pressed.connect(advance_to_next_cup_round)
 	if btn_retry_race and not btn_retry_race.pressed.is_connected(retry_current_race):
 		btn_retry_race.pressed.connect(retry_current_race)
-	if btn_menu_return and not btn_menu_return.pressed.is_connected(switch_to_menu_state):
-		btn_menu_return.pressed.connect(switch_to_menu_state)
-
-func _on_btn_cup_mode_pressed():
-	current_game_mode = GameMode.CUP_PLAYER
-	btn_cup_mode.modulate = Color(1.0, 0.9, 0.2)
-	btn_spectator_mode.modulate = Color(0.7, 0.7, 0.7)
-
-func _on_btn_spectator_mode_pressed():
-	current_game_mode = GameMode.SPECTATOR_AI
-	btn_spectator_mode.modulate = Color(0.3, 0.8, 1.0)
-	btn_cup_mode.modulate = Color(0.7, 0.7, 0.7)
-
-func _on_team_selected(index: int):
-	selected_team_idx = index
-	current_team_name = available_teams[index]["name"]
-
-func _on_btn_start_race_pressed():
-	start_race_countdown()
+	if btn_menu_return and not btn_menu_return.pressed.is_connected(request_exit_to_menu):
+		btn_menu_return.pressed.connect(request_exit_to_menu)
 
 # -------------------------------------------------------------
 # Transiciones de Estados de Carrera
 # -------------------------------------------------------------
 
-func switch_to_menu_state():
-	match_state = MatchState.MENU
+func request_exit_to_menu():
+	if _exiting:
+		return
+	_exiting = true
 	Engine.time_scale = 1.0
-
-	# Mostrar menú principal y ocultar HUD de carrera
-	hud_main_menu.visible = true
-	hud_traffic_light.visible = false
-	hud_results_panel.visible = false
-	hud_left_panel.visible = false
-	hud_right_panel.visible = false
-	hud_bottom_panel.visible = false
-	hud_help_panel.visible = false
-	hud_mode_banner.get_parent().visible = false
-
-	# Cámara en vista panorámica rotatoria lenta
-	camera_rig.current_mode = CameraRig3D.CameraMode.OVERVIEW_ISOMETRIC
-	camera_rig.is_player_driving = false
-	camera_rig.pan_target = Vector3(0, 0, 0)
-	camera_rig.zoom_distance = 95.0
-
-	freeze_all_cars(true)
+	set_process(false)
+	exited_to_menu.emit()
 
 func start_race_countdown():
 	match_state = MatchState.COUNTDOWN
-	hud_main_menu.visible = false
 	hud_results_panel.visible = false
 
 	# Mostrar HUD de carrera y Semáforo
@@ -230,7 +179,7 @@ func start_race_countdown():
 	hud_mode_banner.get_parent().visible = true
 
 	# Cargar equipo de IA seleccionado y reiniciar en parrilla
-	apply_selected_team(selected_team_idx)
+	apply_team_weights()
 	apply_game_mode_to_cars()
 
 	# Configurar semáforo y congelar autos
@@ -242,10 +191,11 @@ func start_race_countdown():
 	round_timer = 0.0
 
 func _process(delta: float):
-	# Si estamos en menú, rotar suavemente la vista para un fondo 3D dinámico
-	if match_state == MatchState.MENU:
-		camera_rig.pan_target = Vector3(sin(Time.get_ticks_msec() * 0.0003) * 30.0, 0, cos(Time.get_ticks_msec() * 0.0003) * 20.0)
-		return
+	# Temporizador para avisos flotantes (Toast)
+	if toast_timer > 0.0:
+		toast_timer -= delta
+		if toast_timer <= 0.0 and hud_toast_label:
+			hud_toast_label.get_parent().visible = false
 
 	# Semáforo de salida
 	if match_state == MatchState.COUNTDOWN:
@@ -267,12 +217,6 @@ func _process(delta: float):
 
 		if alive_count == 0 or round_timer >= max_round_time:
 			show_race_results()
-
-	# Temporizador para avisos flotantes (Toast)
-	if toast_timer > 0.0:
-		toast_timer -= delta
-		if toast_timer <= 0.0 and hud_toast_label:
-			hud_toast_label.get_parent().visible = false
 
 func process_traffic_light(delta: float):
 	countdown_time -= delta
@@ -465,13 +409,11 @@ func freeze_all_cars(freeze: bool):
 			car.speed = 0.0
 			car.velocity = Vector3.ZERO
 
-func apply_selected_team(idx: int):
-	if idx < 0 or idx >= available_teams.size():
+func apply_team_weights():
+	if race_config == null:
 		return
 
-	var team_info = available_teams[idx]
-	current_team_name = team_info["name"]
-	var file_path = team_info["path"]
+	var file_path := race_config.team_path
 
 	if file_path != "" and FileAccess.file_exists(file_path):
 		var file = FileAccess.open(file_path, FileAccess.READ)
@@ -492,7 +434,7 @@ func apply_selected_team(idx: int):
 					cars[i].car_name = c_data["name"]
 	else:
 		# Generar en caliente según tier
-		var tier = team_info.get("tier", 1)
+		var tier = race_config.team_tier
 		for car in cars:
 			if tier == 0:
 				car.brain.randomize(-1.0, 1.0)
@@ -511,6 +453,10 @@ func spawn_race_grid(count: int):
 	for car in cars:
 		car.queue_free()
 	cars.clear()
+
+	if track == null or car_scene == null:
+		push_error("No se puede crear la parrilla: falta circuito o vehículo.")
+		return
 
 	var grid_transforms = track.get_starting_grid_transforms(count)
 
@@ -596,8 +542,7 @@ func save_current_generation():
 	if file:
 		file.store_string(json_text)
 		file.close()
-		load_all_teams_catalog()
-		setup_menu_ui()
+		# El menú relee el catálogo al recrearse, así que el equipo aparecerá allí.
 		show_toast("💾 ¡Generación guardada con éxito!: %s" % filename)
 	else:
 		show_toast("❌ Error al guardar el archivo.")
@@ -613,7 +558,7 @@ func reset_entire_simulation():
 		cars[i].reset_car(grid_transforms[i])
 		cup_points[cars[i].car_id] = 0
 
-	apply_selected_team(selected_team_idx)
+	apply_team_weights()
 	apply_game_mode_to_cars()
 	start_race_countdown()
 	show_toast("🔄 ¡SIMULACIÓN REINICIADA! (Ronda 1, Gen 1, Puntos a 0)")
@@ -628,10 +573,9 @@ func _unhandled_input(event: InputEvent):
 
 	var key = (event as InputEventKey).keycode
 
-	# Escape: Volver al Menú Principal
+	# Escape: Abandonar la carrera y volver al menú
 	if key == KEY_ESCAPE:
-		if match_state != MatchState.MENU:
-			switch_to_menu_state()
+		request_exit_to_menu()
 		return
 
 	# TAB: Alternar entre MODO JUGADOR y ESPECTADOR
