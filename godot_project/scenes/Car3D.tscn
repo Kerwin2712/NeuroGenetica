@@ -3,19 +3,43 @@
 [ext_resource type="Script" uid="uid://cvwijvw002jhv" path="res://scripts/Car3D.gd" id="1_car3d"]
 [ext_resource type="PackedScene" uid="uid://0tf8vk1ced4" path="res://1980s-sports-car.blend" id="2_sports_car"]
 
-[sub_resource type="BoxShape3D" id="BoxShape3D_car"]
-size = Vector3(2, 0.7597656, 4.2)
+[sub_resource type="PhysicsMaterial" id="PhysicsMaterial_4hvwc"]
+bounce = 0.0
+
+[sub_resource type="SphereShape3D" id="SphereShape3D_36vhj"]
+radius = 1.0
+
+[sub_resource type="SphereMesh" id="SphereMesh_36vhj"]
+radius = 1.0
+height = 2.0
 
 [node name="Car3D" type="CharacterBody3D" unique_id=1695643709]
 collision_mask = 3
 script = ExtResource("1_car3d")
 
-[node name="CollisionShape3D" type="CollisionShape3D" parent="." unique_id=761924954]
+[node name="Ball" type="RigidBody3D" parent="." unique_id=1391548431]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.38121772, 0)
+top_level = true
+visible = false
+collision_mask = 3
+physics_material_override = SubResource("PhysicsMaterial_4hvwc")
+gravity_scale = 1.0
+angular_damp = 5.0
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Ball" unique_id=761924954]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.6201172, 0)
-shape = SubResource("BoxShape3D_car")
+shape = SubResource("SphereShape3D_36vhj")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Ball" unique_id=245921001]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.60973716, 0)
+mesh = SubResource("SphereMesh_36vhj")
 
 [node name="1980s Sports Car" parent="." unique_id=1878714327 instance=ExtResource("2_sports_car")]
 transform = Transform3D(-0.9998784, 0, 0.015595431, 0, 1, 0, -0.015595431, 0, -0.9998784, 0, 0, 0)
+
+[node name="RayCast3D" type="RayCast3D" parent="1980s Sports Car" unique_id=727669115]
+target_position = Vector3(0, -2.5, 0)
+collision_mask = 3
 
 [node name="Sensors" type="Node3D" parent="." unique_id=293475374]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.5, 0)
@@ -64,3 +88,5 @@ initial_velocity_max = 3.0
 scale_amount_min = 0.5
 scale_amount_max = 1.5
 color = Color(0.2, 0.2, 0.2, 0.7)
+
+[editable path="1980s Sports Car"]
