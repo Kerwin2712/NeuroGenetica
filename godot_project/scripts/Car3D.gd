@@ -48,24 +48,14 @@ var total_collisions: int = 0
 @onready var ray_right: RayCast3D = $Sensors/RayRight
 @onready var ray_left_far: RayCast3D = $Sensors/RayLeftFar
 @onready var ray_right_far: RayCast3D = $Sensors/RayRightFar
-@onready var chassis_mesh: MeshInstance3D = $Chassis
 @onready var label_3d: Label3D = $Billboard/Label3D
 @onready var smoke_particles: CPUParticles3D = $SmokeParticles
 
-var chassis_material: StandardMaterial3D
-var flash_timer: float = 0.0
 var debug_show_rays: bool = false
 
 func _ready():
 	if brain == null:
 		brain = GodotBrain.new()
-
-	# Configurar material único para el chasis
-	chassis_material = StandardMaterial3D.new()
-	chassis_material.albedo_color = car_color
-	chassis_material.roughness = 0.3
-	chassis_material.metallic = 0.6
-	chassis_mesh.material_override = chassis_material
 
 	update_label()
 
@@ -84,12 +74,6 @@ func _physics_process(delta: float):
 		return
 
 	race_time += delta
-
-	# Efecto visual de parpadeo tras recibir daño
-	if flash_timer > 0.0:
-		flash_timer -= delta
-		if flash_timer <= 0.0:
-			chassis_material.albedo_color = car_color
 
 	# 1. Obtener entradas de conducción (Humano o Red Neuronal C++)
 	var steer_input: float = 0.0
@@ -239,11 +223,6 @@ func take_damage(amount: float):
 
 	health = max(0.0, health - amount)
 
-	# Destello rojo de daño
-	if chassis_material:
-		chassis_material.albedo_color = Color(1.0, 0.1, 0.1)
-		flash_timer = 0.12
-
 	if health <= 0.0:
 		die()
 
@@ -253,8 +232,6 @@ func die():
 	speed = 0.0
 	if smoke_particles:
 		smoke_particles.emitting = true
-	if chassis_material:
-		chassis_material.albedo_color = Color(0.15, 0.15, 0.15)
 	update_label()
 
 func reset_car(spawn_transform: Transform3D):
@@ -274,14 +251,10 @@ func reset_car(spawn_transform: Transform3D):
 
 	if smoke_particles:
 		smoke_particles.emitting = false
-	if chassis_material:
-		chassis_material.albedo_color = car_color
 	update_label()
 
 func set_car_color(new_color: Color):
 	car_color = new_color
-	if chassis_material:
-		chassis_material.albedo_color = new_color
 
 func update_label():
 	if label_3d:

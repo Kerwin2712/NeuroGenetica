@@ -189,4 +189,3 @@ func catmull_rom(p0: Vector2, p1: Vector2, p2: Vector2, p3: Vector2, t: float) -
 		(2.0 * p0 - 5.0 * p1 + 4.0 * p2 - p3) * t2 +
 		(-p0 + 3.0 * p1 - 3.0 * p2 + p3) * t3
 	)
-

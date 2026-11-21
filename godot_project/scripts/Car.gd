@@ -94,4 +94,3 @@ func reset(start_pos: Vector2, start_rotation: float):
 	distance_traveled = 0.0
 	time_alive = 0.0
 	modulate.a = 1.0
-
