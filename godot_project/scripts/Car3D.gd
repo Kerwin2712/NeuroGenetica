@@ -17,7 +17,8 @@ var max_reverse: float = 12.0
 var acceleration: float = 24.0
 var braking_power: float = 35.0
 var friction: float = 10.0
-var steer_speed: float = 2.4
+@export_range(0.5, 6.0, 0.1) var steer_speed: float = 3.0
+@export_range(0.0, 20.0, 0.5) var lateral_grip: float = 8.0
 
 # Salud / Resistencia / Energía
 var max_health: float = 100.0
@@ -48,24 +49,31 @@ var total_collisions: int = 0
 @onready var ray_right: RayCast3D = $Sensors/RayRight
 @onready var ray_left_far: RayCast3D = $Sensors/RayLeftFar
 @onready var ray_right_far: RayCast3D = $Sensors/RayRightFar
-@onready var chassis_mesh: MeshInstance3D = $Chassis
+@onready var ball: RigidBody3D = $Ball
+@onready var ball_collision: CollisionShape3D = $Ball/CollisionShape3D
+@onready var collision_area: Area3D = $CollisionArea
+@onready var sports_car: Node3D = $"1980s Sports Car"
+@onready var ground_ray: RayCast3D = $"1980s Sports Car/RayCast3D"
 @onready var label_3d: Label3D = $Billboard/Label3D
 @onready var smoke_particles: CPUParticles3D = $SmokeParticles
 
-var chassis_material: StandardMaterial3D
-var flash_timer: float = 0.0
 var debug_show_rays: bool = false
+var sphere_offset: Vector3 = Vector3(0.0, -0.381, 0.0)
+var impact_cooldowns: Dictionary = {}
+@export_range(5.0, 60.0, 1.0) var steering_angle: float = 23.0
 
 func _ready():
 	if brain == null:
 		brain = GodotBrain.new()
-
-	# Configurar material único para el chasis
-	chassis_material = StandardMaterial3D.new()
-	chassis_material.albedo_color = car_color
-	chassis_material.roughness = 0.3
-	chassis_material.metallic = 0.6
-	chassis_mesh.material_override = chassis_material
+	ball.gravity_scale = 0.0
+	ball.axis_lock_linear_y = true
+	ground_ray.add_exception(ball)
+	ball.contact_monitor = true
+	ball.max_contacts_reported = 8
+	if not ball.body_entered.is_connected(_on_ball_body_entered):
+		ball.body_entered.connect(_on_ball_body_entered)
+	if not collision_area.body_entered.is_connected(_on_collision_area_body_entered):
+		collision_area.body_entered.connect(_on_collision_area_body_entered)
 
 	update_label()
 
@@ -73,23 +81,18 @@ func _physics_process(delta: float):
 	if is_frozen:
 		speed = 0.0
 		velocity = Vector3.ZERO
+		ball.freeze = true
+		ball.linear_velocity = Vector3.ZERO
+		ball.angular_velocity = Vector3.ZERO
 		return
+	ball.freeze = false
 
 	if not is_alive:
-		# Auto destruido: desacelerar hasta detenerse
-		speed = move_toward(speed, 0.0, friction * 2.0 * delta)
-		velocity = -global_transform.basis.z * speed
-		velocity.y -= 9.8 * delta
-		move_and_slide()
+		apply_drag(friction * 2.0)
+		sync_with_ball()
 		return
 
 	race_time += delta
-
-	# Efecto visual de parpadeo tras recibir daño
-	if flash_timer > 0.0:
-		flash_timer -= delta
-		if flash_timer <= 0.0:
-			chassis_material.albedo_color = car_color
 
 	# 1. Obtener entradas de conducción (Humano o Red Neuronal C++)
 	var steer_input: float = 0.0
@@ -118,33 +121,26 @@ func _physics_process(delta: float):
 			steer_input = clamp(outputs[0], -1.0, 1.0)
 			throttle_input = clamp(outputs[1], -1.0, 1.0)
 
-	# 2. Dinámica vehicular 3D
-	rotate_y(steer_input * steer_speed * delta)
+	# 2. Conducción con fuerza sobre la esfera y giro dependiente de la velocidad
+	var forward_speed = ball.linear_velocity.dot(-global_transform.basis.z)
+	if ground_ray.is_colliding():
+		if abs(forward_speed) > 0.5:
+			var speed_factor = clamp(abs(forward_speed) / max_speed, 0.0, 1.0)
+			var reverse_factor = sign(forward_speed)
+			var yaw_delta = steer_input * deg_to_rad(steering_angle) * steer_speed * speed_factor * reverse_factor * delta
+			var current_basis = global_transform.basis
+			global_transform.basis = current_basis.rotated(current_basis.y, yaw_delta).orthonormalized()
 
-	if throttle_input > 0.0:
-		speed = min(speed + throttle_input * acceleration * delta, max_speed)
-	elif throttle_input < 0.0:
-		if speed > 0.5:
-			# Frenado
-			speed = max(speed + throttle_input * braking_power * delta, 0.0)
-		else:
-			# Marcha atrás
-			speed = max(speed + throttle_input * acceleration * 0.5 * delta, -max_reverse)
-	else:
-		# Resistencia y fricción natural
-		speed = move_toward(speed, 0.0, friction * delta)
+		apply_lateral_grip()
+		apply_drive_force(throttle_input)
+		var target_tilt = clamp(-steer_input * abs(forward_speed) / 30.0, -0.12, 0.12)
+		sports_car.rotation.z = lerp(sports_car.rotation.z, target_tilt, min(6.0 * delta, 1.0))
 
-	# Movimiento en plano horizontal asegurando que no caiga bajo el suelo
-	var forward = -global_transform.basis.z
-	velocity = forward * speed
-	velocity.y = 0.0
-	move_and_slide()
+		var normal = ground_ray.get_collision_normal().normalized()
+		var aligned_transform = align_with_y(global_transform, normal)
+		global_transform = global_transform.interpolate_with(aligned_transform, min(10.0 * delta, 1.0))
 
-	# Garantizar plano de altura Y estricto y orientación vertical correcta
-	if global_position.y < 0.2:
-		global_position.y = 0.25
-	rotation.x = 0.0
-	rotation.z = 0.0
+	sync_with_ball()
 
 	# 3. Detección y penalización por salirse de la pista al pasto
 	if track_ref:
@@ -154,12 +150,9 @@ func _physics_process(delta: float):
 			# Drena energía continuamente mientras esté fuera del asfalto
 			take_damage(26.0 * delta)
 			# Fricción extrema del pasto que frena el auto
-			speed = move_toward(speed, 0.0, 22.0 * delta)
+			apply_drag(22.0)
 		else:
 			is_in_grass = false
-
-	# 4. Cálculo de colisiones y daño por impacto
-	process_collisions()
 
 	# 5. Registro de telemetría y paso por Checkpoints
 	current_lap_time += delta
@@ -190,6 +183,49 @@ func _physics_process(delta: float):
 
 	update_label()
 
+func apply_drive_force(throttle_input: float):
+	var forward = -global_transform.basis.z
+	var forward_speed = ball.linear_velocity.dot(forward)
+	var drive_force = 0.0
+
+	if throttle_input > 0.0:
+		if forward_speed < max_speed:
+			drive_force = acceleration * throttle_input
+	elif throttle_input < 0.0:
+		if forward_speed > 0.5:
+			drive_force = -braking_power * abs(throttle_input)
+		elif forward_speed > -max_reverse:
+			drive_force = acceleration * 0.5 * throttle_input
+	else:
+		apply_drag(friction)
+
+	ball.apply_central_force(forward * drive_force)
+
+func apply_drag(deceleration: float):
+	var horizontal_velocity = ball.linear_velocity
+	horizontal_velocity.y = 0.0
+	if horizontal_velocity.length_squared() > 0.01:
+		ball.apply_central_force(-horizontal_velocity.normalized() * deceleration * ball.mass)
+
+func apply_lateral_grip():
+	var right = global_transform.basis.x
+	var lateral_speed = ball.linear_velocity.dot(right)
+	ball.apply_central_force(-right * lateral_speed * lateral_grip * ball.mass)
+
+func sync_with_ball():
+	global_position = ball.global_position + sphere_offset
+	velocity = ball.linear_velocity
+	speed = velocity.dot(-global_transform.basis.z)
+
+func align_with_y(transform: Transform3D, new_y: Vector3) -> Transform3D:
+	var right = (-transform.basis.z).cross(new_y).normalized()
+	if right.length_squared() < 0.001:
+		return transform
+	transform.basis.x = right
+	transform.basis.y = new_y
+	transform.basis.z = right.cross(new_y).normalized()
+	return transform.orthonormalized()
+
 
 func read_sensors() -> PackedFloat32Array:
 	var inputs = PackedFloat32Array()
@@ -208,41 +244,49 @@ func read_sensors() -> PackedFloat32Array:
 	inputs.append(clamp(speed / max_speed, 0.0, 1.0))
 	return inputs
 
-func process_collisions():
-	var count = get_slide_collision_count()
-	if count == 0:
+func _on_ball_body_entered(body: Node3D):
+	register_body_impact(body)
+	if ball.linear_velocity.length() > 2.0:
+		ball.linear_velocity *= 0.4
+
+func _on_collision_area_body_entered(body: Node3D):
+	register_body_impact(body)
+
+func register_body_impact(body: Node3D):
+	if body == ball:
 		return
 
-	for i in range(count):
-		var col = get_slide_collision(i)
-		var normal = col.get_normal()
-		var impact_speed = abs(velocity.dot(normal))
+	var other_car = body.get_parent() as Car3D
+	if other_car and other_car != self and car_id > other_car.car_id:
+		return
 
-		if impact_speed > 2.0:
-			total_collisions += 1
-			# Daño proporcional a la violencia del choque
-			var damage = (impact_speed * 1.4) + 3.0
-			take_damage(damage)
+	var impact_velocity = ball.linear_velocity
+	impact_velocity.y = 0.0
+	if body is RigidBody3D:
+		var other_velocity = (body as RigidBody3D).linear_velocity
+		other_velocity.y = 0.0
+		impact_velocity -= other_velocity
+	var impact_speed = impact_velocity.length()
+	if impact_speed <= 2.0:
+		return
 
-			# Rebote y pérdida de inercia
-			speed *= 0.4
-			velocity = velocity.bounce(normal) * 0.3
+	var body_id = body.get_instance_id()
+	var now = Time.get_ticks_msec()
+	if now < int(impact_cooldowns.get(body_id, 0)):
+		return
+	impact_cooldowns[body_id] = now + 500
 
-			# Si choca contra otro auto, transmitir daño mutuo
-			var other = col.get_collider()
-			if other is Car3D and other != self:
-				other.take_damage(damage * 0.7)
+	total_collisions += 1
+	var damage = (impact_speed * 1.4) + 3.0
+	take_damage(damage)
+	if other_car and other_car != self:
+		other_car.take_damage(damage * 0.7)
 
 func take_damage(amount: float):
 	if not is_alive:
 		return
 
 	health = max(0.0, health - amount)
-
-	# Destello rojo de daño
-	if chassis_material:
-		chassis_material.albedo_color = Color(1.0, 0.1, 0.1)
-		flash_timer = 0.12
 
 	if health <= 0.0:
 		die()
@@ -253,12 +297,20 @@ func die():
 	speed = 0.0
 	if smoke_particles:
 		smoke_particles.emitting = true
-	if chassis_material:
-		chassis_material.albedo_color = Color(0.15, 0.15, 0.15)
 	update_label()
 
 func reset_car(spawn_transform: Transform3D):
-	global_transform = spawn_transform
+	var grounded_transform = spawn_transform
+	grounded_transform.origin.y = 0.0
+	global_transform = grounded_transform
+	ball.freeze = false
+	ball.global_transform = grounded_transform
+	var sphere_shape = ball_collision.shape as SphereShape3D
+	ball.global_position.y = sphere_shape.radius - ball_collision.position.y
+	sphere_offset = grounded_transform.origin - ball.global_position
+	ball.linear_velocity = Vector3.ZERO
+	ball.angular_velocity = Vector3.ZERO
+	ball.sleeping = false
 	speed = 0.0
 	velocity = Vector3.ZERO
 	health = max_health
@@ -274,14 +326,11 @@ func reset_car(spawn_transform: Transform3D):
 
 	if smoke_particles:
 		smoke_particles.emitting = false
-	if chassis_material:
-		chassis_material.albedo_color = car_color
+	sports_car.rotation.z = 0.0
 	update_label()
 
 func set_car_color(new_color: Color):
 	car_color = new_color
-	if chassis_material:
-		chassis_material.albedo_color = new_color
 
 func update_label():
 	if label_3d:
