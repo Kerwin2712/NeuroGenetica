@@ -8,8 +8,13 @@ config_version=5
 
 config/name="NeuroGenetica 3D"
 config/description="Simulación 3D de Carreras con Modo Copa y Redes Neuronales Adaptativas en C++"
-run/main_scene="res://scenes/Main3D.tscn"
+run/main_scene="res://scenes/AppRoot.tscn"
 config/features=PackedStringArray("4.3", "GL Compatibility")
+
+[autoload]
+
+GameSession="*res://scripts/GameSession.gd"
+SceneRouter="*res://scripts/SceneRouter.gd"
 
 [display]
 
