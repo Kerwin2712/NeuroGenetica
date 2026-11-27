@@ -2,9 +2,9 @@ extends Area3D
 class_name SpeedReducer
 
 # Configuración del reductor de velocidad
-@export var max_speed_factor: float = 0.4      # Factor de velocidad máxima (0.0 - 1.0)
-@export var drag_multiplier: float = 3.0       # Multiplicador de arrastre/fricción
-@export var recovery_time: float = 0.5         # Tiempo de recuperación al salir (segundos)
+@export_range(0.1, 1.0, 0.05) var max_speed_factor: float = 0.4
+@export_range(1.0, 10.0, 0.25) var drag_multiplier: float = 3.0
+@export_range(0.0, 5.0, 0.1) var recovery_time: float = 0.5
 @export var affect_player: bool = true         # Afecta al jugador
 @export var affect_ai: bool = true             # Afecta a las IAs
 
@@ -20,8 +20,17 @@ func _ready() -> void:
 	collision_mask = 1
 	
 	# Conectar señales
-	body_entered.connect(_on_body_entered)
-	body_exited.connect(_on_body_exited)
+	if not body_entered.is_connected(_on_body_entered):
+		body_entered.connect(_on_body_entered)
+	if not body_exited.is_connected(_on_body_exited):
+		body_exited.connect(_on_body_exited)
+
+func _exit_tree() -> void:
+	for car_id in active_cars.keys():
+		var car = active_cars[car_id]
+		if is_instance_valid(car):
+			car.remove_speed_modifier(self)
+	active_cars.clear()
 
 func _on_body_entered(body: Node3D) -> void:
 	# El cuerpo que entra es el RigidBody3D "Ball" del coche
@@ -46,7 +55,8 @@ func _on_body_entered(body: Node3D) -> void:
 	# Aplicar modificador
 	var config = {
 		"max_speed_factor": max_speed_factor,
-		"drag_multiplier": drag_multiplier
+		"drag_multiplier": drag_multiplier,
+		"recovery_time": recovery_time
 	}
 	car.add_speed_modifier(self, config)
 
