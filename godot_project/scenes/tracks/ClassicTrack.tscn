@@ -1,6 +1,13 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene load_steps=3 format=3]
 
 [ext_resource type="Script" path="res://scripts/Track3D.gd" id="1_track3d"]
+[ext_resource type="PackedScene" path="res://scenes/obstacles/SpeedReducer.tscn" id="2_speedreducer"]
 
 [node name="ClassicTrack" type="Node3D"]
 script = ExtResource("1_track3d")
+
+[node name="SpeedReducer_1" parent="." instance=ExtResource("2_speedreducer")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 180.0, 0.3, -120.0)
+
+[node name="SpeedReducer_2" parent="." instance=ExtResource("2_speedreducer")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -180.0, 0.3, 100.0)
