@@ -29,8 +29,7 @@ var is_in_grass: bool = false
 var track_ref: Track3D = null
 
 # Sistema de modificadores de velocidad (reductores, boost, etc.)
-var speed_modifiers: Dictionary = {}  # source -> {max_speed_factor, drag_multiplier, recovery_timer}
-var speed_recovery_time: float = 0.5  # Tiempo para recuperar velocidad tras salir del modificador
+var speed_modifiers: Dictionary = {}  # source -> {max_speed_factor, drag_multiplier, recovery_time, recovery_timer}
 var effective_max_speed: float = 0.0  # Velocidad máxima efectiva actual (para sensores/IA)
 
 
@@ -204,6 +203,8 @@ func apply_drive_force(throttle_input: float, max_speed_limit: float = 0.0, drag
 	if throttle_input > 0.0:
 		if forward_speed < speed_limit:
 			drive_force = acceleration * throttle_input
+		else:
+			apply_speed_modifier_drag(forward_speed, speed_limit, drag_mult)
 	elif throttle_input < 0.0:
 		if forward_speed > 0.5:
 			drive_force = -braking_power * abs(throttle_input)
@@ -213,6 +214,13 @@ func apply_drive_force(throttle_input: float, max_speed_limit: float = 0.0, drag
 		apply_drag(friction * drag_mult)
 
 	ball.apply_central_force(forward * drive_force)
+
+func apply_speed_modifier_drag(forward_speed: float, speed_limit: float, drag_mult: float) -> void:
+	if forward_speed <= speed_limit:
+		return
+	var excess_speed = forward_speed - speed_limit
+	var deceleration = friction * drag_mult + excess_speed * 2.5
+	apply_drag(deceleration)
 
 func apply_drag(deceleration: float):
 	var horizontal_velocity = ball.linear_velocity
@@ -360,6 +368,7 @@ func add_speed_modifier(source: Object, config: Dictionary) -> void:
 		"source": source,
 		"max_speed_factor": config.get("max_speed_factor", 1.0),
 		"drag_multiplier": config.get("drag_multiplier", 1.0),
+		"recovery_time": max(0.0, config.get("recovery_time", 0.5)),
 		"recovery_timer": 0.0
 	}
 
@@ -370,8 +379,10 @@ func remove_speed_modifier(source: Object) -> void:
 	var source_id = source.get_instance_id()
 	if speed_modifiers.has(source_id):
 		# Si hay tiempo de recuperación, no eliminamos inmediatamente sino que marcamos para fade-out
-		if speed_recovery_time > 0.0:
-			speed_modifiers[source_id].recovery_timer = speed_recovery_time
+		var mod = speed_modifiers[source_id]
+		var recovery_time = mod.recovery_time
+		if recovery_time > 0.0:
+			mod.recovery_timer = recovery_time
 		else:
 			speed_modifiers.erase(source_id)
 
@@ -399,7 +410,7 @@ func _get_effective_max_speed() -> float:
 		# Durante recuperación, interpolar el factor hacia 1.0
 		var factor = mod.max_speed_factor
 		if mod.recovery_timer > 0.0:
-			var recovery_progress = 1.0 - (mod.recovery_timer / speed_recovery_time)
+			var recovery_progress = 1.0 - (mod.recovery_timer / mod.recovery_time)
 			factor = lerp(mod.max_speed_factor, 1.0, recovery_progress)
 		min_factor = min(min_factor, factor)
 	return max_speed * min_factor
@@ -410,7 +421,7 @@ func _get_effective_drag_multiplier() -> float:
 	for mod in speed_modifiers.values():
 		var mult = mod.drag_multiplier
 		if mod.recovery_timer > 0.0:
-			var recovery_progress = 1.0 - (mod.recovery_timer / speed_recovery_time)
+			var recovery_progress = 1.0 - (mod.recovery_timer / mod.recovery_time)
 			mult = lerp(mod.drag_multiplier, 1.0, recovery_progress)
 		max_mult = max(max_mult, mult)
 	return max_mult
