@@ -29,10 +29,11 @@ Versión **Tridimensional** de **NeuroGenetica** con física 3D, pistas de 4 car
    * Pantalla de inicio con fondo 3D dinámico para elegir el modo de juego:
      * **Modo Copa (Humano vs IAs)**: El jugador entra al volante en parrilla compitiendo contra 9 rivales de IA.
      * **Modo Espectador**: Carrera de IAs con cámara isométrica libre.
-   * **Selector de Escuderías Rival Pre-entrenadas**:
-     * 🔰 *Escudería Novatos*: Redes neuronales aprendiendo desde cero.
-     * 🏎️ *Escudería GT Pro*: Redes calibradas en curvas rápidas.
-     * 👑 *Escudería Élite*: Redes agresivas de alta velocidad y adelantamientos.
+   * **Selector de Escuderías Rival Entrenadas en Pista 3D** (4 niveles de dificultad):
+     * 🔰 *Fácil — Escudería Novatos*: Ritmo cauteloso (~81 km/h, vuelta ~53 s) ideal para aprender.
+     * 🏎️ *Media — Escudería GT Pro*: Ritmo competitivo equilibrado (~104 km/h, vuelta ~44 s).
+     * 👑 *Difícil — Escudería Élite*: Trazada limpia a alta velocidad (~129 km/h, vuelta ~35.8 s).
+     * 🔥 *Extremo — Escudería Maestros IA*: Campeones al límite de la pista (~145 km/h punta, vuelta ~35.1 s).
      * 📂 *Equipos Guardados*: Archivos guardados por ti con la tecla `G`.
 
 6. **Semáforo de Salida Oficial (Countdown)**:

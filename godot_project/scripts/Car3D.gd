@@ -61,6 +61,7 @@ var total_collisions: int = 0
 var sensor_rays: Array[RayCast3D] = []
 var sensor_debug_instance: MeshInstance3D = null
 var sensor_debug_mesh: ImmediateMesh = null
+var fallback_chassis_material: StandardMaterial3D = null
 var debug_show_rays: bool = false
 var sphere_offset: Vector3 = Vector3(0.0, -0.381, 0.0)
 var impact_cooldowns: Dictionary = {}
@@ -71,6 +72,11 @@ func _ready():
 		brain = GodotBrain.new()
 	ball.gravity_scale = 0.0
 	ball.axis_lock_linear_y = true
+	if sports_car == null:
+		# Si 1980s-sports-car.blend no pudo importarse (p. ej. sin Blender instalado),
+		# construimos un coche 3D procedural completo para que nunca quede invisible.
+		sports_car = _build_fallback_visual_car()
+		add_child(sports_car)
 	if ground_ray == null:
 		# Respaldo si el .blend no fue importado (p. ej. sin Blender en modo headless)
 		ground_ray = RayCast3D.new()
@@ -92,6 +98,94 @@ func _ready():
 	_setup_sensor_debug_mesh()
 
 	update_label()
+
+func _build_fallback_visual_car() -> Node3D:
+	var visual_root := Node3D.new()
+	visual_root.name = "FallbackSportsCar"
+
+	fallback_chassis_material = StandardMaterial3D.new()
+	fallback_chassis_material.albedo_color = car_color
+	fallback_chassis_material.roughness = 0.28
+	fallback_chassis_material.metallic = 0.65
+
+	# Chasis principal
+	var chassis := MeshInstance3D.new()
+	var chassis_box := BoxMesh.new()
+	chassis_box.size = Vector3(1.9, 0.52, 4.2)
+	chassis.mesh = chassis_box
+	chassis.material_override = fallback_chassis_material
+	chassis.position = Vector3(0.0, 0.48, 0.0)
+	visual_root.add_child(chassis)
+
+	# Cabina de vidrio
+	var glass_mat := StandardMaterial3D.new()
+	glass_mat.albedo_color = Color(0.10, 0.14, 0.20, 0.92)
+	glass_mat.roughness = 0.1
+	glass_mat.metallic = 0.85
+
+	var cabin := MeshInstance3D.new()
+	var cabin_box := BoxMesh.new()
+	cabin_box.size = Vector3(1.48, 0.42, 2.0)
+	cabin.mesh = cabin_box
+	cabin.material_override = glass_mat
+	cabin.position = Vector3(0.0, 0.88, 0.15)
+	visual_root.add_child(cabin)
+
+	# Alerón trasero
+	var spoiler := MeshInstance3D.new()
+	var spoiler_box := BoxMesh.new()
+	spoiler_box.size = Vector3(1.85, 0.08, 0.38)
+	spoiler.mesh = spoiler_box
+	spoiler.material_override = fallback_chassis_material
+	spoiler.position = Vector3(0.0, 0.92, 1.85)
+	visual_root.add_child(spoiler)
+
+	# 4 ruedas
+	var wheel_mat := StandardMaterial3D.new()
+	wheel_mat.albedo_color = Color(0.10, 0.10, 0.11)
+	wheel_mat.roughness = 0.85
+	var wheel_cyl := CylinderMesh.new()
+	wheel_cyl.top_radius = 0.36
+	wheel_cyl.bottom_radius = 0.36
+	wheel_cyl.height = 0.30
+	for wp in [Vector3(-1.0, 0.36, -1.32), Vector3(1.0, 0.36, -1.32), Vector3(-1.0, 0.36, 1.32), Vector3(1.0, 0.36, 1.32)]:
+		var wheel := MeshInstance3D.new()
+		wheel.mesh = wheel_cyl
+		wheel.material_override = wheel_mat
+		wheel.position = wp
+		wheel.rotation_degrees = Vector3(0.0, 0.0, 90.0)
+		visual_root.add_child(wheel)
+
+	# Faros delanteros (amarillos) y traseros (rojos)
+	var head_mat := StandardMaterial3D.new()
+	head_mat.albedo_color = Color(1.0, 0.95, 0.65)
+	head_mat.emission_enabled = true
+	head_mat.emission = Color(1.0, 0.95, 0.65)
+	head_mat.emission_energy_multiplier = 2.0
+	var head_box := BoxMesh.new()
+	head_box.size = Vector3(0.36, 0.14, 0.08)
+	for x in [-0.62, 0.62]:
+		var hl := MeshInstance3D.new()
+		hl.mesh = head_box
+		hl.material_override = head_mat
+		hl.position = Vector3(x, 0.50, -2.11)
+		visual_root.add_child(hl)
+
+	var tail_mat := StandardMaterial3D.new()
+	tail_mat.albedo_color = Color(1.0, 0.12, 0.12)
+	tail_mat.emission_enabled = true
+	tail_mat.emission = Color(1.0, 0.12, 0.12)
+	tail_mat.emission_energy_multiplier = 2.0
+	var tail_box := BoxMesh.new()
+	tail_box.size = Vector3(0.42, 0.14, 0.08)
+	for x in [-0.60, 0.60]:
+		var tl := MeshInstance3D.new()
+		tl.mesh = tail_box
+		tl.material_override = tail_mat
+		tl.position = Vector3(x, 0.52, 2.11)
+		visual_root.add_child(tl)
+
+	return visual_root
 
 func _setup_sensor_debug_mesh():
 	sensor_debug_mesh = ImmediateMesh.new()
@@ -421,6 +515,8 @@ func die():
 		smoke_particles.emitting = true
 	if sensor_debug_instance:
 		sensor_debug_instance.visible = false
+	if fallback_chassis_material:
+		fallback_chassis_material.albedo_color = Color(0.18, 0.18, 0.18)
 	update_label()
 
 func reset_car(spawn_transform: Transform3D):
@@ -452,12 +548,16 @@ func reset_car(spawn_transform: Transform3D):
 		smoke_particles.emitting = false
 	if is_instance_valid(sports_car):
 		sports_car.rotation.z = 0.0
+	if fallback_chassis_material:
+		fallback_chassis_material.albedo_color = car_color
 	if sensor_debug_instance:
 		sensor_debug_instance.visible = debug_show_rays
 	update_label()
 
 func set_car_color(new_color: Color):
 	car_color = new_color
+	if fallback_chassis_material:
+		fallback_chassis_material.albedo_color = new_color
 
 func update_label():
 	if label_3d:

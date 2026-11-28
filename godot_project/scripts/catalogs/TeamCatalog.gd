@@ -5,9 +5,10 @@ class_name TeamCatalog
 # resolver la ruta de los pesos). No contiene lógica de carrera.
 
 const DEFAULT_TEAMS := [
-	{"name": "🔰 Escudería Novatos (Aprendizaje)", "path": "res://saved_teams/Escuderia_Novatos.json", "tier": 0},
-	{"name": "🏎️ Escudería GT Pro (Curvas Rápidas)", "path": "res://saved_teams/Escuderia_GT_Pro.json", "tier": 1},
-	{"name": "👑 Escudería Élite (Campeones)", "path": "res://saved_teams/Escuderia_Elite_Leyendas.json", "tier": 2}
+	{"name": "🔰 Fácil — Escudería Novatos", "path": "res://saved_teams/Escuderia_Novatos.json", "tier": 0},
+	{"name": "🏎️ Media — Escudería GT Pro", "path": "res://saved_teams/Escuderia_GT_Pro.json", "tier": 1},
+	{"name": "👑 Difícil — Escudería Élite", "path": "res://saved_teams/Escuderia_Elite_Leyendas.json", "tier": 2},
+	{"name": "🔥 Extremo — Escudería Maestros IA", "path": "res://saved_teams/Escuderia_Maestros_IA.json", "tier": 3}
 ]
 
 static func all() -> Array:
