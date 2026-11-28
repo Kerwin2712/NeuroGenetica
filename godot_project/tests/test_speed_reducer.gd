@@ -78,6 +78,30 @@ func _test_modifiers() -> void:
 	_check(car.health == initial_health, "El suelo no destruye ni dana al vehiculo")
 	_check(car.total_collisions == initial_collisions, "El suelo no genera colisiones falsas")
 
+	var barrier_scene: PackedScene = load("res://scenes/obstacles/barrera_concreto.tscn")
+	var barrier: Node = barrier_scene.instantiate()
+	root.add_child(barrier)
+	var barrier_profile = barrier.get_vehicle_interaction_profile()
+	_check(barrier_profile != null, "La barrera expone su perfil de interaccion")
+
+	var barrier_controller: Node = car.get_node_or_null("ImpactController")
+	if barrier_controller:
+		if barrier_controller.has_method("initialize_controller"):
+			barrier_controller.initialize_controller()
+		barrier_controller.previous_ball_velocity = Vector3(12.0, 0.0, 0.0)
+		var health_before_barrier := car.health
+		barrier_controller._on_ball_body_entered(barrier)
+		_check(car.health < health_before_barrier, "Un impacto a velocidad alta dana a la barrera")
+		var health_after_first_impact := car.health
+		barrier_controller._on_ball_body_entered(barrier)
+		_check(car.health == health_after_first_impact, "El contacto prolongado no dana repetidamente")
+
+		barrier_controller.reset_controller()
+		barrier_controller.previous_ball_velocity = Vector3(3.0, 0.0, 0.0)
+		barrier_controller._on_ball_body_exited(barrier)
+		barrier_controller._on_ball_body_entered(barrier)
+		_check(car.health == health_after_first_impact, "Un contacto lento queda por debajo del umbral")
+
 	car.speed = -12.0
 	car.update_distance_traveled(1.0)
 	_check(car.distance_traveled >= 12.0, "Marcha atras cuenta recorrido positivo")
