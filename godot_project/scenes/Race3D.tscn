@@ -79,9 +79,12 @@ transform = Transform3D(0.707107, -0.45452, 0.541675, 0, 0.766044, 0.642788, -0.
 light_color = Color(1, 0.97, 0.9, 1)
 light_energy = 1.2
 shadow_enabled = true
+directional_shadow_mode = 0
+directional_shadow_max_distance = 110.0
 
 [node name="Ground" type="MeshInstance3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.01, 0)
+cast_shadow = 0
 mesh = SubResource("PlaneMesh_ground")
 
 [node name="TrackSlot" type="Node3D" parent="."]

@@ -67,26 +67,28 @@ func update_overview_isometric(delta: float):
 		if pan_dir != Vector3.ZERO:
 			pan_target += pan_dir.normalized() * 50.0 * delta
 
-	# Posición isométrica pura a 45°
+	# Posición isométrica pura a 45° (suavizado independiente de los FPS)
+	var t := 1.0 - exp(-smooth_speed * minf(delta, 0.05))
 	var iso_vector = Vector3(1.0, 1.25, 1.0).normalized() * zoom_distance
 	var desired_pos = pan_target + iso_vector
-	global_position = global_position.lerp(desired_pos, smooth_speed * delta)
+	global_position = global_position.lerp(desired_pos, t)
 
 	var cur_trans = global_transform.looking_at(pan_target, Vector3.UP)
-	global_transform = global_transform.interpolate_with(cur_trans, smooth_speed * delta)
+	global_transform = global_transform.interpolate_with(cur_trans, t)
 
 func update_gta_topdown(delta: float):
 	if target_car == null or not is_instance_valid(target_car):
 		return
 
+	var t := 1.0 - exp(-smooth_speed * minf(delta, 0.05))
 	# Altura cenital de 25m directamente sobre el auto enfocado
 	var target_pos = target_car.global_position + Vector3(0, 25.0, 0)
-	global_position = global_position.lerp(target_pos, smooth_speed * delta)
+	global_position = global_position.lerp(target_pos, t)
 
 	# Orientar con el rumbo del auto para conducir "hacia arriba" (estilo GTA 1/2)
 	var car_yaw = target_car.rotation.y
 	var current_yaw = rotation.y
-	var target_rot_y = lerp_angle(current_yaw, car_yaw, smooth_speed * delta)
+	var target_rot_y = lerp_angle(current_yaw, car_yaw, t)
 
 	rotation = Vector3(-deg_to_rad(85.0), target_rot_y, 0.0)
 
@@ -94,25 +96,27 @@ func update_isometric_follow(delta: float):
 	if target_car == null or not is_instance_valid(target_car):
 		return
 
+	var t := 1.0 - exp(-smooth_speed * minf(delta, 0.05))
 	var offset = Vector3(18.0, 22.0, 18.0)
 	var target_pos = target_car.global_position + offset
-	global_position = global_position.lerp(target_pos, smooth_speed * delta)
+	global_position = global_position.lerp(target_pos, t)
 
 	var look_target = target_car.global_position + Vector3(0, 0.5, 0)
 	var cur_trans = global_transform.looking_at(look_target, Vector3.UP)
-	global_transform = global_transform.interpolate_with(cur_trans, smooth_speed * delta)
+	global_transform = global_transform.interpolate_with(cur_trans, t)
 
 func update_chase_cam(delta: float):
 	if target_car == null or not is_instance_valid(target_car):
 		return
 
+	var t := 1.0 - exp(-smooth_speed * 1.5 * minf(delta, 0.05))
 	var forward = -target_car.global_transform.basis.z
 	var target_pos = target_car.global_position - forward * 8.5 + Vector3(0, 3.6, 0)
-	global_position = global_position.lerp(target_pos, smooth_speed * 1.5 * delta)
+	global_position = global_position.lerp(target_pos, t)
 
 	var look_target = target_car.global_position + forward * 10.0 + Vector3(0, 1.2, 0)
 	var cur_trans = global_transform.looking_at(look_target, Vector3.UP)
-	global_transform = global_transform.interpolate_with(cur_trans, smooth_speed * 1.5 * delta)
+	global_transform = global_transform.interpolate_with(cur_trans, t)
 
 func cycle_camera_mode():
 	var next = (int(current_mode) + 1) % 4

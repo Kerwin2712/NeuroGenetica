@@ -59,10 +59,13 @@ var total_collisions: int = 0
 @onready var smoke_particles: CPUParticles3D = $SmokeParticles
 
 var sensor_rays: Array[RayCast3D] = []
+var _sensor_inputs: PackedFloat32Array = PackedFloat32Array()
 var sensor_debug_instance: MeshInstance3D = null
 var sensor_debug_mesh: ImmediateMesh = null
 var fallback_chassis_material: StandardMaterial3D = null
 var debug_show_rays: bool = false
+var _label_update_timer: float = 0.0
+var _last_label_text: String = ""
 var sphere_offset: Vector3 = Vector3(0.0, -0.381, 0.0)
 var impact_cooldowns: Dictionary = {}
 @export_range(5.0, 60.0, 1.0) var steering_angle: float = 23.0
@@ -92,12 +95,14 @@ func _ready():
 		collision_area.body_entered.connect(_on_collision_area_body_entered)
 
 	sensor_rays = [ray_left_far, ray_left, ray_front, ray_right, ray_right_far]
+	_sensor_inputs.resize(6)
 	for ray in sensor_rays:
 		if is_instance_valid(ray):
 			ray.add_exception(ball)
 	_setup_sensor_debug_mesh()
+	_sync_sensor_rays_enabled()
 
-	update_label()
+	update_label(true)
 
 func _build_fallback_visual_car() -> Node3D:
 	var visual_root := Node3D.new()
@@ -207,8 +212,15 @@ func _setup_sensor_debug_mesh():
 	else:
 		add_child(sensor_debug_instance)
 
+func _sync_sensor_rays_enabled():
+	var need_rays := is_alive and ((not is_player) or debug_show_rays)
+	for ray in sensor_rays:
+		if is_instance_valid(ray):
+			ray.enabled = need_rays
+
 func set_debug_rays_visible(enabled: bool):
 	debug_show_rays = enabled
+	_sync_sensor_rays_enabled()
 	if sensor_debug_instance:
 		sensor_debug_instance.visible = enabled and is_alive
 		if enabled and is_alive:
@@ -388,7 +400,11 @@ func _physics_process(delta: float):
 	if debug_show_rays:
 		update_debug_rays_mesh()
 
-	update_label()
+	# Actualizar Label3D a ~5 Hz (evita 600 reconstrucciones/s de texto 3D en OpenGL)
+	_label_update_timer += delta
+	if _label_update_timer >= 0.20:
+		_label_update_timer = 0.0
+		update_label()
 
 func apply_drive_force(throttle_input: float):
 	var forward = -global_transform.basis.z
@@ -438,27 +454,26 @@ func align_with_y(transform: Transform3D, new_y: Vector3) -> Transform3D:
 # - Multiplicación por inverso para evitar divisiones repetidas en el pipeline gráfico
 # - Comprobación por distancia al cuadrado para descarte rápido y reducción de overhead
 func read_sensors() -> PackedFloat32Array:
-	var inputs = PackedFloat32Array()
 	const MAX_RANGE: float = 35.0
 	const MAX_RANGE_SQ: float = MAX_RANGE * MAX_RANGE
 	const INV_MAX_RANGE: float = 1.0 / MAX_RANGE
 
-	for ray in sensor_rays:
+	for i in range(sensor_rays.size()):
+		var ray := sensor_rays[i]
 		if ray.is_colliding():
 			var hit_pos = ray.get_collision_point()
 			var diff = hit_pos - ray.global_position
 			var dist_sq = diff.length_squared()
 			if dist_sq < MAX_RANGE_SQ:
-				var dist = sqrt(dist_sq)
-				inputs.append(clamp(dist * INV_MAX_RANGE, 0.0, 1.0))
+				_sensor_inputs[i] = clampf(sqrt(dist_sq) * INV_MAX_RANGE, 0.0, 1.0)
 			else:
-				inputs.append(1.0)
+				_sensor_inputs[i] = 1.0
 		else:
-			inputs.append(1.0)
+			_sensor_inputs[i] = 1.0
 
 	# Entrada 6: Velocidad actual normalizada
-	inputs.append(clamp(speed / max_speed, 0.0, 1.0))
-	return inputs
+	_sensor_inputs[5] = clampf(speed / max_speed, 0.0, 1.0)
+	return _sensor_inputs
 
 func _on_ball_body_entered(body: Node3D):
 	register_body_impact(body)
@@ -518,13 +533,16 @@ func die():
 	is_alive = false
 	health = 0.0
 	speed = 0.0
+	_sync_sensor_rays_enabled()
+	if is_instance_valid(ground_ray):
+		ground_ray.enabled = false
 	if smoke_particles:
 		smoke_particles.emitting = true
 	if sensor_debug_instance:
 		sensor_debug_instance.visible = false
 	if fallback_chassis_material:
 		fallback_chassis_material.albedo_color = Color(0.18, 0.18, 0.18)
-	update_label()
+	update_label(true)
 
 func reset_car(spawn_transform: Transform3D):
 	var grounded_transform = spawn_transform
@@ -559,29 +577,41 @@ func reset_car(spawn_transform: Transform3D):
 		fallback_chassis_material.albedo_color = car_color
 	if sensor_debug_instance:
 		sensor_debug_instance.visible = debug_show_rays
-	update_label()
+	if is_instance_valid(ground_ray):
+		ground_ray.enabled = true
+	_sync_sensor_rays_enabled()
+	_label_update_timer = 0.0
+	update_label(true)
 
 func set_car_color(new_color: Color):
 	car_color = new_color
 	if fallback_chassis_material:
 		fallback_chassis_material.albedo_color = new_color
 
-func update_label():
-	if label_3d:
-		if is_alive:
-			var prefix = "⭐ [TÚ]\n" if is_player else ""
-			var grass_warn = " ⚠️[PASTO]" if is_in_grass else ""
-			label_3d.text = "%s%s\n[%.0f%% HP]%s %.0f km/h" % [prefix, car_name, health, grass_warn, abs(speed * 3.6)]
-			if is_player:
-				label_3d.modulate = Color(1.0, 0.9, 0.2)
-			elif is_in_grass:
-				label_3d.modulate = Color(1.0, 0.3, 0.2)
-			elif health > 60.0:
-				label_3d.modulate = Color(0.4, 1.0, 0.4)
-			elif health > 30.0:
-				label_3d.modulate = Color(1.0, 0.9, 0.3)
-			else:
-				label_3d.modulate = Color(1.0, 0.3, 0.3)
+func update_label(force: bool = false):
+	if not label_3d:
+		return
+	var new_text: String
+	var new_color: Color
+	if is_alive:
+		var prefix = "⭐ [TÚ]\n" if is_player else ""
+		var grass_warn = " ⚠️[PASTO]" if is_in_grass else ""
+		new_text = "%s%s\n[%.0f%% HP]%s %.0f km/h" % [prefix, car_name, health, grass_warn, abs(speed * 3.6)]
+		if is_player:
+			new_color = Color(1.0, 0.9, 0.2)
+		elif is_in_grass:
+			new_color = Color(1.0, 0.3, 0.2)
+		elif health > 60.0:
+			new_color = Color(0.4, 1.0, 0.4)
+		elif health > 30.0:
+			new_color = Color(1.0, 0.9, 0.3)
 		else:
-			label_3d.text = "%s\n[DESTRUIDO]" % car_name
-			label_3d.modulate = Color(0.6, 0.6, 0.6)
+			new_color = Color(1.0, 0.3, 0.3)
+	else:
+		new_text = "%s\n[DESTRUIDO]" % car_name
+		new_color = Color(0.6, 0.6, 0.6)
+
+	if force or new_text != _last_label_text:
+		_last_label_text = new_text
+		label_3d.text = new_text
+	label_3d.modulate = new_color

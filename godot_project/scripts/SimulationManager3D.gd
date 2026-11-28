@@ -52,6 +52,7 @@ var toast_message: String = ""
 var toast_timer: float = 0.0
 var show_telemetry_panel: bool = false
 var show_debug_overlays: bool = false
+var _hud_update_timer: float = 0.0
 
 var car_colors = [
 	Color(1.0, 0.85, 0.1),    # 1: Amarillo Dorado (Jugador)
@@ -227,7 +228,11 @@ func _process(delta: float):
 		for car in cars:
 			if car.is_alive: alive_count += 1
 
-		update_hud(alive_count)
+		# Actualizar HUD a 10 Hz (evita recalcular strings y leaderboard cada frame)
+		_hud_update_timer += delta
+		if _hud_update_timer >= 0.10:
+			_hud_update_timer = 0.0
+			update_hud(alive_count)
 
 		if alive_count == 0 or round_timer >= max_round_time:
 			show_race_results()
@@ -418,6 +423,8 @@ func apply_game_mode_to_cars():
 		cars[0].is_player = true
 		cars[0].car_name = "TÚ (Jugador 1)"
 		cars[0].set_car_color(Color(1.0, 0.85, 0.1)) # Dorado
+		cars[0]._sync_sensor_rays_enabled()
+		cars[0].update_label(true)
 		focused_car_idx = 0
 		camera_rig.current_mode = CameraRig3D.CameraMode.GTA_TOPDOWN
 		camera_rig.is_player_driving = true
@@ -425,6 +432,8 @@ func apply_game_mode_to_cars():
 	else:
 		cars[0].is_player = false
 		cars[0].car_name = "Auto #1 (IA)"
+		cars[0]._sync_sensor_rays_enabled()
+		cars[0].update_label(true)
 		camera_rig.current_mode = CameraRig3D.CameraMode.OVERVIEW_ISOMETRIC
 		camera_rig.is_player_driving = false
 		camera_rig.focus_on_car(cars[focused_car_idx])
@@ -759,8 +768,10 @@ func update_hud(alive_count: int = -1):
 			hud_cam_mode.text = "%s [Tecla V]" % camera_rig.get_mode_name()
 
 	if hud_leaderboard:
-		var sorted_cars = cars.duplicate()
-		sorted_cars.sort_custom(func(a, b): return a.fitness > b.fitness)
+		var lb_heap = MaxHeap.new()
+		for c in cars:
+			lb_heap.push(c, c.fitness)
+		var sorted_cars: Array = lb_heap.get_top_k(mini(5, cars.size()))
 		var text = "🏁 POSICIONES EN VIVO:\n"
 		for i in range(min(5, sorted_cars.size())):
 			var c = sorted_cars[i]

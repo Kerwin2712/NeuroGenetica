@@ -149,6 +149,7 @@ func generate_road_mesh():
 	road_mesh_instance = MeshInstance3D.new()
 	road_mesh_instance.mesh = road_mesh
 	road_mesh_instance.material_override = asphalt_mat
+	road_mesh_instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(road_mesh_instance)
 
 func generate_barriers_and_collisions():
@@ -265,6 +266,7 @@ func generate_lane_markings():
 		var inst = MeshInstance3D.new()
 		inst.mesh = stripes_mesh
 		inst.material_override = stripe_mat
+		inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(inst)
 
 func generate_start_finish_line():
@@ -306,6 +308,7 @@ func generate_start_finish_line():
 	var inst = MeshInstance3D.new()
 	inst.mesh = finish_mesh
 	inst.material_override = start_mat
+	inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(inst)
 
 # Obtener posiciones de la parrilla de salida en 4 carriles (Grid de largada)
