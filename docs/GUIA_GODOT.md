@@ -16,7 +16,7 @@ Versión **Tridimensional** de **NeuroGenetica** con física 3D, pistas de 4 car
    * **Parrilla de largada ordenada**: 10 autos colocados en 4 carriles (formación 4-4-2) con arranque limpio sin amontonamiento inicial.
 
 3. **Cámaras Multi-Perspectiva (Tecla `V`)**:
-   * 🎮 **Vista GTA Cenital (Top-Down)**: Cámara directa desde arriba del auto que rota suavemente acompañando la dirección de marcha (estilo *Grand Theft Auto 1 / 2 / Chinatown Wars*).
+   * 🎮 **Vista Cenital (Top-Down)**: Cámara directa desde arriba del auto que rota suavemente acompañando la dirección de marcha.
    * 📐 **Vista Isométrica de Coche**: Perspectiva a 45° siguiendo al vehículo (estilo *Circuit Superstars* / *Micro Machines*).
    * 🏎️ **Vista Tercera Persona (Chase)**: Trasera dinámica a ras de asfalto.
    * 🌐 **Vista Panorámica General**: Vista aérea de todo el circuito.
@@ -46,13 +46,28 @@ Versión **Tridimensional** de **NeuroGenetica** con física 3D, pistas de 4 car
      * Tabla con tiempos de carrera, velocidad punta, vueltas y puntos de Copa sumados.
      * Botones para pasar a la siguiente ronda, reintentar la carrera o volver al menú.
 
+8. **Estructuras de Datos Avanzadas y Optimización de Sensores (Programación 3)**:
+   * **`SpatialTree3D` (Árbol de Partición Espacial 3D)**:
+     * Indexa los 138 puntos de la pista y muros en una jerarquía de cajas envolventes 3D (`AABB`).
+     * Reduce la comprobación de límites de pista (`is_on_track`) de un escaneo lineal $O(P)$ a búsqueda en tiempo logarítmico **$O(\log P)$**.
+     * Poda automática de ramas lejanas para no desperdiciar ciclos de CPU.
+   * **`MaxHeap` (Montículo Binario / Cola de Prioridad)**:
+     * Clasificación de podio y ranking de la carrera en tiempo **$O(k \log N)$** mediante `SiftDown`.
+     * Selección de los mejores individuos élite para evolución entre rondas de la Copa sin necesidad de ordenar todo el arreglo.
+   * **Optimización de Cálculos de Sensores**:
+     * Eliminación de raíces cuadradas ($\sqrt{}$) en comprobaciones intermedias mediante distancias al cuadrado ($d^2$).
+     * Multiplicación por recíproco precalculado (`INV_MAX_RANGE`) para evitar divisiones de coma flotante.
+   * Puedes ver estas métricas en tiempo real pulsando la tecla **`I`** (ventana de telemetría).
+
 ---
 
 ## 🕹️ Controles del Juego
 
 | Tecla / Ratón | Acción |
 | :--- | :--- |
-| **`ESC`** | **Volver al Menú Principal** desde cualquier punto de la carrera. |
+| **`ESC`** | **Volver al Menú Principal** (durante la carrera) o **Salir del Juego** (en el Menú Principal). |
+| **`F11`** | **Pantalla Completa / Modo Ventana**: Alterna instantáneamente el tamaño de pantalla. |
+| **`Q`** | **Ver Divisiones de Pista 3D y Sensores**: Activa/desactiva las cajas del `SpatialTree3D` y los 5 rayos sensores de cada auto (verde/amarillo/rojo según distancia). |
 | **`TAB`** | **Alternar Modalidad** (Modo Copa Humano $\leftrightarrow$ Modo Espectador Libre). |
 | **`G`** | **Guardar Generación**: Guarda los cerebros y datos en archivo `.json`. |
 | **`I`** | **Ver Telemetría y Estadísticas**: Abre/cierra la tabla completa de rendimiento. |

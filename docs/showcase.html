@@ -1,1177 +1,1005 @@
 <!DOCTYPE html>
-<html lang="es" class="h-full">
+<html lang="es" data-theme="light">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>NeuroGenetica · NeuroSystems</title>
-  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
-  <style>
-    /* Bloqueo estricto de scroll para formato de diapositiva y presentación */
-    html, body {
-      height: 100%;
-      overflow: hidden;
-      user-select: none;
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NeuroGenetica — Documentación Oficial</title>
+
+<!-- Marked.js (Markdown parser) -->
+<script src="https://cdn.jsdelivr.net/npm/marked@12/marked.min.js"></script>
+<!-- KaTeX (math rendering) -->
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.10/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.10/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.10/dist/contrib/auto-render.min.js"
+  onload="renderMathOnLoad()"></script>
+
+<style>
+  /* ── Paleta de Temas ─────────────────────────────────────────── */
+  /* Modo Claro: fondo pastel aperlado suave con tipografía oscura */
+  :root[data-theme="light"] {
+    --bg:             #f8f6f0;
+    --bg-sidebar:     #f1eee6;
+    --bg-elevated:    #fdfcf9;
+    --bg-hover:       #e7e2d6;
+    --border:         #ded8ca;
+    --border-subtle:  #e9e4d8;
+    --text:           #262421;
+    --text-muted:     #5e5952;
+    --text-faint:     #8e887e;
+    --accent:         #4b6b53;
+    --accent-soft:    #e5efe7;
+    --accent-border:  #b8d0be;
+    --link:           #395d43;
+    --code-bg:        #efeae0;
+    --code-border:    #d9d2c3;
+    --tip-bg:         #edf5ee;
+    --tip-border:     #5c8d67;
+    --note-bg:        #edf3f8;
+    --note-border:    #5c82a8;
+    --warn-bg:        #fbf4e2;
+    --warn-border:    #c29338;
+    --caution-bg:     #faeceb;
+    --caution-border: #c25e57;
+    --imp-bg:         #f3eef9;
+    --imp-border:     #8264ad;
+    --scrollbar:      #cfc8b8;
+    --scrollbar-hover:#b5ad9b;
+  }
+
+  /* Modo Oscuro: tonos de grises oscuros sobrios con texto claro */
+  :root[data-theme="dark"] {
+    --bg:             #121214;
+    --bg-sidebar:     #18181b;
+    --bg-elevated:    #1d1d21;
+    --bg-hover:       #25252b;
+    --border:         #2b2b31;
+    --border-subtle:  #222228;
+    --text:           #e4e4e7;
+    --text-muted:     #a1a1aa;
+    --text-faint:     #71717a;
+    --accent:         #9ec4a6;
+    --accent-soft:    #1e2921;
+    --accent-border:  #354d3b;
+    --link:           #a7d1b0;
+    --code-bg:        #1b1b20;
+    --code-border:    #2e2e36;
+    --tip-bg:         #162119;
+    --tip-border:     #528a5f;
+    --note-bg:        #161d26;
+    --note-border:    #5982ab;
+    --warn-bg:        #241f12;
+    --warn-border:    #b38936;
+    --caution-bg:     #261616;
+    --caution-border: #b35952;
+    --imp-bg:         #1e1828;
+    --imp-border:     #8668b3;
+    --scrollbar:      #32323a;
+    --scrollbar-hover:#494954;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html, body {
+    height: 100%;
+    overflow: hidden; /* Evita scroll global: cada columna scrollea aparte */
+  }
+
+  body {
+    font-family: 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+    font-size: 15px;
+    line-height: 1.72;
+    background: var(--bg);
+    color: var(--text);
+    display: flex;
+    flex-direction: column;
+    transition: background 0.2s ease, color 0.2s ease;
+  }
+
+  /* ── Barra Superior ──────────────────────────────────────────── */
+  header.topbar {
+    height: 54px;
+    min-height: 54px;
+    padding: 0 20px;
+    background: var(--bg-sidebar);
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    z-index: 50;
+  }
+
+  .topbar-left {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+  }
+
+  .menu-toggle {
+    display: none;
+    background: none;
+    border: 1px solid var(--border);
+    color: var(--text);
+    border-radius: 6px;
+    padding: 4px 9px;
+    cursor: pointer;
+    font-size: 1rem;
+  }
+
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    font-weight: 700;
+    font-size: 0.98rem;
+    letter-spacing: -0.02em;
+    color: var(--text);
+    white-space: nowrap;
+  }
+
+  .brand-badge {
+    font-size: 0.7rem;
+    font-weight: 600;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: var(--accent-soft);
+    color: var(--accent);
+    border: 1px solid var(--accent-border);
+    letter-spacing: 0.02em;
+  }
+
+  .topbar-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .action-btn {
+    background: var(--bg-elevated);
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    padding: 5px 11px;
+    cursor: pointer;
+    font-size: 0.8rem;
+    font-weight: 500;
+    color: var(--text-muted);
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    transition: all 0.15s ease;
+    white-space: nowrap;
+  }
+  .action-btn:hover {
+    border-color: var(--accent);
+    color: var(--text);
+    background: var(--bg-hover);
+  }
+
+  /* ── Contenedor de 3 Columnas con Scroll Independiente ───────── */
+  .layout {
+    display: flex;
+    flex: 1;
+    min-height: 0; /* Crítico para que overflow-y funcione dentro de flex */
+    overflow: hidden;
+  }
+
+  /* Scrollbars finas y limpias para cada panel */
+  .scroll-pane {
+    overflow-y: auto;
+    overflow-x: hidden;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    scrollbar-color: var(--scrollbar) transparent;
+  }
+  .scroll-pane::-webkit-scrollbar { width: 6px; }
+  .scroll-pane::-webkit-scrollbar-track { background: transparent; }
+  .scroll-pane::-webkit-scrollbar-thumb {
+    background: var(--scrollbar);
+    border-radius: 6px;
+  }
+  .scroll-pane::-webkit-scrollbar-thumb:hover {
+    background: var(--scrollbar-hover);
+  }
+
+  /* ── Columna 1: Sidebar Izquierda (Secciones y Documentos) ───── */
+  aside.nav-sidebar {
+    width: 270px;
+    min-width: 270px;
+    background: var(--bg-sidebar);
+    border-right: 1px solid var(--border);
+    padding: 18px 14px 28px;
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+  }
+
+  .nav-section {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .nav-section-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 10px 6px;
+    border-bottom: 1px solid var(--border-subtle);
+    margin-bottom: 4px;
+  }
+
+  .nav-section-title {
+    font-size: 0.7rem;
+    font-weight: 700;
+    letter-spacing: 0.09em;
+    text-transform: uppercase;
+    color: var(--text-faint);
+  }
+
+  .nav-item {
+    width: 100%;
+    text-align: left;
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    padding: 9px 10px;
+    cursor: pointer;
+    display: flex;
+    align-items: flex-start;
+    gap: 9px;
+    color: var(--text-muted);
+    transition: all 0.14s ease;
+  }
+
+  .nav-item:hover {
+    background: var(--bg-hover);
+    color: var(--text);
+  }
+
+  .nav-item.active {
+    background: var(--accent-soft);
+    border-color: var(--accent-border);
+    color: var(--text);
+  }
+
+  .nav-item-icon {
+    font-size: 0.95rem;
+    line-height: 1.3;
+    flex-shrink: 0;
+  }
+
+  .nav-item-text {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  .nav-item-label {
+    font-size: 0.84rem;
+    font-weight: 600;
+    line-height: 1.3;
+    color: inherit;
+  }
+  .nav-item.active .nav-item-label {
+    color: var(--accent);
+  }
+
+  .nav-item-desc {
+    font-size: 0.72rem;
+    color: var(--text-faint);
+    line-height: 1.35;
+    margin-top: 2px;
+  }
+
+  /* Bloque TOC inline solo visible cuando se oculta la columna derecha */
+  .sidebar-inline-toc {
+    display: none;
+    border-top: 1px solid var(--border);
+    padding-top: 14px;
+    margin-top: 4px;
+  }
+
+  /* ── Columna 2: Visor Principal del Documento ────────────────── */
+  main.doc-viewport {
+    flex: 1;
+    min-width: 0;
+    padding: 28px 52px 64px;
+    background: var(--bg);
+  }
+
+  .doc-container {
+    max-width: 840px;
+    margin: 0 auto;
+  }
+
+  .doc-breadcrumb {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.76rem;
+    color: var(--text-faint);
+    margin-bottom: 18px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--border-subtle);
+  }
+  .doc-breadcrumb strong {
+    color: var(--accent);
+    font-weight: 600;
+  }
+  .doc-breadcrumb .file-pill {
+    margin-left: auto;
+    font-family: 'Cascadia Code', 'Fira Code', Consolas, monospace;
+    font-size: 0.72rem;
+    padding: 2px 8px;
+    border-radius: 5px;
+    background: var(--code-bg);
+    border: 1px solid var(--code-border);
+    color: var(--text-muted);
+  }
+
+  /* ── Columna 3: Sidebar Derecha (Temas de la Página) ─────────── */
+  aside.toc-sidebar {
+    width: 248px;
+    min-width: 248px;
+    background: var(--bg-sidebar);
+    border-left: 1px solid var(--border);
+    padding: 18px 12px 28px;
+  }
+
+  .toc-header {
+    font-size: 0.7rem;
+    font-weight: 700;
+    letter-spacing: 0.09em;
+    text-transform: uppercase;
+    color: var(--text-faint);
+    padding: 0 10px 8px;
+    margin-bottom: 6px;
+    border-bottom: 1px solid var(--border-subtle);
+  }
+
+  .toc-list {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .toc-link {
+    display: block;
+    padding: 5px 10px;
+    font-size: 0.78rem;
+    line-height: 1.4;
+    color: var(--text-muted);
+    text-decoration: none;
+    border-left: 2px solid transparent;
+    border-radius: 0 6px 6px 0;
+    transition: all 0.12s ease;
+    word-break: break-word;
+  }
+  .toc-link:hover {
+    color: var(--text);
+    background: var(--bg-hover);
+  }
+  .toc-link.active {
+    border-left-color: var(--accent);
+    color: var(--accent);
+    background: var(--accent-soft);
+    font-weight: 600;
+  }
+  .toc-link.level-h2 {
+    font-weight: 600;
+    margin-top: 6px;
+    color: var(--text);
+  }
+  .toc-link.level-h3 {
+    padding-left: 20px;
+    font-size: 0.74rem;
+  }
+  .toc-link.level-h4 {
+    padding-left: 30px;
+    font-size: 0.71rem;
+    color: var(--text-faint);
+  }
+
+  /* ── Responsive ──────────────────────────────────────────────── */
+  @media (max-width: 1160px) {
+    aside.toc-sidebar { display: none; }
+    .sidebar-inline-toc { display: block; }
+    main.doc-viewport { padding: 24px 32px 56px; }
+  }
+
+  @media (max-width: 820px) {
+    .menu-toggle { display: inline-flex; }
+    aside.nav-sidebar {
+      position: fixed;
+      top: 54px;
+      bottom: 0;
+      left: 0;
+      z-index: 90;
+      transform: translateX(-100%);
+      transition: transform 0.2s ease;
+      box-shadow: 6px 0 24px rgba(0, 0, 0, 0.25);
     }
-  </style>
+    aside.nav-sidebar.open { transform: translateX(0); }
+    main.doc-viewport { padding: 20px 20px 48px; }
+  }
+
+  /* ── Estado de carga ─────────────────────────────────────────── */
+  .loading-msg {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 45vh;
+    color: var(--text-faint);
+    font-size: 0.9rem;
+    gap: 10px;
+  }
+  .spinner {
+    width: 18px;
+    height: 18px;
+    border: 2px solid var(--border);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin 0.75s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* ── Estilos del Contenido Markdown ──────────────────────────── */
+  .md-body h1 {
+    font-size: 1.95rem;
+    font-weight: 700;
+    margin: 0 0 18px;
+    padding-bottom: 10px;
+    border-bottom: 2px solid var(--border);
+    color: var(--text);
+    letter-spacing: -0.025em;
+  }
+  .md-body h2 {
+    font-size: 1.32rem;
+    font-weight: 700;
+    margin: 34px 0 12px;
+    padding-bottom: 6px;
+    border-bottom: 1px solid var(--border);
+    color: var(--text);
+    scroll-margin-top: 16px;
+  }
+  .md-body h3 {
+    font-size: 1.08rem;
+    font-weight: 600;
+    margin: 24px 0 8px;
+    color: var(--text);
+    scroll-margin-top: 16px;
+  }
+  .md-body h4 {
+    font-size: 0.95rem;
+    font-weight: 600;
+    margin: 16px 0 6px;
+    color: var(--text-muted);
+    scroll-margin-top: 16px;
+  }
+
+  .md-body p { margin: 0 0 14px; }
+  .md-body a {
+    color: var(--link);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+  .md-body a:hover { color: var(--accent); }
+
+  .md-body ul, .md-body ol { margin: 0 0 14px 24px; }
+  .md-body li { margin: 4px 0; }
+  .md-body li > ul, .md-body li > ol { margin-top: 4px; margin-bottom: 4px; }
+
+  .md-body hr {
+    border: none;
+    border-top: 1px solid var(--border);
+    margin: 28px 0;
+  }
+
+  .md-body table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 16px 0;
+    font-size: 0.87rem;
+    background: var(--bg-elevated);
+    border-radius: 8px;
+    overflow: hidden;
+  }
+  .md-body th, .md-body td {
+    border: 1px solid var(--border);
+    padding: 9px 12px;
+    text-align: left;
+    vertical-align: top;
+  }
+  .md-body th {
+    background: var(--bg-sidebar);
+    font-weight: 600;
+    color: var(--text);
+  }
+
+  .md-body code {
+    background: var(--code-bg);
+    border: 1px solid var(--code-border);
+    border-radius: 4px;
+    padding: 1px 5px;
+    font-family: 'Cascadia Code', 'Fira Code', Consolas, monospace;
+    font-size: 0.84em;
+    color: var(--text);
+  }
+  .md-body pre {
+    background: var(--code-bg);
+    border: 1px solid var(--code-border);
+    border-radius: 8px;
+    padding: 15px 16px;
+    overflow-x: auto;
+    margin: 14px 0;
+    line-height: 1.5;
+  }
+  .md-body pre code {
+    background: none;
+    border: none;
+    padding: 0;
+    font-size: 0.84em;
+  }
+
+  .md-body kbd {
+    display: inline-block;
+    padding: 1px 6px;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    font-size: 0.8em;
+    background: var(--code-bg);
+    font-family: inherit;
+  }
+
+  .md-body blockquote {
+    border-left: 3px solid var(--accent-border);
+    background: var(--bg-elevated);
+    padding: 8px 16px;
+    margin: 12px 0;
+    border-radius: 0 6px 6px 0;
+    color: var(--text-muted);
+  }
+  .md-body blockquote p:last-child { margin-bottom: 0; }
+
+  .md-body img { max-width: 100%; border-radius: 6px; }
+  .md-body strong { font-weight: 700; color: var(--text); }
+
+  /* ── Alertas Estilo GitHub ───────────────────────────────────── */
+  .gh-alert {
+    border-radius: 8px;
+    padding: 14px 18px;
+    margin: 16px 0;
+    border-left: 4px solid;
+    font-size: 0.9rem;
+  }
+  .gh-alert .alert-label {
+    font-weight: 700;
+    font-size: 0.76rem;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    margin-bottom: 6px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .gh-alert.tip       { background: var(--tip-bg);     border-color: var(--tip-border);     }
+  .gh-alert.note      { background: var(--note-bg);    border-color: var(--note-border);    }
+  .gh-alert.warning   { background: var(--warn-bg);    border-color: var(--warn-border);    }
+  .gh-alert.caution   { background: var(--caution-bg); border-color: var(--caution-border); }
+  .gh-alert.important { background: var(--imp-bg);     border-color: var(--imp-border);     }
+
+  .gh-alert.tip .alert-label       { color: var(--tip-border);     }
+  .gh-alert.note .alert-label      { color: var(--note-border);    }
+  .gh-alert.warning .alert-label   { color: var(--warn-border);    }
+  .gh-alert.caution .alert-label   { color: var(--caution-border); }
+  .gh-alert.important .alert-label { color: var(--imp-border);     }
+
+  .gh-alert .alert-body { color: var(--text); }
+  .gh-alert .alert-body p:last-child,
+  .gh-alert .alert-body ul:last-child,
+  .gh-alert .alert-body ol:last-child { margin-bottom: 0; }
+
+  .katex-display { overflow-x: auto; padding: 6px 0; }
+</style>
 </head>
-<body class="bg-slate-950 text-slate-100 flex flex-col h-full font-sans antialiased selection:bg-blue-600 selection:text-white">
+<body>
 
-  <!-- BARRA SUPERIOR SLIM (SOLO BRANDING Y SELECTOR DE PESTAÑAS) -->
-  <header class="border-b border-slate-800 bg-slate-900/90 backdrop-blur px-6 py-2.5 flex items-center justify-between shrink-0">
-    <!-- BRANDING LIMPIO -->
-    <div class="flex items-center gap-2.5">
-      <div class="w-8 h-8 rounded-lg bg-gradient-to-tr from-blue-600 to-emerald-400 flex items-center justify-center text-base shadow-sm">
-        🏎️
-      </div>
-      <div class="flex items-center gap-2">
-        <span class="font-bold text-sm text-white tracking-wide">NeuroSystems</span>
-        <span class="text-slate-600 text-xs">/</span>
-        <span class="text-xs font-semibold text-blue-400">NeuroGenetica</span>
-      </div>
+<header class="topbar">
+  <div class="topbar-left">
+    <button class="menu-toggle" onclick="toggleMobileSidebar()" title="Menú">☰</button>
+    <div class="brand">
+      <span>🏎️ NeuroGenetica</span>
+      <span class="brand-badge">Godot 4 · C++17</span>
     </div>
+  </div>
+  <div class="topbar-actions">
+    <button class="action-btn" onclick="reloadCurrentDoc()" title="Recargar archivo .md desde disco">🔄 Recargar</button>
+    <button class="action-btn" onclick="toggleTheme()" id="themeBtn">🌙 Modo Oscuro</button>
+  </div>
+</header>
 
-    <!-- PESTAÑAS DIRECTAS -->
-    <nav class="flex items-center gap-1 bg-slate-950 p-1 rounded-xl border border-slate-800 text-xs font-medium">
-      <button onclick="setTab('diapos')" id="btn-tab-diapos" class="tab-btn px-3 py-1.5 rounded-lg transition-all bg-blue-600 text-white font-semibold">
-        Diapositivas
-      </button>
-      <button onclick="setTab('quadtree')" id="btn-tab-quadtree" class="tab-btn px-3 py-1.5 rounded-lg transition-all text-slate-400 hover:text-white hover:bg-slate-800">
-        QuadTree en Vivo
-      </button>
-      <button onclick="setTab('nn')" id="btn-tab-nn" class="tab-btn px-3 py-1.5 rounded-lg transition-all text-slate-400 hover:text-white hover:bg-slate-800">
-        Red Neuronal
-      </button>
-      <button onclick="setTab('heap')" id="btn-tab-heap" class="tab-btn px-3 py-1.5 rounded-lg transition-all text-slate-400 hover:text-white hover:bg-slate-800">
-        Max-Heap
-      </button>
-      <button onclick="setTab('modes')" id="btn-tab-modes" class="tab-btn px-3 py-1.5 rounded-lg transition-all text-slate-400 hover:text-white hover:bg-slate-800">
-        Modos de Juego
-      </button>
-      <button onclick="setTab('poo')" id="btn-tab-poo" class="tab-btn px-3 py-1.5 rounded-lg transition-all text-slate-400 hover:text-white hover:bg-slate-800">
-        Programación Orientada a Objetos
-      </button>
-    </nav>
-
-    <!-- INDICADOR DE LÁMINA (SOLO VISIBLE EN DIAPOSITIVAS) -->
-    <div id="slide-indicator-badge" class="flex items-center gap-2">
-      <span id="slide-indicator" class="text-xs font-mono font-bold bg-slate-950 px-3 py-1 rounded-md border border-slate-800 text-blue-400">1 / 6</span>
+<div class="layout">
+  <!-- Sidebar Izquierda: Secciones de Documentación (Scroll Independiente) -->
+  <aside class="nav-sidebar scroll-pane" id="navSidebar">
+    <div id="navSections"></div>
+    <div class="sidebar-inline-toc">
+      <div class="toc-header">En esta página</div>
+      <div class="toc-list" id="tocContentMobile"></div>
     </div>
-  </header>
+  </aside>
 
-  <!-- CONTENEDOR PRINCIPAL (100% PANTALLA COMPLETA SIN SCROLL) -->
-  <main class="flex-1 p-5 flex flex-col justify-center items-center overflow-hidden max-w-7xl w-full mx-auto">
-
-    <!-- ========================================== -->
-    <!-- PESTAÑA 1: DIAPOSITIVAS LIMPIAS (FLECHAS DEL TECLADO) -->
-    <!-- ========================================== -->
-    <section id="tab-diapos" class="tab-content w-full h-full flex flex-col justify-center items-center">
-      <div class="w-full max-w-4xl max-h-[82vh] bg-gradient-to-br from-slate-900 via-slate-900 to-slate-950 border border-slate-800 rounded-2xl p-8 shadow-2xl relative flex flex-col justify-between overflow-hidden aspect-[16/9]">
-        <div class="absolute -right-20 -top-20 w-96 h-96 bg-blue-600/10 rounded-full blur-3xl pointer-events-none"></div>
-
-        <div id="slide-content-area" class="w-full flex-1 flex flex-col justify-center">
-          <!-- Contenido inyectado dinámicamente por JavaScript -->
-        </div>
-
-        <div class="pt-3 border-t border-slate-800/80 flex items-center justify-between text-xs text-slate-500">
-          <span>Grupo NeuroSystems</span>
-          <span>Programación 3 · Universidad de Los Andes</span>
-        </div>
-      </div>
-    </section>
-
-    <!-- ========================================== -->
-    <!-- PESTAÑA 2: QUADTREE EN VIVO (SENSORES Y PISTA FLUIDA) -->
-    <!-- ========================================== -->
-    <section id="tab-quadtree" class="tab-content hidden w-full h-full flex items-center justify-center gap-6">
-      <!-- Canvas de la Pista (Izquierda) -->
-      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 flex flex-col items-center justify-center shrink-0">
-        <div class="relative bg-slate-950 rounded-xl overflow-hidden border border-slate-800">
-          <canvas id="quadTreeCanvas" width="740" height="440" class="block"></canvas>
-          <div class="absolute bottom-3 left-3 bg-slate-900/90 backdrop-blur px-3 py-1.5 rounded-lg border border-slate-800 text-xs flex gap-4 text-slate-300">
-            <div><span class="inline-block w-2 h-2 bg-cyan-400 rounded-full mr-1.5"></span>5 Rayos de Visión</div>
-            <div><span class="inline-block w-2 h-2 bg-amber-400 rounded-full mr-1.5"></span>Cuadrante Cercano (QuadTree)</div>
-            <div><span class="inline-block w-2 h-2 bg-red-500 rounded-full mr-1.5"></span>Límites de la Pista</div>
-          </div>
-        </div>
-      </div>
-
-      <!-- Panel Lateral (Derecha) -->
-      <div class="w-80 flex flex-col justify-between h-[470px] bg-slate-900 border border-slate-800 rounded-2xl p-5 shrink-0">
-        <div>
-          <span class="text-xs font-bold uppercase tracking-wider text-blue-400 block mb-1">Visión del Auto</span>
-          <h3 class="font-bold text-white text-base mb-3">Detección de Muros (QuadTree)</h3>
-
-          <div class="space-y-3.5 text-xs">
-            <div class="bg-slate-950 p-3 rounded-xl border border-slate-800">
-              <span class="text-slate-400 block mb-1">Muros revisados con QuadTree:</span>
-              <span id="stat-qt-checks" class="text-emerald-400 font-mono font-bold text-lg">8 muros</span>
-              <span class="text-[11px] text-slate-500 block mt-0.5">Solo consulta el cuadrante cercano</span>
-            </div>
-
-            <div class="bg-slate-950 p-3 rounded-xl border border-slate-800">
-              <span class="text-slate-400 block mb-1">Sin optimización (Toda la pista):</span>
-              <span id="stat-naive-checks" class="text-red-400 font-mono font-bold text-lg">96 muros</span>
-              <span class="text-[11px] text-slate-500 block mt-0.5">Revisaría muros lejanos e innecesarios</span>
-            </div>
-
-            <div class="p-3 bg-emerald-500/10 border border-emerald-500/20 rounded-xl text-emerald-300">
-              ⚡ <strong><span id="stat-speedup">12.0x</span> más rápido:</strong> Permite tener 40 coches en pista corriendo a 60 FPS sin ralentizaciones.
-            </div>
-          </div>
-        </div>
-
-        <div class="space-y-3 pt-3 border-t border-slate-800">
-          <div class="flex items-center justify-between text-xs text-slate-400 font-mono">
-            <span>Velocidad: <strong id="car-speed-val" class="text-white">0.0</strong> px/s</span>
-            <span>Manejo: <strong class="text-blue-400 font-bold">WASD</strong></span>
-          </div>
-          <button onclick="resetQuadTreeSim()" class="w-full text-xs py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 font-medium rounded-lg border border-slate-700 transition">
-            Centrar Vehículo
-          </button>
-        </div>
-      </div>
-    </section>
-
-    <!-- ========================================== -->
-    <!-- PESTAÑA 3: RED NEURONAL (CEREBRO DEL RIVAL) -->
-    <!-- ========================================== -->
-    <section id="tab-nn" class="tab-content hidden w-full h-full flex items-center justify-center gap-6">
-      <!-- Canvas de la Red (Izquierda) -->
-      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 flex flex-col items-center justify-center shrink-0">
-        <div class="relative bg-slate-950 rounded-xl overflow-hidden border border-slate-800">
-          <canvas id="neuralCanvas" width="740" height="440" class="block"></canvas>
-        </div>
-      </div>
-
-      <!-- Deslizadores y Respuestas (Derecha) -->
-      <div class="w-80 flex flex-col justify-between h-[470px] bg-slate-900 border border-slate-800 rounded-2xl p-5 shrink-0">
-        <div>
-          <span class="text-xs font-bold uppercase tracking-wider text-indigo-400 block mb-1">Cerebro Conductor</span>
-          <h3 class="font-bold text-white text-base mb-3">Red Neuronal en Vivo</h3>
-
-          <!-- Sliders de Sensores -->
-          <div class="space-y-2.5 text-xs">
-            <div>
-              <div class="flex justify-between mb-0.5 text-slate-300">
-                <span>Sensor Izq Lejano (-60°):</span>
-                <span id="val-s0" class="font-mono text-cyan-400">0.80</span>
-              </div>
-              <input type="range" id="slider-s0" min="0" max="1" step="0.05" value="0.80" oninput="updateNeuralFromSliders()" class="w-full h-1 bg-slate-800 rounded-lg accent-cyan-400 cursor-pointer">
-            </div>
-
-            <div>
-              <div class="flex justify-between mb-0.5 text-slate-300">
-                <span>Sensor Izq Frontal (-30°):</span>
-                <span id="val-s1" class="font-mono text-cyan-400">0.90</span>
-              </div>
-              <input type="range" id="slider-s1" min="0" max="1" step="0.05" value="0.90" oninput="updateNeuralFromSliders()" class="w-full h-1 bg-slate-800 rounded-lg accent-cyan-400 cursor-pointer">
-            </div>
-
-            <div>
-              <div class="flex justify-between mb-0.5 text-slate-300">
-                <span>Sensor Frontal (0°):</span>
-                <span id="val-s2" class="font-mono text-cyan-400">0.45</span>
-              </div>
-              <input type="range" id="slider-s2" min="0" max="1" step="0.05" value="0.45" oninput="updateNeuralFromSliders()" class="w-full h-1 bg-slate-800 rounded-lg accent-cyan-400 cursor-pointer">
-            </div>
-
-            <div>
-              <div class="flex justify-between mb-0.5 text-slate-300">
-                <span>Sensor Der Frontal (+30°):</span>
-                <span id="val-s3" class="font-mono text-cyan-400">0.70</span>
-              </div>
-              <input type="range" id="slider-s3" min="0" max="1" step="0.05" value="0.70" oninput="updateNeuralFromSliders()" class="w-full h-1 bg-slate-800 rounded-lg accent-cyan-400 cursor-pointer">
-            </div>
-
-            <div>
-              <div class="flex justify-between mb-0.5 text-slate-300">
-                <span>Sensor Der Lejano (+60°):</span>
-                <span id="val-s4" class="font-mono text-cyan-400">0.85</span>
-              </div>
-              <input type="range" id="slider-s4" min="0" max="1" step="0.05" value="0.85" oninput="updateNeuralFromSliders()" class="w-full h-1 bg-slate-800 rounded-lg accent-cyan-400 cursor-pointer">
-            </div>
-          </div>
-        </div>
-
-        <div class="space-y-3 pt-3 border-t border-slate-800">
-          <div class="grid grid-cols-2 gap-2 text-xs">
-            <div class="bg-slate-950 p-2.5 rounded-lg border border-slate-800 text-center">
-              <span class="text-slate-500 block text-[11px]">Giro del Volante</span>
-              <strong id="nn-out-steer-label" class="text-blue-400 block text-xs truncate">0.00</strong>
-            </div>
-            <div class="bg-slate-950 p-2.5 rounded-lg border border-slate-800 text-center">
-              <span class="text-slate-500 block text-[11px]">Pedal de Conducción</span>
-              <strong id="nn-out-accel-label" class="text-emerald-400 block text-xs truncate">+0.85</strong>
-            </div>
-          </div>
-
-          <button onclick="randomizeNeuralWeights()" class="w-full text-xs py-2 bg-indigo-600 hover:bg-indigo-500 text-white font-medium rounded-lg transition shadow-sm">
-            🎲 Probar Otra IA (Mutar Cerebro)
-          </button>
-        </div>
-      </div>
-    </section>
-
-    <!-- ========================================== -->
-    <!-- PESTAÑA 4: MAX-HEAP (PODIO DE GANADORES) -->
-    <!-- ========================================== -->
-    <section id="tab-heap" class="tab-content hidden w-full h-full flex items-center justify-center gap-6">
-      <!-- Árbol de Heap (Izquierda) -->
-      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 flex flex-col items-center justify-center shrink-0">
-        <div class="relative bg-slate-950 rounded-xl overflow-hidden border border-slate-800">
-          <canvas id="heapCanvas" width="740" height="440" class="block"></canvas>
-        </div>
-      </div>
-
-      <!-- Podio de Selección (Derecha) -->
-      <div class="w-80 flex flex-col justify-between h-[470px] bg-slate-900 border border-slate-800 rounded-2xl p-5 shrink-0">
-        <div>
-          <span class="text-xs font-bold uppercase tracking-wider text-amber-400 block mb-1">Clasificación Rápida</span>
-          <h3 class="font-bold text-white text-base mb-2">Podio con Max-Heap</h3>
-          <p class="text-xs text-slate-400 mb-4 leading-relaxed">
-            La raíz conserva al coche con mayor puntuación. Se extrae al ganador al instante sin necesidad de ordenar toda la lista.
-          </p>
-
-          <div class="space-y-2">
-            <span class="text-xs font-bold text-slate-300 block">🏆 Podio de Clasificados:</span>
-            <div id="heap-extracted-list" class="space-y-2 text-xs">
-              <!-- Inyectado por JS -->
-            </div>
-          </div>
-        </div>
-
-        <div class="space-y-2.5 pt-3 border-t border-slate-800">
-          <button onclick="heapPopMaxAnimated()" class="w-full text-xs py-2 bg-amber-600 hover:bg-amber-500 text-white font-semibold rounded-lg transition shadow-sm">
-            🏆 PopMax() [Extraer Líder]
-          </button>
-          <button onclick="heapResetRandom()" class="w-full text-xs py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-lg border border-slate-700 transition">
-            🔄 Nueva Parrilla de Carrera
-          </button>
-        </div>
-      </div>
-    </section>
-
-    <!-- ========================================== -->
-    <!-- PESTAÑA 5: MODOS DE JUEGO -->
-    <!-- ========================================== -->
-    <section id="tab-modes" class="tab-content hidden w-full h-full flex flex-col justify-center items-center max-w-5xl">
-      <!-- 3 TARJETAS PRINCIPALES -->
-      <div class="grid grid-cols-3 gap-6 w-full mb-5">
-        <!-- Modo Copa -->
-        <div class="bg-gradient-to-b from-slate-900 to-slate-950 border border-slate-800 rounded-2xl p-6 flex flex-col justify-between">
-          <div>
-            <div class="w-12 h-12 rounded-xl bg-blue-500/10 text-blue-400 border border-blue-500/20 flex items-center justify-center text-2xl mb-3">
-              🏆
-            </div>
-            <h3 class="font-bold text-white text-base mb-2">Modo Copa</h3>
-            <p class="text-xs text-slate-300 leading-relaxed">
-              Torneo multironda en varios circuitos. Los coches rivales de IA acumulan puntos y refinan sus cerebros entre carreras, aumentando su dificultad.
-            </p>
-          </div>
-          <div class="pt-4 border-t border-slate-800 text-xs text-blue-400 font-semibold">
-            Usuario vs N Rivales Evolutivos
-          </div>
-        </div>
-
-        <!-- Carrera Única -->
-        <div class="bg-gradient-to-b from-slate-900 to-slate-950 border border-slate-800 rounded-2xl p-6 flex flex-col justify-between">
-          <div>
-            <div class="w-12 h-12 rounded-xl bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 flex items-center justify-center text-2xl mb-3">
-              🏁
-            </div>
-            <h3 class="font-bold text-white text-base mb-2">Carrera Única</h3>
-            <p class="text-xs text-slate-300 leading-relaxed">
-              Partida rápida y directa contra la mejor IA entrenada históricamente. El jugador elige el circuito y compite por marcar el récord de vuelta.
-            </p>
-          </div>
-          <div class="pt-4 border-t border-slate-800 text-xs text-emerald-400 font-semibold">
-            Desafío Rápido al Mejor Tiempo
-          </div>
-        </div>
-
-        <!-- Carretera Vertical -->
-        <div class="bg-gradient-to-b from-slate-900 to-slate-950 border border-slate-800 rounded-2xl p-6 flex flex-col justify-between">
-          <div>
-            <div class="w-12 h-12 rounded-xl bg-purple-500/10 text-purple-400 border border-purple-500/20 flex items-center justify-center text-2xl mb-3">
-              🛣️
-            </div>
-            <h3 class="font-bold text-white text-base mb-2">Carretera Vertical</h3>
-            <p class="text-xs text-slate-300 leading-relaxed">
-              Modalidad de autopista infinita. El jugador esquiva tráfico dinámico y compite contra oleadas de vehículos IA que aprenden a adelantar limpiamente.
-            </p>
-          </div>
-          <div class="pt-4 border-t border-slate-800 text-xs text-purple-400 font-semibold">
-            Supervivencia & Tráfico Reactivo
-          </div>
-        </div>
-      </div>
-
-      <!-- BARRAS INFERIORES: COLORES Y 2 JUGADORES -->
-      <div class="grid grid-cols-2 gap-6 w-full">
-        <div class="bg-slate-900 border border-slate-800 rounded-xl p-3.5 flex items-center justify-between text-xs">
-          <span class="font-bold text-white">🎨 Rivales por Color:</span>
-          <div class="flex items-center gap-4">
-            <span class="flex items-center gap-1.5"><strong class="w-3 h-3 rounded bg-blue-500 inline-block"></strong> Jugador</span>
-            <span class="flex items-center gap-1.5"><strong class="w-3 h-3 rounded bg-amber-400 inline-block"></strong> Campeón Élite</span>
-            <span class="flex items-center gap-1.5"><strong class="w-3 h-3 rounded bg-purple-500 inline-block"></strong> En Aprendizaje</span>
-          </div>
-        </div>
-
-        <div class="bg-slate-900 border border-slate-800 rounded-xl p-3.5 flex items-center justify-between text-xs">
-          <span class="font-bold text-white">👥 Modo Multijugador:</span>
-          <span class="text-slate-300">Soporte local en un mismo teclado (WASD vs Flechas)</span>
-        </div>
-      </div>
-    </section>
-
-    <!-- ========================================== -->
-    <!-- PESTAÑA 6: PROGRAMACIÓN ORIENTADA A OBJETOS -->
-    <!-- ========================================== -->
-    <section id="tab-poo" class="tab-content hidden w-full h-full flex flex-col justify-center items-center max-w-5xl">
-      <div class="grid grid-cols-3 gap-6 w-full">
-        <!-- Físicas y Pista -->
-        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-4">
-          <div class="flex items-center gap-3 border-b border-slate-800 pb-3">
-            <span class="text-2xl">🏎️</span>
-            <div>
-              <h3 class="font-bold text-white text-sm">Física y Circuito (Core)</h3>
-              <span class="text-[11px] text-slate-500">Mundo de simulación</span>
-            </div>
-          </div>
-          <ul class="text-xs space-y-3 text-slate-300">
-            <li class="bg-slate-950 p-3 rounded-xl border border-slate-800">
-              <strong class="text-blue-400 font-mono block mb-1">Car:</strong>
-              Control del vehículo, aceleración, frenado y 5 rayos de visión.
-            </li>
-            <li class="bg-slate-950 p-3 rounded-xl border border-slate-800">
-              <strong class="text-blue-400 font-mono block mb-1">Track:</strong>
-              Circuito cerrado, pianos bicolores y 69 checkpoints anti-trampas.
-            </li>
-            <li class="bg-slate-950 p-3 rounded-xl border border-slate-800">
-              <strong class="text-blue-400 font-mono block mb-1">QuadTree:</strong>
-              Partición del circuito para comprobar solo los muros cercanos.
-            </li>
-          </ul>
-        </div>
-
-        <!-- Cerebro e IA -->
-        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-4">
-          <div class="flex items-center gap-3 border-b border-slate-800 pb-3">
-            <span class="text-2xl">🧠</span>
-            <div>
-              <h3 class="font-bold text-white text-sm">Rivales Autónomos (AI)</h3>
-              <span class="text-[11px] text-slate-500">Neuroevolución</span>
-            </div>
-          </div>
-          <ul class="text-xs space-y-3 text-slate-300">
-            <li class="bg-slate-950 p-3 rounded-xl border border-slate-800">
-              <strong class="text-indigo-400 font-mono block mb-1">NeuralNetwork:</strong>
-              Cerebro que evalúa sensores y decide dirección y velocidad.
-            </li>
-            <li class="bg-slate-950 p-3 rounded-xl border border-slate-800">
-              <strong class="text-indigo-400 font-mono block mb-1">GeneticAlgorithm:</strong>
-              Población de rivales que evolucionan mediante cruce y mutación.
-            </li>
-            <li class="bg-slate-950 p-3 rounded-xl border border-slate-800">
-              <strong class="text-indigo-400 font-mono block mb-1">MaxHeap:</strong>
-              Cola de prioridad para premiar y extraer a los campeones de la ronda.
-            </li>
-          </ul>
-        </div>
-
-        <!-- Gráficos y Simulación -->
-        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-4">
-          <div class="flex items-center gap-3 border-b border-slate-800 pb-3">
-            <span class="text-2xl">🖥️</span>
-            <div>
-              <h3 class="font-bold text-white text-sm">Motor Gráfico (Graphics)</h3>
-              <span class="text-[11px] text-slate-500">Raylib y CTest</span>
-            </div>
-          </div>
-          <ul class="text-xs space-y-3 text-slate-300">
-            <li class="bg-slate-950 p-3 rounded-xl border border-slate-800">
-              <strong class="text-emerald-400 font-mono block mb-1">Simulation:</strong>
-              Ciclo del juego a 60 FPS, control manual y modos de velocidad.
-            </li>
-            <li class="bg-slate-950 p-3 rounded-xl border border-slate-800">
-              <strong class="text-emerald-400 font-mono block mb-1">HUD:</strong>
-              Telemetría central con vueltas, récords y tiempos de carrera.
-            </li>
-            <li class="bg-slate-950 p-3 rounded-xl border border-slate-800">
-              <strong class="text-emerald-400 font-mono block mb-1">Pruebas CTest:</strong>
-              Validación matemática del árbol, red y podio antes de la carrera.
-            </li>
-          </ul>
-        </div>
-      </div>
-    </section>
-
+  <!-- Visor Central del Documento (Scroll Independiente) -->
+  <main class="doc-viewport scroll-pane" id="docViewport">
+    <div class="doc-container">
+      <div class="loading-msg"><div class="spinner"></div> Cargando documentación…</div>
+    </div>
   </main>
 
-  <!-- JAVASCRIPT: LÓGICA DE DIAPOSITIVAS Y SIMULACIÓN FÍSICA FLUIDA -->
-  <script>
-    // ==========================================
-    // SISTEMA DE PESTAÑAS
-    // ==========================================
-    function setTab(tabId) {
-      document.querySelectorAll('.tab-content').forEach(el => el.classList.add('hidden'));
-      document.querySelectorAll('.tab-btn').forEach(btn => {
-        btn.classList.remove('bg-blue-600', 'text-white', 'font-semibold');
-        btn.classList.add('text-slate-400');
-      });
+  <!-- Sidebar Derecha: Índice de Temas del Documento Actual (Scroll Independiente) -->
+  <aside class="toc-sidebar scroll-pane" id="tocSidebar">
+    <div class="toc-header">Temas en esta página</div>
+    <div class="toc-list" id="tocContent"></div>
+  </aside>
+</div>
 
-      const activeSection = document.getElementById('tab-' + tabId);
-      const activeBtn = document.getElementById('btn-tab-' + tabId);
-      const indicator = document.getElementById('slide-indicator-badge');
+<script>
+// ── Estructura Seccionada de la Documentación ─────────────────────────────────
+// Cada archivo se carga en vivo con fetch(), así tus ediciones en .md se ven al instante.
+const DOC_SECTIONS = [
+  {
+    title: 'Inicio y Proyecto',
+    items: [
+      {
+        id: 'readme',
+        icon: '🏁',
+        label: 'Visión General',
+        desc: 'Línea de tiempo, ejecución 3D y equipo',
+        file: '../README.md',
+        displayPath: 'README.md',
+      },
+      {
+        id: 'docs-index',
+        icon: '📚',
+        label: 'Índice Técnico',
+        desc: 'Mapa de documentación y propuesta',
+        file: 'README.md',
+        displayPath: 'docs/README.md',
+      },
+    ],
+  },
+  {
+    title: 'Motor 3D y Arquitectura',
+    items: [
+      {
+        id: 'godot-3d',
+        icon: '🎮',
+        label: 'Guía Godot 4 (3D)',
+        desc: 'Modo Copa, cámaras, daño y controles',
+        file: 'GUIA_GODOT.md',
+        displayPath: 'docs/GUIA_GODOT.md',
+      },
+      {
+        id: 'architecture',
+        icon: '🏛️',
+        label: 'Arquitectura y Módulos',
+        desc: 'GDExtension C++, Godot 3D y archivos',
+        file: 'ARCHITECTURE.md',
+        displayPath: 'docs/ARCHITECTURE.md',
+      },
+    ],
+  },
+  {
+    title: 'Algoritmos y Ciencia',
+    items: [
+      {
+        id: 'data-structures',
+        icon: '🌳',
+        label: 'Estructuras de Datos',
+        desc: 'SpatialTree3D, QuadTree y Max-Heap',
+        file: 'DATA_STRUCTURES.md',
+        displayPath: 'docs/DATA_STRUCTURES.md',
+      },
+      {
+        id: 'ai-physics',
+        icon: '🧠',
+        label: 'Física, IA y Genética',
+        desc: 'Cinemática, sensores, ANN y evolución',
+        file: 'AI_AND_PHYSICS.md',
+        displayPath: 'docs/AI_AND_PHYSICS.md',
+      },
+    ],
+  },
+];
 
-      if (activeSection) activeSection.classList.remove('hidden');
-      if (activeBtn) {
-        activeBtn.classList.add('bg-blue-600', 'text-white', 'font-semibold');
-        activeBtn.classList.remove('text-slate-400');
+// Lista plana para búsqueda rápida y navegación por enlaces internos
+const ALL_DOCS = DOC_SECTIONS.flatMap(sec =>
+  sec.items.map(item => ({ ...item, sectionTitle: sec.title }))
+);
+
+let currentDocId = ALL_DOCS[0].id;
+let mathReady = false;
+
+// ── KaTeX ─────────────────────────────────────────────────────────────────────
+function renderMathOnLoad() { mathReady = true; tryRenderMath(); }
+function tryRenderMath() {
+  if (!mathReady) return;
+  const el = document.getElementById('docViewport');
+  if (!el) return;
+  renderMathInElement(el, {
+    delimiters: [
+      { left: '$$', right: '$$', display: true  },
+      { left: '$',  right: '$',  display: false },
+      { left: '\\(', right: '\\)', display: false },
+      { left: '\\[', right: '\\]', display: true  },
+    ],
+    throwOnError: false,
+    output: 'html',
+  });
+}
+
+// ── Marked.js ─────────────────────────────────────────────────────────────────
+marked.setOptions({ gfm: true, breaks: false });
+const renderer = new marked.Renderer();
+renderer.codespan = (code) => {
+  const escaped = code.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  return `<code>${escaped}</code>`;
+};
+
+// ── Alertas GitHub ([!TIP], [!NOTE], [!IMPORTANT], [!WARNING], [!CAUTION]) ───
+const ALERT_TYPES = {
+  'TIP':       { cls: 'tip',       icon: '💡', label: 'CONSEJO'    },
+  'NOTE':      { cls: 'note',      icon: 'ℹ️',  label: 'NOTA'       },
+  'WARNING':   { cls: 'warning',   icon: '⚠️',  label: 'ATENCIÓN'   },
+  'CAUTION':   { cls: 'caution',   icon: '🚨',  label: 'CUIDADO'    },
+  'IMPORTANT': { cls: 'important', icon: '📌',  label: 'IMPORTANTE' },
+};
+
+function convertGitHubAlertsInMarkdown(md) {
+  // Reemplaza bloques "> [!TYPE]\n> ..." antes de marked para preservar listas y enlaces dentro
+  const lines = md.split(/\r?\n/);
+  const out = [];
+  let i = 0;
+  while (i < lines.length) {
+    const match = lines[i].match(/^>\s*\[!(TIP|NOTE|WARNING|CAUTION|IMPORTANT)\]\s*$/i);
+    if (match) {
+      const typeKey = match[1].toUpperCase();
+      const def = ALERT_TYPES[typeKey];
+      const innerLines = [];
+      i++;
+      while (i < lines.length && lines[i].startsWith('>')) {
+        innerLines.push(lines[i].replace(/^>\s?/, ''));
+        i++;
       }
-
-      // Mostrar número de lámina solo en la pestaña de Diapositivas
-      if (indicator) {
-        indicator.style.visibility = (tabId === 'diapos') ? 'visible' : 'hidden';
-      }
-
-      if (tabId === 'quadtree') initQuadTreeSim();
-      if (tabId === 'nn') drawNeuralNetwork();
-      if (tabId === 'heap') drawHeapVisualizer();
+      const innerHtml = marked.parse(innerLines.join('\n').trim(), { renderer });
+      out.push(
+        `\n<div class="gh-alert ${def.cls}">` +
+        `<div class="alert-label">${def.icon} ${def.label}</div>` +
+        `<div class="alert-body">${innerHtml}</div>` +
+        `</div>\n`
+      );
+    } else {
+      out.push(lines[i]);
+      i++;
     }
+  }
+  return out.join('\n');
+}
 
-    // ==========================================
-    // DIAPOSITIVAS (PRESENTACIÓN DEL VIDEOJUEGO)
-    // ==========================================
-    const slides = [
-      {
-        badge: "GRUPO NEUROSYSTEMS",
-        title: "Videojuego de Carreras con Rivales de IA",
-        subtitle: "Proyecto NeuroGenetica · Programación 3 (ULA)",
-        content: `
-          <div class="space-y-5 my-auto">
-            <p class="text-slate-200 text-lg leading-relaxed font-light">
-              Desarrollo de un <strong class="text-white font-semibold">videojuego de carreras en C++17</strong> con Raylib, donde el jugador compite en circuitos cerrados contra vehículos con <strong class="text-blue-400 font-semibold">Inteligencia Artificial Adaptativa</strong>.
-            </p>
-            <div class="grid grid-cols-2 gap-5 pt-1">
-              <div class="p-5 bg-slate-950 rounded-2xl border border-slate-800">
-                <span class="text-xs uppercase text-blue-400 font-bold block mb-1.5">🎮 Experiencia Jugable</span>
-                <p class="text-xs text-slate-300 leading-relaxed">Modo Copa por puntos, Carrera Única, Carretera Vertical y soporte para 2 jugadores en el mismo teclado con coches identificables por color.</p>
-              </div>
-              <div class="p-5 bg-slate-950 rounded-2xl border border-slate-800">
-                <span class="text-xs uppercase text-emerald-400 font-bold block mb-1.5">⚡ Estructuras de Datos</span>
-                <p class="text-xs text-slate-300 leading-relaxed"><strong class="text-white">QuadTree 2D</strong> para que los sensores no ralenticen el juego y <strong class="text-white">Max-Heap</strong> para seleccionar al instante a los campeones de cada carrera a 60 FPS.</p>
-              </div>
-            </div>
-          </div>
-        `
-      },
-      {
-        badge: "VISIÓN Y FÍSICA DEL COCHE",
-        title: "Sensores y Detección de Muros (QuadTree)",
-        subtitle: "¿Cómo Ven los Coches los Límites de la Pista?",
-        content: `
-          <div class="space-y-5 my-auto">
-            <p class="text-slate-200 text-base leading-relaxed">
-              Cada vehículo proyecta <strong class="text-cyan-400">5 rayos sensores</strong> frontales como si fueran sus ojos, midiendo la distancia exacta a los bordes de la pista.
-            </p>
-            <div class="grid grid-cols-2 gap-5">
-              <div class="p-5 bg-slate-950 rounded-2xl border border-slate-800">
-                <span class="text-xs text-red-400 font-bold uppercase block mb-1">Sin optimización</span>
-                <p class="text-xs text-slate-300 leading-relaxed">Comprobar 40 autos contra toda la pista obligaría a revisar miles de muros lejanos en cada cuadro, causando caídas de FPS.</p>
-              </div>
-              <div class="p-5 bg-slate-950 rounded-2xl border border-emerald-500/30">
-                <span class="text-xs text-emerald-400 font-bold uppercase block mb-1">Con QuadTree 2D</span>
-                <p class="text-xs text-slate-300 leading-relaxed">El circuito se divide en cuadrantes. El coche solo comprueba los muros que tiene al lado, logrando colisiones inmediatas y fluidas.</p>
-              </div>
-            </div>
-            <p class="text-xs text-slate-400 text-center">
-              Permite simular decenas de rivales en pista a 60 FPS fijos incluso en computadoras convencionales.
-            </p>
-          </div>
-        `
-      },
-      {
-        badge: "INTELIGENCIA ARTIFICIAL",
-        title: "El Cerebro del Coche (Red Neuronal)",
-        subtitle: "¿Cómo Conducen los Rivales en Tiempo Real?",
-        content: `
-          <div class="space-y-5 my-auto">
-            <p class="text-slate-200 text-base leading-relaxed">
-              Cada rival tiene una <strong class="text-indigo-400 font-semibold">Red Neuronal</strong> que toma decisiones motoras continuamente en función de lo que ve.
-            </p>
-            <div class="grid grid-cols-3 gap-4">
-              <div class="p-4 bg-slate-950 rounded-xl border border-slate-800 text-center">
-                <span class="text-xs text-slate-500 uppercase block mb-1">1. Entrada</span>
-                <span class="text-cyan-400 font-bold text-sm block">5 Sensores + Velocidad</span>
-                <span class="text-[11px] text-slate-400 mt-1 block">Distancias a los muros</span>
-              </div>
-              <div class="p-4 bg-slate-950 rounded-xl border border-indigo-500/30 text-center">
-                <span class="text-xs text-slate-500 uppercase block mb-1">2. Procesamiento</span>
-                <span class="text-indigo-400 font-bold text-sm block">Capa Oculta</span>
-                <span class="text-[11px] text-slate-400 mt-1 block">Reflejos y cálculo</span>
-              </div>
-              <div class="p-4 bg-slate-950 rounded-xl border border-slate-800 text-center">
-                <span class="text-xs text-slate-500 uppercase block mb-1">3. Salida</span>
-                <span class="text-emerald-400 font-bold text-sm block">Volante + Acelerador</span>
-                <span class="text-[11px] text-slate-400 mt-1 block">Virar, acelerar o frenar</span>
-              </div>
-            </div>
-            <p class="text-xs text-slate-400 text-center">
-              Sin rutas pregrabadas ni trampas: los rivales reaccionan en vivo a la pista como un jugador de verdad.
-            </p>
-          </div>
-        `
-      },
-      {
-        badge: "APRENDIZAJE Y COMPETENCIA",
-        title: "Evolución y Podio de Campeones (Max-Heap)",
-        subtitle: "¿Cómo Aprenden los Rivales Carrera tras Carrera?",
-        content: `
-          <div class="space-y-5 my-auto">
-            <p class="text-slate-200 text-base leading-relaxed">
-              Durante la carrera, el juego mide qué tan lejos llega cada vehículo sin chocar gracias a los <strong class="text-amber-400">checkpoints</strong> de la pista.
-            </p>
-            <div class="grid grid-cols-2 gap-5">
-              <div class="p-5 bg-slate-950 rounded-2xl border border-amber-500/30">
-                <span class="text-xs text-amber-400 uppercase tracking-wider font-bold block mb-1">🏆 Podio con Max-Heap</span>
-                <p class="text-xs text-slate-300 leading-relaxed mt-1">Al terminar la carrera, la cola de prioridad extrae al instante a los pilotos campeones de la parrilla sin ordenar toda la lista.</p>
-              </div>
-              <div class="p-5 bg-slate-950 rounded-2xl border border-slate-800">
-                <span class="text-xs text-emerald-400 uppercase tracking-wider font-bold block mb-1">🧬 Cruce y Nueva Ronda</span>
-                <p class="text-xs text-slate-300 leading-relaxed mt-1">Los mejores cerebros heredan y mutan sus habilidades: ¡en la siguiente carrera conducen más rápido y toman las curvas con mayor precisión!</p>
-              </div>
-            </div>
-          </div>
-        `
-      },
-      {
-        badge: "MODOS DE JUEGO",
-        title: "Modos de Carrera, Colores y Multijugador",
-        subtitle: "Experiencia Competitiva para 1 o 2 Jugadores",
-        content: `
-          <div class="space-y-5 my-auto">
-            <div class="grid grid-cols-3 gap-4">
-              <div class="p-4 bg-slate-950 rounded-2xl border border-blue-500/30 text-center">
-                <span class="text-2xl block mb-1">🏆</span>
-                <strong class="text-white text-sm block mb-1">Modo Copa</strong>
-                <p class="text-[11px] text-slate-400">Torneo por puntos donde los rivales se vuelven más hábiles tras cada pista.</p>
-              </div>
-              <div class="p-4 bg-slate-950 rounded-2xl border border-emerald-500/30 text-center">
-                <span class="text-2xl block mb-1">🏁</span>
-                <strong class="text-white text-sm block mb-1">Carrera Única</strong>
-                <p class="text-[11px] text-slate-400">Duelo rápido contra el récord histórico de vuelta o la mejor IA.</p>
-              </div>
-              <div class="p-4 bg-slate-950 rounded-2xl border border-purple-500/30 text-center">
-                <span class="text-2xl block mb-1">🛣️</span>
-                <strong class="text-white text-sm block mb-1">Carretera Vertical</strong>
-                <p class="text-[11px] text-slate-400">Autopista sin fin esquivando tráfico reactivo a toda velocidad.</p>
-              </div>
-            </div>
-            <div class="p-3 bg-slate-950 rounded-xl border border-slate-800 flex justify-around text-xs text-slate-300">
-              <span>🔵 <strong>Azul:</strong> Jugador</span>
-              <span>🟡 <strong>Oro:</strong> Campeón IA</span>
-              <span>🟣 <strong>Púrpura:</strong> En Aprendizaje</span>
-              <span>👥 <strong>1v1 Local:</strong> Mismo teclado (WASD vs Flechas)</span>
-            </div>
-          </div>
-        `
-      },
-      {
-        badge: "ARQUITECTURA DE SOFTWARE",
-        title: "Diseño Modular con POO en C++",
-        subtitle: "Organización Limpia y Escalable del Videojuego",
-        content: `
-          <div class="space-y-5 my-auto">
-            <div class="grid grid-cols-3 gap-4">
-              <div class="p-4 bg-slate-950 rounded-xl border border-slate-800">
-                <span class="text-xs uppercase text-blue-400 font-bold block mb-1">1. Físicas (Core)</span>
-                <p class="text-xs text-slate-300 leading-relaxed"><strong class="text-white">Car</strong>, <strong class="text-white">Track</strong> y <strong class="text-white">QuadTree</strong> controlan el movimiento del coche, los límites de la pista y la aceleración espacial.</p>
-              </div>
-              <div class="p-4 bg-slate-950 rounded-xl border border-slate-800">
-                <span class="text-xs uppercase text-indigo-400 font-bold block mb-1">2. Cerebro (AI)</span>
-                <p class="text-xs text-slate-300 leading-relaxed"><strong class="text-white">NeuralNetwork</strong>, <strong class="text-white">GeneticAlgorithm</strong> y <strong class="text-white">MaxHeap</strong> gobiernan los reflejos de la IA y la selección de ganadores.</p>
-              </div>
-              <div class="p-4 bg-slate-950 rounded-xl border border-slate-800">
-                <span class="text-xs uppercase text-emerald-400 font-bold block mb-1">3. Gráficos (Engine)</span>
-                <p class="text-xs text-slate-300 leading-relaxed"><strong class="text-white">Simulation</strong> y <strong class="text-white">HUD</strong> dibujan la pista a 60 FPS con Raylib, respaldados por pruebas automáticas <strong class="text-white">CTest</strong>.</p>
-              </div>
-            </div>
-            <p class="text-xs text-slate-400 text-center">
-              Código modular, desacoplado y listo para compilar en Windows y Linux.
-            </p>
-          </div>
-        `
-      }
-    ];
+function mdToHtml(md) {
+  // Proteger bloques matemáticos para que marked no altere guiones bajos o barras
+  const mathBlocks = [];
+  md = md.replace(/\$\$[\s\S]*?\$\$/g, m => {
+    mathBlocks.push(m);
+    return `@@MATH${mathBlocks.length - 1}@@`;
+  });
+  md = md.replace(/(?<![\\])\$(?!\$)([^\n$`]+?)(?<![\\])\$/g, m => {
+    mathBlocks.push(m);
+    return `@@MATH${mathBlocks.length - 1}@@`;
+  });
 
-    let currentSlide = 0;
+  // Convertir alertas GitHub preservando listas y enlaces internos
+  md = convertGitHubAlertsInMarkdown(md);
 
-    function renderSlide(index) {
-      const slide = slides[index];
-      const area = document.getElementById('slide-content-area');
-      const ind = document.getElementById('slide-indicator');
+  let html = marked.parse(md, { renderer });
+  html = html.replace(/@@MATH(\d+)@@/g, (_, idx) => mathBlocks[+idx]);
+  return html;
+}
 
-      area.innerHTML = `
-        <span class="text-xs uppercase tracking-wider text-blue-400 font-bold bg-blue-500/10 px-3 py-1 rounded-full border border-blue-500/20 w-fit mb-3">${slide.badge}</span>
-        <h2 class="text-2xl font-bold text-white tracking-tight">${slide.title}</h2>
-        <p class="text-xs text-slate-400 font-medium mt-1 mb-4">${slide.subtitle}</p>
-        ${slide.content}
+// ── Construcción de Sidebar Izquierda Seccionada ──────────────────────────────
+function buildSidebarNav() {
+  const container = document.getElementById('navSections');
+  container.innerHTML = '';
+
+  DOC_SECTIONS.forEach(section => {
+    const secEl = document.createElement('div');
+    secEl.className = 'nav-section';
+
+    const header = document.createElement('div');
+    header.className = 'nav-section-header';
+    header.innerHTML = `<span class="nav-section-title">${section.title}</span>`;
+    secEl.appendChild(header);
+
+    section.items.forEach(item => {
+      const btn = document.createElement('button');
+      btn.className = 'nav-item' + (item.id === currentDocId ? ' active' : '');
+      btn.onclick = () => {
+        loadDoc(item.id);
+        document.getElementById('navSidebar').classList.remove('open');
+      };
+      btn.innerHTML = `
+        <span class="nav-item-icon">${item.icon}</span>
+        <span class="nav-item-text">
+          <span class="nav-item-label">${item.label}</span>
+          <span class="nav-item-desc">${item.desc}</span>
+        </span>
       `;
-
-      ind.innerText = `${index + 1} / ${slides.length}`;
-    }
-
-    function nextSlide() {
-      if (currentSlide < slides.length - 1) {
-        currentSlide++;
-        renderSlide(currentSlide);
-      }
-    }
-
-    function prevSlide() {
-      if (currentSlide > 0) {
-        currentSlide--;
-        renderSlide(currentSlide);
-      }
-    }
-
-    // Navegación con flechas del teclado y barra espaciadora
-    document.addEventListener('keydown', (e) => {
-      if (document.getElementById('tab-diapos').classList.contains('hidden')) return;
-      if (e.key === 'ArrowRight' || e.key === ' ') {
-        e.preventDefault();
-        nextSlide();
-      }
-      if (e.key === 'ArrowLeft') {
-        e.preventDefault();
-        prevSlide();
-      }
+      secEl.appendChild(btn);
     });
 
-    // ==========================================
-    // QUADTREE SIMULATOR (FÍSICA FLUIDA 100% TECLADO)
-    // ==========================================
-    let qtCanvas, qtCtx;
-    let car = {
-      x: 120,
-      y: 230,
-      angle: Math.PI / 2,
-      speed: 0,
-      maxSpeed: 3.5,
-      accel: 0.15,
-      friction: 0.96,
-      turnSpeed: 0.045
-    };
-    let keys = {};
+    container.appendChild(secEl);
+  });
+}
 
-    const trackWalls = [
-      // Muro exterior
-      { p1: { x: 40, y: 40 }, p2: { x: 700, y: 40 } },
-      { p1: { x: 700, y: 40 }, p2: { x: 700, y: 400 } },
-      { p1: { x: 700, y: 400 }, p2: { x: 40, y: 400 } },
-      { p1: { x: 40, y: 400 }, p2: { x: 40, y: 40 } },
-      // Isla central
-      { p1: { x: 180, y: 130 }, p2: { x: 560, y: 130 } },
-      { p1: { x: 560, y: 130 }, p2: { x: 560, y: 310 } },
-      { p1: { x: 560, y: 310 }, p2: { x: 180, y: 310 } },
-      { p1: { x: 180, y: 310 }, p2: { x: 180, y: 130 } },
-      // Chicane
-      { p1: { x: 350, y: 40 }, p2: { x: 390, y: 95 } },
-      { p1: { x: 390, y: 95 }, p2: { x: 350, y: 130 } }
-    ];
+// ── Índice de Temas de la Página (con Scroll Independiente y Resaltado) ───────
+function buildToc(contentRoot) {
+  const headings = Array.from(contentRoot.querySelectorAll('h2, h3, h4'));
+  const tocDesktop = document.getElementById('tocContent');
+  const tocMobile = document.getElementById('tocContentMobile');
+  tocDesktop.innerHTML = '';
+  tocMobile.innerHTML = '';
 
-    function initQuadTreeSim() {
-      qtCanvas = document.getElementById('quadTreeCanvas');
-      if (!qtCanvas) return;
-      qtCtx = qtCanvas.getContext('2d');
+  const populate = (targetEl) => {
+    const links = [];
+    headings.forEach((h, i) => {
+      if (!h.id) {
+        h.id = 'sec-' + i + '-' + h.textContent.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-');
+      }
+      const a = document.createElement('a');
+      a.className = 'toc-link level-' + h.tagName.toLowerCase();
+      a.href = '#' + h.id;
+      a.textContent = h.textContent.trim();
+      a.onclick = (e) => {
+        e.preventDefault();
+        h.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        document.getElementById('navSidebar').classList.remove('open');
+      };
+      targetEl.appendChild(a);
+      links.push(a);
+    });
+    return links;
+  };
 
-      window.addEventListener('keydown', (e) => { keys[e.key.toLowerCase()] = true; });
-      window.addEventListener('keyup', (e) => { keys[e.key.toLowerCase()] = false; });
+  const desktopLinks = populate(tocDesktop);
+  const mobileLinks = populate(tocMobile);
 
-      if (!window.qtSimRunning) {
-        window.qtSimRunning = true;
-        requestAnimationFrame(updateQuadTreeSim);
+  const viewport = document.getElementById('docViewport');
+  viewport.onscroll = () => {
+    const scrollPos = viewport.scrollTop + 95;
+    let activeIdx = 0;
+    headings.forEach((h, idx) => {
+      if (h.offsetTop <= scrollPos) activeIdx = idx;
+    });
+    desktopLinks.forEach((l, i) => l.classList.toggle('active', i === activeIdx));
+    mobileLinks.forEach((l, i) => l.classList.toggle('active', i === activeIdx));
+
+    // Mantener visible el ítem activo dentro de la sidebar derecha si tiene mucho contenido
+    const activeLink = desktopLinks[activeIdx];
+    if (activeLink) {
+      const tocBox = document.getElementById('tocSidebar');
+      const linkTop = activeLink.offsetTop;
+      const linkBottom = linkTop + activeLink.offsetHeight;
+      if (linkTop < tocBox.scrollTop + 20 || linkBottom > tocBox.scrollTop + tocBox.clientHeight - 20) {
+        activeLink.scrollIntoView({ block: 'nearest' });
       }
     }
+  };
+}
 
-    function resetQuadTreeSim() {
-      car.x = 110;
-      car.y = 220;
-      car.angle = Math.PI / 2;
-      car.speed = 0;
+// ── Interceptar enlaces a otros .md para abrirlos dentro del portal ───────────
+function wireInternalDocLinks(contentRoot) {
+  contentRoot.querySelectorAll('a[href]').forEach(a => {
+    const href = a.getAttribute('href') || '';
+    if (!href.toLowerCase().endsWith('.md')) return;
+    const cleanName = href.replace(/^\.?\.?\//, '').replace(/^docs\//i, '').toUpperCase();
+    const target = ALL_DOCS.find(d => {
+      if (href === '../README.md' || href === 'README.md') {
+        return (href === '../README.md' && d.id === 'readme') ||
+               (href === 'README.md' && d.id === 'docs-index');
+      }
+      return d.file.toUpperCase().endsWith(cleanName);
+    });
+    if (target) {
+      a.onclick = (e) => {
+        e.preventDefault();
+        loadDoc(target.id);
+      };
     }
+  });
+}
 
-    function updateQuadTreeSim() {
-      if (document.getElementById('tab-quadtree').classList.contains('hidden')) {
-        window.qtSimRunning = false;
-        return;
-      }
+// ── Carga Dinámica del Documento ──────────────────────────────────────────────
+async function loadDoc(docId) {
+  const doc = ALL_DOCS.find(d => d.id === docId) || ALL_DOCS[0];
+  currentDocId = doc.id;
+  buildSidebarNav();
 
-      // 1. Aceleración y frenado por teclado (sin ratón para evitar tirones)
-      if (keys['w'] || keys['arrowup']) {
-        car.speed = Math.min(car.maxSpeed, car.speed + car.accel);
-      } else if (keys['s'] || keys['arrowdown']) {
-        car.speed = Math.max(-car.maxSpeed * 0.5, car.speed - car.accel * 0.8);
-      } else {
-        car.speed *= car.friction;
-        if (Math.abs(car.speed) < 0.02) car.speed = 0;
-      }
+  const viewport = document.getElementById('docViewport');
+  viewport.innerHTML = '<div class="doc-container"><div class="loading-msg"><div class="spinner"></div> Cargando…</div></div>';
+  document.getElementById('tocContent').innerHTML = '';
+  document.getElementById('tocContentMobile').innerHTML = '';
 
-      // 2. Viraje angular
-      if (keys['a'] || keys['arrowleft']) {
-        car.angle -= car.turnSpeed;
-      }
-      if (keys['d'] || keys['arrowright']) {
-        car.angle += car.turnSpeed;
-      }
+  try {
+    const res = await fetch(doc.file + '?_=' + Date.now());
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const md = await res.text();
+    const html = mdToHtml(md);
 
-      // 3. Integración de posición
-      car.x += Math.cos(car.angle) * car.speed;
-      car.y += Math.sin(car.angle) * car.speed;
-
-      // 4. Confinar dentro de los límites de la pista
-      car.x = Math.max(55, Math.min(685, car.x));
-      car.y = Math.max(55, Math.min(385, car.y));
-
-      // 5. Actualizar velocímetro en UI
-      const speedDisplay = Math.abs(car.speed * 28).toFixed(1);
-      const speedEl = document.getElementById('car-speed-val');
-      if (speedEl) speedEl.innerText = speedDisplay;
-
-      renderQuadTreeCanvas();
-      requestAnimationFrame(updateQuadTreeSim);
-    }
-
-    function renderQuadTreeCanvas() {
-      qtCtx.fillStyle = '#020617';
-      qtCtx.fillRect(0, 0, qtCanvas.width, qtCanvas.height);
-
-      // Dibujar cuadrantes del QuadTree (Nivel 1 y Nivel 2)
-      qtCtx.strokeStyle = 'rgba(51, 65, 85, 0.4)';
-      qtCtx.lineWidth = 1;
-      qtCtx.strokeRect(40, 40, 660, 360);
-      qtCtx.beginPath();
-      qtCtx.moveTo(370, 40); qtCtx.lineTo(370, 400);
-      qtCtx.moveTo(40, 220); qtCtx.lineTo(700, 220);
-      qtCtx.stroke();
-
-      // Cuadrante activo iluminado en ámbar
-      const activeQuadrant = getActiveQuadrant(car.x, car.y);
-      qtCtx.fillStyle = 'rgba(245, 158, 11, 0.09)';
-      qtCtx.fillRect(activeQuadrant.x, activeQuadrant.y, activeQuadrant.w, activeQuadrant.h);
-      qtCtx.strokeStyle = 'rgba(245, 158, 11, 0.45)';
-      qtCtx.strokeRect(activeQuadrant.x, activeQuadrant.y, activeQuadrant.w, activeQuadrant.h);
-
-      // Dibujar muros
-      qtCtx.strokeStyle = '#ef4444';
-      qtCtx.lineWidth = 3;
-      trackWalls.forEach(wall => {
-        qtCtx.beginPath();
-        qtCtx.moveTo(wall.p1.x, wall.p1.y);
-        qtCtx.lineTo(wall.p2.x, wall.p2.y);
-        qtCtx.stroke();
-      });
-
-      // Proyectar 5 rayos sensores
-      const angles = [-Math.PI / 3, -Math.PI / 6, 0, Math.PI / 6, Math.PI / 3];
-      const maxRange = 140;
-
-      angles.forEach(offset => {
-        const rayAngle = car.angle + offset;
-        const rayEnd = {
-          x: car.x + Math.cos(rayAngle) * maxRange,
-          y: car.y + Math.sin(rayAngle) * maxRange
-        };
-
-        let closestHit = null;
-        let minDist = maxRange;
-
-        trackWalls.forEach(wall => {
-          const hit = lineIntersection({ x: car.x, y: car.y }, rayEnd, wall.p1, wall.p2);
-          if (hit) {
-            const dist = Math.hypot(hit.x - car.x, hit.y - car.y);
-            if (dist < minDist) {
-              minDist = dist;
-              closestHit = hit;
-            }
-          }
-        });
-
-        // Línea del rayo
-        qtCtx.beginPath();
-        qtCtx.moveTo(car.x, car.y);
-        if (closestHit) {
-          qtCtx.lineTo(closestHit.x, closestHit.y);
-          qtCtx.strokeStyle = 'rgba(34, 211, 238, 0.85)';
-          qtCtx.lineWidth = 1.5;
-          qtCtx.stroke();
-
-          qtCtx.fillStyle = '#ef4444';
-          qtCtx.beginPath();
-          qtCtx.arc(closestHit.x, closestHit.y, 3.5, 0, Math.PI * 2);
-          qtCtx.fill();
-        } else {
-          qtCtx.lineTo(rayEnd.x, rayEnd.y);
-          qtCtx.strokeStyle = 'rgba(56, 189, 248, 0.3)';
-          qtCtx.lineWidth = 1;
-          qtCtx.stroke();
-        }
-      });
-
-      // Dibujar el auto
-      qtCtx.save();
-      qtCtx.translate(car.x, car.y);
-      qtCtx.rotate(car.angle);
-
-      // Chasis azul
-      qtCtx.fillStyle = '#3b82f6';
-      qtCtx.fillRect(-12, -7, 24, 14);
-
-      // Luces delanteras
-      qtCtx.fillStyle = '#38bdf8';
-      qtCtx.fillRect(10, -6, 3, 3);
-      qtCtx.fillRect(10, 3, 3, 3);
-      qtCtx.restore();
-
-      // Métricas
-      const checksQt = 8;
-      const checksNaive = trackWalls.length * 5;
-      document.getElementById('stat-qt-checks').innerText = `${checksQt} muros`;
-      document.getElementById('stat-naive-checks').innerText = `${checksNaive} muros`;
-      document.getElementById('stat-speedup').innerText = `${(checksNaive / checksQt).toFixed(1)}x`;
-    }
-
-    function getActiveQuadrant(x, y) {
-      if (x < 370 && y < 220) return { x: 40, y: 40, w: 330, h: 180 };
-      if (x >= 370 && y < 220) return { x: 370, y: 40, w: 330, h: 180 };
-      if (x < 370 && y >= 220) return { x: 40, y: 220, w: 330, h: 180 };
-      return { x: 370, y: 220, w: 330, h: 180 };
-    }
-
-    function lineIntersection(p1, p2, p3, p4) {
-      const rx = p2.x - p1.x;
-      const ry = p2.y - p1.y;
-      const sx = p4.x - p3.x;
-      const sy = p4.y - p3.y;
-      const denom = rx * sy - ry * sx;
-      if (Math.abs(denom) < 1e-6) return null;
-
-      const qpx = p3.x - p1.x;
-      const qpy = p3.y - p1.y;
-      const t = (qpx * sy - qpy * sx) / denom;
-      const u = (qpx * ry - qpy * rx) / denom;
-
-      if (t >= 0 && t <= 1 && u >= 0 && u <= 1) {
-        return { x: p1.x + t * rx, y: p1.y + t * ry };
-      }
-      return null;
-    }
-
-    // ==========================================
-    // RED NEURONAL CANVAS
-    // ==========================================
-    let nnCanvas, nnCtx;
-    let weightsL1 = [];
-    let weightsL2 = [];
-
-    function initNeuralWeights() {
-      weightsL1 = [];
-      weightsL2 = [];
-      for (let h = 0; h < 8; h++) {
-        weightsL1[h] = [];
-        for (let i = 0; i < 6; i++) {
-          weightsL1[h][i] = (Math.random() * 2 - 1).toFixed(2);
-        }
-      }
-      for (let o = 0; o < 2; o++) {
-        weightsL2[o] = [];
-        for (let h = 0; h < 8; h++) {
-          weightsL2[o][h] = (Math.random() * 2 - 1).toFixed(2);
-        }
-      }
-    }
-    initNeuralWeights();
-
-    function randomizeNeuralWeights() {
-      initNeuralWeights();
-      drawNeuralNetwork();
-    }
-
-    function updateNeuralFromSliders() {
-      const s0 = parseFloat(document.getElementById('slider-s0').value);
-      const s1 = parseFloat(document.getElementById('slider-s1').value);
-      const s2 = parseFloat(document.getElementById('slider-s2').value);
-      const s3 = parseFloat(document.getElementById('slider-s3').value);
-      const s4 = parseFloat(document.getElementById('slider-s4').value);
-
-      document.getElementById('val-s0').innerText = s0.toFixed(2);
-      document.getElementById('val-s1').innerText = s1.toFixed(2);
-      document.getElementById('val-s2').innerText = s2.toFixed(2);
-      document.getElementById('val-s3').innerText = s3.toFixed(2);
-      document.getElementById('val-s4').innerText = s4.toFixed(2);
-
-      drawNeuralNetwork();
-    }
-
-    function drawNeuralNetwork() {
-      nnCanvas = document.getElementById('neuralCanvas');
-      if (!nnCanvas) return;
-      nnCtx = nnCanvas.getContext('2d');
-
-      nnCtx.fillStyle = '#020617';
-      nnCtx.fillRect(0, 0, nnCanvas.width, nnCanvas.height);
-
-      const inputs = [
-        parseFloat(document.getElementById('slider-s0').value),
-        parseFloat(document.getElementById('slider-s1').value),
-        parseFloat(document.getElementById('slider-s2').value),
-        parseFloat(document.getElementById('slider-s3').value),
-        parseFloat(document.getElementById('slider-s4').value),
-        0.75
-      ];
-
-      const hidden = [];
-      for (let h = 0; h < 8; h++) {
-        let sum = 0;
-        for (let i = 0; i < 6; i++) sum += inputs[i] * weightsL1[h][i];
-        hidden[h] = Math.tanh(sum);
-      }
-
-      const outputs = [];
-      for (let o = 0; o < 2; o++) {
-        let sum = 0;
-        for (let h = 0; h < 8; h++) sum += hidden[h] * weightsL2[o][h];
-        outputs[o] = Math.tanh(sum);
-      }
-
-      const steer = outputs[0];
-      const accel = outputs[1];
-
-      document.getElementById('nn-out-steer-label').innerText =
-        steer < -0.2 ? `Izquierda (${steer.toFixed(2)})` :
-        steer > 0.2 ? `Derecha (+${steer.toFixed(2)})` : `Recto (0.00)`;
-
-      document.getElementById('nn-out-accel-label').innerText =
-        accel > 0 ? `Acelerar (+${accel.toFixed(2)})` : `Frenar (${accel.toFixed(2)})`;
-
-      const xInput = 110;
-      const xHidden = 370;
-      const xOutput = 630;
-
-      const inputY = [65, 125, 185, 245, 305, 365];
-      const hiddenY = [50, 95, 140, 185, 230, 275, 320, 365];
-      const outputY = [150, 270];
-
-      for (let i = 0; i < 6; i++) {
-        for (let h = 0; h < 8; h++) {
-          const w = weightsL1[h][i];
-          nnCtx.strokeStyle = w > 0 ? `rgba(59, 130, 246, ${Math.abs(w) * 0.4})` : `rgba(239, 68, 68, ${Math.abs(w) * 0.4})`;
-          nnCtx.lineWidth = Math.abs(w) * 1.5;
-          nnCtx.beginPath();
-          nnCtx.moveTo(xInput, inputY[i]);
-          nnCtx.lineTo(xHidden, hiddenY[h]);
-          nnCtx.stroke();
-        }
-      }
-
-      for (let h = 0; h < 8; h++) {
-        for (let o = 0; o < 2; o++) {
-          const w = weightsL2[o][h];
-          nnCtx.strokeStyle = w > 0 ? `rgba(16, 185, 129, ${Math.abs(w) * 0.5})` : `rgba(239, 68, 68, ${Math.abs(w) * 0.5})`;
-          nnCtx.lineWidth = Math.abs(w) * 2;
-          nnCtx.beginPath();
-          nnCtx.moveTo(xHidden, hiddenY[h]);
-          nnCtx.lineTo(xOutput, outputY[o]);
-          nnCtx.stroke();
-        }
-      }
-
-      const inputLabels = ["Sensor -60°", "Sensor -30°", "Sensor 0°", "Sensor +30°", "Sensor +60°", "Velocidad"];
-      for (let i = 0; i < 6; i++) {
-        const val = inputs[i];
-        nnCtx.fillStyle = `rgba(6, 182, 212, ${0.3 + val * 0.7})`;
-        nnCtx.beginPath();
-        nnCtx.arc(xInput, inputY[i], 11, 0, Math.PI * 2);
-        nnCtx.fill();
-        nnCtx.strokeStyle = '#06b6d4';
-        nnCtx.lineWidth = 2;
-        nnCtx.stroke();
-
-        nnCtx.fillStyle = '#94a3b8';
-        nnCtx.font = '10px monospace';
-        nnCtx.textAlign = 'right';
-        nnCtx.fillText(inputLabels[i], xInput - 16, inputY[i] + 3);
-      }
-
-      for (let h = 0; h < 8; h++) {
-        const val = (hidden[h] + 1) / 2;
-        nnCtx.fillStyle = `rgba(99, 102, 241, ${0.2 + val * 0.8})`;
-        nnCtx.beginPath();
-        nnCtx.arc(xHidden, hiddenY[h], 10, 0, Math.PI * 2);
-        nnCtx.fill();
-        nnCtx.strokeStyle = '#6366f1';
-        nnCtx.lineWidth = 1.5;
-        nnCtx.stroke();
-      }
-
-      const outLabels = ["Viraje", "Acelerador"];
-      for (let o = 0; o < 2; o++) {
-        const val = (outputs[o] + 1) / 2;
-        nnCtx.fillStyle = outputs[o] >= 0 ? `rgba(16, 185, 129, ${0.4 + val * 0.6})` : `rgba(239, 68, 68, ${0.4 + (1 - val) * 0.6})`;
-        nnCtx.beginPath();
-        nnCtx.arc(xOutput, outputY[o], 15, 0, Math.PI * 2);
-        nnCtx.fill();
-        nnCtx.strokeStyle = outputs[o] >= 0 ? '#10b981' : '#ef4444';
-        nnCtx.lineWidth = 2.5;
-        nnCtx.stroke();
-
-        nnCtx.fillStyle = '#f8fafc';
-        nnCtx.font = 'bold 11px sans-serif';
-        nnCtx.textAlign = 'left';
-        nnCtx.fillText(outLabels[o], xOutput + 22, outputY[o] + 4);
-      }
-    }
-
-    // ==========================================
-    // MAX-HEAP CANVAS
-    // ==========================================
-    let heapData = [1420, 1180, 940, 890, 820, 750, 680];
-    let heapCanvas, heapCtx;
-    let extractedLeaders = [];
-
-    function heapResetRandom() {
-      heapData = [
-        Math.floor(1200 + Math.random() * 400),
-        Math.floor(1000 + Math.random() * 200),
-        Math.floor(800 + Math.random() * 200),
-        Math.floor(650 + Math.random() * 150),
-        Math.floor(550 + Math.random() * 100),
-        Math.floor(450 + Math.random() * 100),
-        Math.floor(350 + Math.random() * 100)
-      ];
-      heapData.sort((a, b) => b - a);
-      extractedLeaders = [];
-      renderExtractedList();
-      drawHeapVisualizer();
-    }
-
-    function heapPopMaxAnimated() {
-      if (heapData.length === 0) return;
-      const leader = heapData[0];
-      extractedLeaders.push(leader);
-      heapData[0] = heapData[heapData.length - 1];
-      heapData.pop();
-
-      let idx = 0;
-      while (idx < heapData.length) {
-        let left = 2 * idx + 1;
-        let right = 2 * idx + 2;
-        let largest = idx;
-        if (left < heapData.length && heapData[left] > heapData[largest]) largest = left;
-        if (right < heapData.length && heapData[right] > heapData[largest]) largest = right;
-        if (largest !== idx) {
-          let temp = heapData[idx];
-          heapData[idx] = heapData[largest];
-          heapData[largest] = temp;
-          idx = largest;
-        } else {
-          break;
-        }
-      }
-
-      renderExtractedList();
-      drawHeapVisualizer();
-    }
-
-    function renderExtractedList() {
-      const container = document.getElementById('heap-extracted-list');
-      if (extractedLeaders.length === 0) {
-        container.innerHTML = `<span class="text-slate-500 italic block py-2">Presiona PopMax() para extraer líderes...</span>`;
-        return;
-      }
-      container.innerHTML = extractedLeaders.map((fit, i) => `
-        <div class="p-2.5 bg-slate-950 rounded-xl border border-amber-500/30 flex items-center justify-between">
-          <span class="text-amber-400 font-bold">#${i + 1} Clasificado</span>
-          <span class="font-mono text-emerald-400 font-bold">${fit} pts</span>
+    viewport.innerHTML = `
+      <div class="doc-container">
+        <div class="doc-breadcrumb">
+          <span>${doc.sectionTitle}</span>
+          <span>›</span>
+          <strong>${doc.label}</strong>
+          <span class="file-pill">${doc.displayPath}</span>
         </div>
-      `).join('');
-    }
+        <article class="md-body">${html}</article>
+      </div>
+    `;
 
-    function drawHeapVisualizer() {
-      heapCanvas = document.getElementById('heapCanvas');
-      if (!heapCanvas) return;
-      heapCtx = heapCanvas.getContext('2d');
+    const bodyEl = viewport.querySelector('.md-body');
+    buildToc(bodyEl);
+    wireInternalDocLinks(bodyEl);
+    viewport.scrollTop = 0;
+    document.getElementById('tocSidebar').scrollTop = 0;
+    tryRenderMath();
+  } catch (err) {
+    viewport.innerHTML = `
+      <div class="doc-container">
+        <div class="gh-alert caution">
+          <div class="alert-label">🚨 No se pudo leer el archivo Markdown</div>
+          <div class="alert-body">
+            <p>Error cargando <code>${doc.displayPath}</code> (<em>${err.message}</em>).</p>
+            <p>Para que tus cambios en los archivos <code>.md</code> se actualicen automáticamente al guardar, abre esta página con un servidor local:</p>
+            <ul>
+              <li>En <strong>VS Code</strong>: instala la extensión <em>Live Server</em> y pulsa <strong>Go Live</strong>.</li>
+              <li>En <strong>terminal</strong> (raíz del proyecto): ejecuta <code>python -m http.server 8080</code> y abre <code>http://localhost:8080/docs/showcase.html</code>.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+}
 
-      heapCtx.fillStyle = '#020617';
-      heapCtx.fillRect(0, 0, heapCanvas.width, heapCanvas.height);
+function reloadCurrentDoc() {
+  loadDoc(currentDocId);
+}
 
-      if (heapData.length === 0) {
-        heapCtx.fillStyle = '#64748b';
-        heapCtx.font = '14px sans-serif';
-        heapCtx.textAlign = 'center';
-        heapCtx.fillText('Heap vacío. Presiona "Nueva Parrilla".', 370, 220);
-        return;
-      }
+function toggleMobileSidebar() {
+  document.getElementById('navSidebar').classList.toggle('open');
+}
 
-      const positions = [
-        { x: 370, y: 65 },
-        { x: 205, y: 170 },
-        { x: 535, y: 170 },
-        { x: 120, y: 295 },
-        { x: 290, y: 295 },
-        { x: 450, y: 295 },
-        { x: 620, y: 295 }
-      ];
+// ── Tema Claro (Aperlado) / Modo Oscuro (Grises Oscuros) ──────────────────────
+function applyTheme(theme) {
+  document.documentElement.setAttribute('data-theme', theme);
+  document.getElementById('themeBtn').textContent =
+    theme === 'dark' ? '☀️ Modo Aperlado' : '🌙 Modo Oscuro';
+  localStorage.setItem('ngDocsTheme', theme);
+}
 
-      heapCtx.strokeStyle = 'rgba(71, 85, 105, 0.6)';
-      heapCtx.lineWidth = 2;
-      for (let i = 0; i < Math.min(heapData.length, positions.length); i++) {
-        let left = 2 * i + 1;
-        let right = 2 * i + 2;
-        if (left < positions.length && left < heapData.length) {
-          heapCtx.beginPath();
-          heapCtx.moveTo(positions[i].x, positions[i].y);
-          heapCtx.lineTo(positions[left].x, positions[left].y);
-          heapCtx.stroke();
-        }
-        if (right < positions.length && right < heapData.length) {
-          heapCtx.beginPath();
-          heapCtx.moveTo(positions[i].x, positions[i].y);
-          heapCtx.lineTo(positions[right].x, positions[right].y);
-          heapCtx.stroke();
-        }
-      }
+function toggleTheme() {
+  const current = document.documentElement.getAttribute('data-theme');
+  applyTheme(current === 'dark' ? 'light' : 'dark');
+}
 
-      for (let i = 0; i < Math.min(heapData.length, positions.length); i++) {
-        const pos = positions[i];
-        const isRoot = (i === 0);
-
-        heapCtx.fillStyle = isRoot ? 'rgba(245, 158, 11, 0.25)' : 'rgba(30, 41, 59, 0.9)';
-        heapCtx.beginPath();
-        heapCtx.arc(pos.x, pos.y, 25, 0, Math.PI * 2);
-        heapCtx.fill();
-
-        heapCtx.strokeStyle = isRoot ? '#f59e0b' : '#3b82f6';
-        heapCtx.lineWidth = isRoot ? 3 : 2;
-        heapCtx.stroke();
-
-        heapCtx.fillStyle = '#ffffff';
-        heapCtx.font = 'bold 12px monospace';
-        heapCtx.textAlign = 'center';
-        heapCtx.fillText(heapData[i], pos.x, pos.y + 4);
-
-        heapCtx.fillStyle = isRoot ? '#f59e0b' : '#64748b';
-        heapCtx.font = '10px sans-serif';
-        heapCtx.fillText(isRoot ? 'Raíz [0]' : `[${i}]`, pos.x, pos.y - 32);
-      }
-    }
-
-    // Inicialización al cargar la ventana
-    window.addEventListener('DOMContentLoaded', () => {
-      renderSlide(0);
-      renderExtractedList();
-    });
-  </script>
+// ── Inicialización ────────────────────────────────────────────────────────────
+(function init() {
+  const savedTheme = localStorage.getItem('ngDocsTheme') || 'light';
+  applyTheme(savedTheme);
+  buildSidebarNav();
+  loadDoc(ALL_DOCS[0].id);
+})();
+</script>
 </body>
 </html>

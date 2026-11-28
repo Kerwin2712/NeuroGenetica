@@ -26,8 +26,12 @@ SceneRouter="*res://scripts/SceneRouter.gd"
 
 [display]
 
-window/size/viewport_width=1280
-window/size/viewport_height=720
+window/size/viewport_width=1152
+window/size/viewport_height=648
+window/size/window_width_override=1152
+window/size/window_height_override=648
+window/size/initial_position_type=2
+window/size/resizable=true
 window/stretch/mode="canvas_items"
 
 [rendering]

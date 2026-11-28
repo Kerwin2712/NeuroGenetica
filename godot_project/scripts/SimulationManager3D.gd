@@ -7,6 +7,8 @@ class_name SimulationManager3D
 
 signal exited_to_menu
 
+const MaxHeap = preload("res://scripts/MaxHeap.gd")
+
 enum MatchState {
 	MENU,          # Reservado (la carrera ya no contiene menú)
 	COUNTDOWN,     # Semáforo de salida (3.. 2.. 1.. ¡GO!)
@@ -49,6 +51,7 @@ var current_team_name: String = "Escudería GT Pro"
 var toast_message: String = ""
 var toast_timer: float = 0.0
 var show_telemetry_panel: bool = false
+var show_debug_overlays: bool = false
 
 var car_colors = [
 	Color(1.0, 0.85, 0.1),    # 1: Amarillo Dorado (Jugador)
@@ -153,6 +156,15 @@ func _connect_hud_buttons():
 		btn_retry_race.pressed.connect(retry_current_race)
 	if btn_menu_return and not btn_menu_return.pressed.is_connected(request_exit_to_menu):
 		btn_menu_return.pressed.connect(request_exit_to_menu)
+
+func toggle_fullscreen():
+	var mode = DisplayServer.window_get_mode()
+	if mode == DisplayServer.WINDOW_MODE_FULLSCREEN or mode == DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN:
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
+		show_toast("🪟 Modo Ventana activado [F11 para pantalla completa]")
+	else:
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
+		show_toast("🖥️ Pantalla Completa activada [F11 para ventana]")
 
 # -------------------------------------------------------------
 # Transiciones de Estados de Carrera
@@ -293,9 +305,11 @@ func show_race_results():
 	freeze_all_cars(true)
 	hud_results_panel.visible = true
 
-	# Clasificar autos por fitness y vueltas
-	var sorted_cars = cars.duplicate()
-	sorted_cars.sort_custom(func(a, b): return a.fitness > b.fitness)
+	# Clasificar autos mediante Max-Heap (Cola de Prioridad O(k log N))
+	var rank_heap = MaxHeap.new()
+	for car in cars:
+		rank_heap.push(car, car.fitness)
+	var sorted_cars: Array = rank_heap.get_top_k(cars.size())
 
 	var winner = sorted_cars[0]
 	var player_car = get_player_car()
@@ -348,14 +362,17 @@ func advance_to_next_cup_round():
 	cup_round += 1
 	generation += 1
 
-	# Evolucionar en C++ a los sobrevivientes para la siguiente ronda
-	cars.sort_custom(func(a, b): return a.fitness > b.fitness)
+	# Selección Elitista Óptima en O(k log N) con Max-Heap
 	var num_elites = max(2, int(cars.size() * 0.25))
-	var new_brains: Array[GodotBrain] = []
+	var elite_heap = MaxHeap.new()
+	for car in cars:
+		elite_heap.push(car, car.fitness)
+	var elite_cars: Array = elite_heap.get_top_k(num_elites)
 
+	var new_brains: Array[GodotBrain] = []
 	for i in range(num_elites):
 		var elite = GodotBrain.new()
-		elite.set_weights(cars[i].brain.get_weights())
+		elite.set_weights(elite_cars[i].brain.get_weights())
 		new_brains.append(elite)
 
 	while new_brains.size() < cars.size():
@@ -472,6 +489,7 @@ func spawn_race_grid(count: int):
 		car.brain.initialize_heuristic()
 
 		car.reset_car(grid_transforms[i])
+		car.set_debug_rays_visible(show_debug_overlays)
 		cars.append(car)
 		cup_points[car.car_id] = 0
 
@@ -578,6 +596,18 @@ func _unhandled_input(event: InputEvent):
 		request_exit_to_menu()
 		return
 
+	# F11: Pantalla completa / Ventana
+	elif key == KEY_F11:
+		toggle_fullscreen()
+
+	# Q: Visualizar u ocultar las divisiones del Árbol Espacial (SpatialTree3D) y sensores de los autos
+	elif key == KEY_Q:
+		if track:
+			show_debug_overlays = track.toggle_spatial_tree_debug()
+			for car in cars:
+				car.set_debug_rays_visible(show_debug_overlays)
+			show_toast("🔲 Divisiones 3D y Sensores: " + ("ACTIVADOS (Cuadrantes + Rayos de sensores)" if show_debug_overlays else "DESACTIVADAS") + " [Tecla Q]")
+
 	# TAB: Alternar entre MODO JUGADOR y ESPECTADOR
 	if key == KEY_TAB:
 		if current_game_mode == GameMode.CUP_PLAYER:
@@ -635,8 +665,11 @@ func update_telemetry_panel():
 	text += "[table=7]"
 	text += "[cell][b]Auto[/b][/cell][cell][b]Nivel[/b][/cell][cell][b]Vel. Punta[/b][/cell][cell][b]Vueltas[/b][/cell][cell][b]Mejor Vuelta[/b][/cell][cell][b]Salud[/b][/cell][cell][b]Puntos[/b][/cell]"
 
-	var sorted = cars.duplicate()
-	sorted.sort_custom(func(a, b): return a.fitness > b.fitness)
+	# Clasificación eficiente con Max-Heap en O(k log N)
+	var heap = MaxHeap.new()
+	for car in cars:
+		heap.push(car, car.fitness)
+	var sorted: Array = heap.get_top_k(cars.size())
 
 	for c in sorted:
 		var name_str = c.car_name + (" (TÚ)" if c.is_player else "")
@@ -649,7 +682,19 @@ func update_telemetry_panel():
 		text += "[cell]%s[/cell][cell]%s[/cell][cell]%s[/cell][cell]%s[/cell][cell]%s[/cell][cell]%s[/cell][cell]%s[/cell]" % [
 			name_str, level_str, speed_str, laps_str, lap_time_str, hp_str, pts_str
 		]
-	text += "[/table]\n[color=gray]Pulsa [I] para cerrar.[/color]"
+	text += "[/table]\n"
+
+	# Estadísticas de Estructuras de Datos Avanzadas (Programación 3 - Kerwin Quintero)
+	if track and track.spatial_tree:
+		var metrics = track.spatial_tree.get_metrics_summary()
+		text += "\n[b]🌳 ESTRUCTURAS DE DATOS Y OPTIMIZACIÓN (Programación 3):[/b]\n"
+		text += "• [color=cyan]SpatialTree3D[/color]: Nodos=%d | Consultas=%d | Ramas podadas=%d [O(log N)]\n" % [
+			metrics["total_nodes"], metrics["total_queries"], metrics["pruned_branches"]
+		]
+		text += "• [color=green]Max-Heap[/color]: Montículo binario activo para selección de élite y ranking [O(k log N)]\n"
+		text += "• [color=yellow]Sensores Optimizados[/color]: Evaluación por distancia al cuadrado (d²) sin sqrt redundante\n"
+
+	text += "\n[color=gray]Pulsa [I] para cerrar.[/color]"
 	hud_telemetry_text.text = text
 
 func show_toast(msg: String):

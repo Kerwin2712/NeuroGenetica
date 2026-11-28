@@ -44,6 +44,7 @@ var total_collisions: int = 0
 
 
 # Referencias a nodos
+@onready var sensors_node: Node3D = $Sensors
 @onready var ray_front: RayCast3D = $Sensors/RayFront
 @onready var ray_left: RayCast3D = $Sensors/RayLeft
 @onready var ray_right: RayCast3D = $Sensors/RayRight
@@ -52,11 +53,14 @@ var total_collisions: int = 0
 @onready var ball: RigidBody3D = $Ball
 @onready var ball_collision: CollisionShape3D = $Ball/CollisionShape3D
 @onready var collision_area: Area3D = $CollisionArea
-@onready var sports_car: Node3D = $"1980s Sports Car"
-@onready var ground_ray: RayCast3D = $"1980s Sports Car/RayCast3D"
+@onready var sports_car: Node3D = get_node_or_null("1980s Sports Car")
+@onready var ground_ray: RayCast3D = get_node_or_null("1980s Sports Car/RayCast3D")
 @onready var label_3d: Label3D = $Billboard/Label3D
 @onready var smoke_particles: CPUParticles3D = $SmokeParticles
 
+var sensor_rays: Array[RayCast3D] = []
+var sensor_debug_instance: MeshInstance3D = null
+var sensor_debug_mesh: ImmediateMesh = null
 var debug_show_rays: bool = false
 var sphere_offset: Vector3 = Vector3(0.0, -0.381, 0.0)
 var impact_cooldowns: Dictionary = {}
@@ -67,6 +71,12 @@ func _ready():
 		brain = GodotBrain.new()
 	ball.gravity_scale = 0.0
 	ball.axis_lock_linear_y = true
+	if ground_ray == null:
+		# Respaldo si el .blend no fue importado (p. ej. sin Blender en modo headless)
+		ground_ray = RayCast3D.new()
+		ground_ray.target_position = Vector3(0.0, -2.5, 0.0)
+		ground_ray.collision_mask = 3
+		add_child(ground_ray)
 	ground_ray.add_exception(ball)
 	ball.contact_monitor = true
 	ball.max_contacts_reported = 8
@@ -75,7 +85,102 @@ func _ready():
 	if not collision_area.body_entered.is_connected(_on_collision_area_body_entered):
 		collision_area.body_entered.connect(_on_collision_area_body_entered)
 
+	sensor_rays = [ray_left_far, ray_left, ray_front, ray_right, ray_right_far]
+	for ray in sensor_rays:
+		if is_instance_valid(ray):
+			ray.add_exception(ball)
+	_setup_sensor_debug_mesh()
+
 	update_label()
+
+func _setup_sensor_debug_mesh():
+	sensor_debug_mesh = ImmediateMesh.new()
+	sensor_debug_instance = MeshInstance3D.new()
+	sensor_debug_instance.name = "SensorDebugRays"
+	sensor_debug_instance.mesh = sensor_debug_mesh
+	sensor_debug_instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	sensor_debug_instance.visible = debug_show_rays
+
+	var mat = StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.vertex_color_use_as_albedo = true
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	sensor_debug_instance.material_override = mat
+
+	if sensors_node:
+		sensors_node.add_child(sensor_debug_instance)
+	else:
+		add_child(sensor_debug_instance)
+
+func set_debug_rays_visible(enabled: bool):
+	debug_show_rays = enabled
+	if sensor_debug_instance:
+		sensor_debug_instance.visible = enabled and is_alive
+		if enabled and is_alive:
+			update_debug_rays_mesh()
+		else:
+			sensor_debug_mesh.clear_surfaces()
+
+func update_debug_rays_mesh():
+	if not sensor_debug_mesh or not sensors_node:
+		return
+	sensor_debug_mesh.clear_surfaces()
+	if not debug_show_rays or not is_alive:
+		return
+
+	const ORIGIN := Vector3(0.0, 0.15, 0.0)
+	const NEAR_SQ: float = 10.5 * 10.5   # < 30% de 35m -> rojo
+	const MID_SQ: float = 22.75 * 22.75  # < 65% de 35m -> amarillo
+	const CROSS_SIZE: float = 0.45
+
+	sensor_debug_mesh.surface_begin(Mesh.PRIMITIVE_LINES)
+	for ray in sensor_rays:
+		if not is_instance_valid(ray):
+			continue
+		var end_local: Vector3
+		var line_color: Color
+		var did_hit: bool = ray.is_colliding()
+
+		if did_hit:
+			var hit_global = ray.get_collision_point()
+			end_local = sensors_node.to_local(hit_global)
+			end_local.y = ORIGIN.y
+			var dist_sq = (hit_global - ray.global_position).length_squared()
+			if dist_sq < NEAR_SQ:
+				line_color = Color(1.0, 0.18, 0.18, 0.95)  # Peligro cercano
+			elif dist_sq < MID_SQ:
+				line_color = Color(1.0, 0.8, 0.12, 0.92)   # Distancia media
+			else:
+				line_color = Color(0.25, 1.0, 0.45, 0.85)  # Obstáculo lejano
+		else:
+			end_local = ray.target_position
+			end_local.y = ORIGIN.y
+			line_color = Color(0.15, 0.92, 0.65, 0.55)     # Camino despejado
+
+		sensor_debug_mesh.surface_set_color(line_color)
+		sensor_debug_mesh.surface_add_vertex(ORIGIN)
+		sensor_debug_mesh.surface_set_color(line_color)
+		sensor_debug_mesh.surface_add_vertex(end_local)
+
+		# Pequeña cruz 3D en el punto exacto de impacto del sensor
+		if did_hit:
+			var hit_color = Color(1.0, 0.95, 0.95, 1.0)
+			sensor_debug_mesh.surface_set_color(hit_color)
+			sensor_debug_mesh.surface_add_vertex(end_local + Vector3(-CROSS_SIZE, 0, 0))
+			sensor_debug_mesh.surface_set_color(hit_color)
+			sensor_debug_mesh.surface_add_vertex(end_local + Vector3(CROSS_SIZE, 0, 0))
+
+			sensor_debug_mesh.surface_set_color(hit_color)
+			sensor_debug_mesh.surface_add_vertex(end_local + Vector3(0, -CROSS_SIZE, 0))
+			sensor_debug_mesh.surface_set_color(hit_color)
+			sensor_debug_mesh.surface_add_vertex(end_local + Vector3(0, CROSS_SIZE, 0))
+
+			sensor_debug_mesh.surface_set_color(hit_color)
+			sensor_debug_mesh.surface_add_vertex(end_local + Vector3(0, 0, -CROSS_SIZE))
+			sensor_debug_mesh.surface_set_color(hit_color)
+			sensor_debug_mesh.surface_add_vertex(end_local + Vector3(0, 0, CROSS_SIZE))
+	sensor_debug_mesh.surface_end()
 
 func _physics_process(delta: float):
 	if is_frozen:
@@ -84,6 +189,8 @@ func _physics_process(delta: float):
 		ball.freeze = true
 		ball.linear_velocity = Vector3.ZERO
 		ball.angular_velocity = Vector3.ZERO
+		if debug_show_rays and is_alive:
+			update_debug_rays_mesh()
 		return
 	ball.freeze = false
 
@@ -134,7 +241,8 @@ func _physics_process(delta: float):
 		apply_lateral_grip()
 		apply_drive_force(throttle_input)
 		var target_tilt = clamp(-steer_input * abs(forward_speed) / 30.0, -0.12, 0.12)
-		sports_car.rotation.z = lerp(sports_car.rotation.z, target_tilt, min(6.0 * delta, 1.0))
+		if is_instance_valid(sports_car):
+			sports_car.rotation.z = lerp(sports_car.rotation.z, target_tilt, min(6.0 * delta, 1.0))
 
 		var normal = ground_ray.get_collision_normal().normalized()
 		var aligned_transform = align_with_y(global_transform, normal)
@@ -163,7 +271,9 @@ func _physics_process(delta: float):
 	if track_ref and track_ref.checkpoints.size() > 0:
 		var target_idx = (current_checkpoint + 1) % track_ref.checkpoints.size()
 		var target_pos = track_ref.checkpoints[target_idx]
-		if global_position.distance_to(target_pos) < track_ref.track_width * 0.75:
+		# Optimización: Comparación por distancia euclidiana al cuadrado (evita sqrt innecesario)
+		var check_radius = track_ref.track_width * 0.75
+		if global_position.distance_squared_to(target_pos) < (check_radius * check_radius):
 			current_checkpoint = target_idx
 			checkpoints_passed += 1
 			if current_checkpoint == 0:
@@ -180,6 +290,9 @@ func _physics_process(delta: float):
 	# Estancamiento: si tras 6s no avanza casi nada, pierde energía
 	if race_time > 6.0 and distance_traveled < 15.0:
 		take_damage(20.0 * delta)
+
+	if debug_show_rays:
+		update_debug_rays_mesh()
 
 	update_label()
 
@@ -227,16 +340,25 @@ func align_with_y(transform: Transform3D, new_y: Vector3) -> Transform3D:
 	return transform.orthonormalized()
 
 
+# Lectura optimizada de sensores de distancia
+# - Multiplicación por inverso para evitar divisiones repetidas en el pipeline gráfico
+# - Comprobación por distancia al cuadrado para descarte rápido y reducción de overhead
 func read_sensors() -> PackedFloat32Array:
 	var inputs = PackedFloat32Array()
-	var rays = [ray_left_far, ray_left, ray_front, ray_right, ray_right_far]
-	var max_range = 35.0
+	const MAX_RANGE: float = 35.0
+	const MAX_RANGE_SQ: float = MAX_RANGE * MAX_RANGE
+	const INV_MAX_RANGE: float = 1.0 / MAX_RANGE
 
-	for ray in rays:
+	for ray in sensor_rays:
 		if ray.is_colliding():
 			var hit_pos = ray.get_collision_point()
-			var dist = (hit_pos - ray.global_position).length()
-			inputs.append(clamp(dist / max_range, 0.0, 1.0))
+			var diff = hit_pos - ray.global_position
+			var dist_sq = diff.length_squared()
+			if dist_sq < MAX_RANGE_SQ:
+				var dist = sqrt(dist_sq)
+				inputs.append(clamp(dist * INV_MAX_RANGE, 0.0, 1.0))
+			else:
+				inputs.append(1.0)
 		else:
 			inputs.append(1.0)
 
@@ -297,6 +419,8 @@ func die():
 	speed = 0.0
 	if smoke_particles:
 		smoke_particles.emitting = true
+	if sensor_debug_instance:
+		sensor_debug_instance.visible = false
 	update_label()
 
 func reset_car(spawn_transform: Transform3D):
@@ -326,7 +450,10 @@ func reset_car(spawn_transform: Transform3D):
 
 	if smoke_particles:
 		smoke_particles.emitting = false
-	sports_car.rotation.z = 0.0
+	if is_instance_valid(sports_car):
+		sports_car.rotation.z = 0.0
+	if sensor_debug_instance:
+		sensor_debug_instance.visible = debug_show_rays
 	update_label()
 
 func set_car_color(new_color: Color):
