@@ -16,7 +16,7 @@ compatibility/default_parent_skeleton_in_mesh_instance_3d=true
 
 config/name="NeuroGenetica 3D"
 config/description="Simulación 3D de Carreras con Modo Copa y Redes Neuronales Adaptativas en C++"
-run/main_scene="res://scenes/AppRoot.tscn"
+run/main_scene="res://scenes/TestWorld3D.tscn"
 config/features=PackedStringArray("4.7", "GL Compatibility")
 
 [autoload]

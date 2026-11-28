@@ -1,0 +1,141 @@
+[gd_scene format=3 uid="uid://testworld3d"]
+
+[ext_resource type="Script" uid="uid://b7w56p4ht46nr" path="res://scripts/TestWorld3D.gd" id="1_testworld"]
+[ext_resource type="PackedScene" uid="uid://c3dcarscene" path="res://scenes/Car3D.tscn" id="2_car"]
+[ext_resource type="Script" uid="uid://bak6y8phkqj67" path="res://scripts/CameraRig3D.gd" id="3_camera"]
+[ext_resource type="PackedScene" uid="uid://blmrxeb62n5y0" path="res://scenes/reductor_velocidad.tscn" id="4_64ucj"]
+
+[sub_resource type="Environment" id="Environment_test"]
+background_mode = 1
+background_color = Color(0.38, 0.62, 0.82, 1)
+ambient_light_source = 2
+ambient_light_color = Color(0.62, 0.68, 0.76, 1)
+ambient_light_energy = 0.7
+tonemap_mode = 2
+
+[sub_resource type="StandardMaterial3D" id="Material_ground"]
+albedo_color = Color(0.22, 0.48, 0.24, 1)
+roughness = 0.9
+
+[sub_resource type="BoxMesh" id="Mesh_ground"]
+material = SubResource("Material_ground")
+size = Vector3(200, 1, 200)
+
+[sub_resource type="BoxShape3D" id="Shape_ground"]
+size = Vector3(200, 1, 200)
+
+[sub_resource type="StyleBoxFlat" id="Style_hud"]
+content_margin_left = 12.0
+content_margin_top = 8.0
+content_margin_right = 12.0
+content_margin_bottom = 8.0
+bg_color = Color(0.04, 0.06, 0.09, 0.88)
+corner_radius_top_left = 8
+corner_radius_top_right = 8
+corner_radius_bottom_right = 8
+corner_radius_bottom_left = 8
+
+[node name="TestWorld3D" type="Node3D" unique_id=784076332]
+script = ExtResource("1_testworld")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=2124138975]
+environment = SubResource("Environment_test")
+
+[node name="DirectionalLight3D" type="DirectionalLight3D" parent="." unique_id=844562629]
+transform = Transform3D(0.707107, -0.45452, 0.541675, 0, 0.766044, 0.642788, -0.707107, -0.45452, 0.541675, 0, 40, 0)
+light_color = Color(1, 0.97, 0.9, 1)
+light_energy = 1.2
+shadow_enabled = true
+
+[node name="Ground" type="StaticBody3D" parent="." unique_id=1352186041]
+collision_layer = 2
+
+[node name="GroundMesh" type="MeshInstance3D" parent="Ground" unique_id=1080889087]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.5, 0)
+mesh = SubResource("Mesh_ground")
+
+[node name="GroundCollision" type="CollisionShape3D" parent="Ground" unique_id=1365624835]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.5, 0)
+shape = SubResource("Shape_ground")
+
+[node name="Car3D" parent="." unique_id=867176345 instance=ExtResource("2_car")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 8)
+car_name = "Auto de prueba"
+is_player = true
+
+[node name="CameraRig3D" type="Camera3D" parent="." unique_id=596824995]
+transform = Transform3D(1, 0, 0, 0, 0.866025, 0.5, 0, -0.5, 0.866025, 0, 5, 16)
+current = true
+fov = 65.0
+script = ExtResource("3_camera")
+current_mode = 3
+
+[node name="Obstacles" type="Node3D" parent="." unique_id=1025414633]
+
+[node name="CanvasLayer" type="CanvasLayer" parent="." unique_id=1765765426]
+
+[node name="HUD" type="Control" parent="CanvasLayer" unique_id=1953678755]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="InfoPanel" type="PanelContainer" parent="CanvasLayer/HUD" unique_id=843910717]
+layout_mode = 0
+offset_left = 16.0
+offset_top = 16.0
+offset_right = 330.0
+offset_bottom = 125.0
+theme_override_styles/panel = SubResource("Style_hud")
+
+[node name="VBox" type="VBoxContainer" parent="CanvasLayer/HUD/InfoPanel" unique_id=376385137]
+layout_mode = 2
+theme_override_constants/separation = 5
+
+[node name="Title" type="Label" parent="CanvasLayer/HUD/InfoPanel/VBox" unique_id=78742454]
+layout_mode = 2
+theme_override_font_sizes/font_size = 16
+text = "Mundo de pruebas"
+
+[node name="Controls" type="Label" parent="CanvasLayer/HUD/InfoPanel/VBox" unique_id=1524420332]
+layout_mode = 2
+text = "WASD / Flechas: conducir
+V: cambiar camara | R: reiniciar"
+
+[node name="SpeedLabel" type="Label" parent="CanvasLayer/HUD" unique_id=639620103]
+layout_mode = 1
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -230.0
+offset_top = 16.0
+offset_right = -16.0
+offset_bottom = 48.0
+grow_horizontal = 0
+theme_override_font_sizes/font_size = 16
+text = "Velocidad: 0 km/h"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="CameraLabel" type="Label" parent="CanvasLayer/HUD" unique_id=349661323]
+layout_mode = 1
+anchors_preset = 3
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -390.0
+offset_top = -52.0
+offset_right = -16.0
+offset_bottom = -16.0
+grow_horizontal = 0
+grow_vertical = 0
+text = "Camara: tercera persona [V]"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="Node3D" parent="." unique_id=813666948 instance=ExtResource("4_64ucj")]
+transform = Transform3D(6.3028855, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.45660472, -5.760949)
