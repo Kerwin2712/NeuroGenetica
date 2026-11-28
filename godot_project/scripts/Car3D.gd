@@ -12,13 +12,13 @@ var brain: GodotBrain
 
 # Estado físico
 var speed: float = 0.0
-var max_speed: float = 38.0        # ~136 km/h en escala 3D
-var max_reverse: float = 12.0
-var acceleration: float = 24.0
-var braking_power: float = 35.0
-var friction: float = 10.0
-@export_range(0.5, 6.0, 0.1) var steer_speed: float = 3.0
-@export_range(0.0, 20.0, 0.5) var lateral_grip: float = 8.0
+var max_speed: float = 42.0        # ~151 km/h en escala 3D (más ágil y rápido)
+var max_reverse: float = 14.0
+var acceleration: float = 34.0
+var braking_power: float = 48.0
+var friction: float = 11.0
+@export_range(0.5, 6.0, 0.1) var steer_speed: float = 3.4
+@export_range(0.0, 20.0, 0.5) var lateral_grip: float = 12.5
 
 # Salud / Resistencia / Energía
 var max_health: float = 100.0
@@ -71,8 +71,9 @@ var debug_show_rays: bool = false
 var _label_update_timer: float = 0.0
 var _last_label_text: String = ""
 var sphere_offset: Vector3 = Vector3(0.0, -0.381, 0.0)
+var _locked_ball_y: float = 0.381
 var impact_cooldowns: Dictionary = {}
-@export_range(5.0, 60.0, 1.0) var steering_angle: float = 23.0
+@export_range(5.0, 60.0, 1.0) var steering_angle: float = 25.0
 
 func _ready():
 	if brain == null:
@@ -345,26 +346,29 @@ func _physics_process(delta: float):
 			steer_input = clamp(outputs[0], -1.0, 1.0)
 			throttle_input = clamp(outputs[1], -1.0, 1.0)
 
-	# 2. Conducción con fuerza sobre la esfera y giro dependiente de la velocidad
-	var forward_speed = ball.linear_velocity.dot(-global_transform.basis.z)
+	# 2. Conducción en plano horizontal estricto (anti-levitación) y giro ágil
+	var forward_flat := -global_transform.basis.z
+	forward_flat.y = 0.0
+	if forward_flat.length_squared() > 0.0001:
+		forward_flat = forward_flat.normalized()
+	var forward_speed = ball.linear_velocity.dot(forward_flat)
+
 	if ground_ray.is_colliding():
-		if abs(forward_speed) > 0.5:
-			var speed_factor = clamp(abs(forward_speed) / effective_max_speed, 0.0, 1.0)
+		if abs(forward_speed) > 0.4:
+			var speed_factor = clampf(0.32 + (abs(forward_speed) / maxf(effective_max_speed, 1.0)) * 0.68, 0.0, 1.0)
 			var reverse_factor = sign(forward_speed)
 			var yaw_delta = steer_input * deg_to_rad(steering_angle) * steer_speed * speed_factor * reverse_factor * delta
-			var current_basis = global_transform.basis
-			global_transform.basis = current_basis.rotated(current_basis.y, yaw_delta).orthonormalized()
+			rotate_y(yaw_delta)
 
 		apply_lateral_grip()
 		apply_drive_force(throttle_input, effective_max_speed, effective_drag_multiplier)
-		var target_tilt = clamp(-steer_input * abs(forward_speed) / 30.0, -0.12, 0.12)
+		var target_tilt = clampf(-steer_input * abs(forward_speed) / 34.0, -0.10, 0.10)
 		if is_instance_valid(sports_car):
-			sports_car.rotation.z = lerp(sports_car.rotation.z, target_tilt, min(6.0 * delta, 1.0))
+			sports_car.rotation.z = lerp(sports_car.rotation.z, target_tilt, minf(8.0 * delta, 1.0))
 
-		var normal = ground_ray.get_collision_normal().normalized()
-		var aligned_transform = align_with_y(global_transform, normal)
-		global_transform = global_transform.interpolate_with(aligned_transform, min(10.0 * delta, 1.0))
-
+	# Mantener el chasis siempre nivelado horizontalmente (evita inclinarse o levitar sobre reductores)
+	rotation.x = 0.0
+	rotation.z = 0.0
 	sync_with_ball()
 
 	# 3. Detección y penalización por salirse de la pista al pasto
@@ -419,6 +423,9 @@ func _physics_process(delta: float):
 
 func apply_drive_force(throttle_input: float, max_speed_limit: float = 0.0, drag_mult: float = 1.0):
 	var forward = -global_transform.basis.z
+	forward.y = 0.0
+	if forward.length_squared() > 0.0001:
+		forward = forward.normalized()
 	var forward_speed = ball.linear_velocity.dot(forward)
 	var drive_force = 0.0
 	var speed_limit = max_speed_limit if max_speed_limit > 0.0 else max_speed
@@ -453,13 +460,23 @@ func apply_drag(deceleration: float):
 
 func apply_lateral_grip():
 	var right = global_transform.basis.x
+	right.y = 0.0
+	if right.length_squared() > 0.0001:
+		right = right.normalized()
 	var lateral_speed = ball.linear_velocity.dot(right)
 	ball.apply_central_force(-right * lateral_speed * lateral_grip * ball.mass)
 
 func sync_with_ball():
-	global_position = ball.global_position + sphere_offset
-	velocity = ball.linear_velocity
-	speed = velocity.dot(-global_transform.basis.z)
+	# Bloquear estrictamente la altura Y del Ball y del vehículo para impedir cualquier levitación
+	if absf(ball.global_position.y - _locked_ball_y) > 0.002:
+		ball.global_position.y = _locked_ball_y
+	if absf(ball.linear_velocity.y) > 0.001:
+		ball.linear_velocity.y = 0.0
+	global_position = Vector3(ball.global_position.x, 0.0, ball.global_position.z)
+	velocity = Vector3(ball.linear_velocity.x, 0.0, ball.linear_velocity.z)
+	var fwd := -global_transform.basis.z
+	fwd.y = 0.0
+	speed = velocity.dot(fwd.normalized() if fwd.length_squared() > 0.0001 else Vector3.FORWARD)
 
 func update_distance_traveled(delta: float) -> void:
 	distance_traveled += abs(speed) * delta
@@ -582,11 +599,14 @@ func reset_car(spawn_transform: Transform3D):
 	ball.freeze = false
 	ball.global_transform = grounded_transform
 	var sphere_shape = ball_collision.shape as SphereShape3D
-	ball.global_position.y = sphere_shape.radius - ball_collision.position.y
+	_locked_ball_y = sphere_shape.radius - ball_collision.position.y
+	ball.global_position.y = _locked_ball_y
 	sphere_offset = grounded_transform.origin - ball.global_position
 	ball.linear_velocity = Vector3.ZERO
 	ball.angular_velocity = Vector3.ZERO
 	ball.sleeping = false
+	reset_physics_interpolation()
+	ball.reset_physics_interpolation()
 	speed = 0.0
 	velocity = Vector3.ZERO
 	health = max_health

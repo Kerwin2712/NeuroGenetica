@@ -318,6 +318,7 @@ func _recycle_road_segments() -> void:
 		if seg.position.z > pz + SEGMENT_LENGTH * 1.25:
 			min_z -= SEGMENT_LENGTH
 			seg.position.z = min_z
+			seg.reset_physics_interpolation()
 
 # ------------------------------------------------------------------------------
 # Vehículos (Jugador + 6 Autos IA con Redes Neuronales C++)
@@ -359,8 +360,10 @@ func _spawn_vehicles() -> void:
 func _place_vehicles_for_start() -> void:
 	start_z = 0.0
 	var player_t := Transform3D(Basis.IDENTITY, Vector3(LANE_CENTERS[2], 0.25, 0.0))
-	player_car.max_speed = 36.0
-	player_car.acceleration = 26.0
+	player_car.max_speed = 44.0        # ~158 km/h iniciales -> sube hasta ~280 km/h
+	player_car.acceleration = 40.0
+	player_car.lateral_grip = 15.0     # Cambios de carril súper fluidos y precisos
+	player_car.steer_speed = 3.8
 	player_car.reset_car(player_t)
 	player_car.is_frozen = true
 
@@ -368,8 +371,9 @@ func _place_vehicles_for_start() -> void:
 		var lane_x: float = LANE_CENTERS[i % LANE_CENTERS.size()]
 		var spawn_z: float = -35.0 - float(i) * 34.0
 		var ai_t := Transform3D(Basis.IDENTITY, Vector3(lane_x, 0.25, spawn_z))
-		ai_cars[i].max_speed = 26.0 + float(i % 3) * 3.0
-		ai_cars[i].acceleration = 22.0
+		ai_cars[i].max_speed = 32.0 + float(i % 3) * 3.5
+		ai_cars[i].acceleration = 30.0
+		ai_cars[i].lateral_grip = 13.5
 		ai_cars[i].reset_car(ai_t)
 		ai_cars[i].is_frozen = true
 
@@ -520,12 +524,12 @@ func _spawn_traffic_barrier(pos: Vector3) -> void:
 # ------------------------------------------------------------------------------
 
 func _get_player_target_max_speed() -> float:
-	# Arranca en 36 m/s (~130 km/h) y sube continuamente hasta 62 m/s (~223 km/h)
-	return minf(62.0, 36.0 + elapsed_time * 0.34)
+	# Arranca en 44 m/s (~158 km/h) y escala progresivamente hasta 78 m/s (~280 km/h)
+	return minf(78.0, 44.0 + elapsed_time * 0.55)
 
 func _get_ai_target_speed() -> float:
-	var tier_bonus := float(race_config.team_tier) * 2.5 if race_config else 2.5
-	return minf(52.0, 24.0 + tier_bonus + elapsed_time * 0.26)
+	var tier_bonus := float(race_config.team_tier) * 3.0 if race_config else 3.0
+	return minf(64.0, 30.0 + tier_bonus + elapsed_time * 0.38)
 
 func _start_countdown() -> void:
 	state = State.COUNTDOWN
@@ -592,7 +596,7 @@ func _process(delta: float) -> void:
 
 	# Progresión continua de velocidad del jugador
 	player_car.max_speed = _get_player_target_max_speed()
-	player_car.acceleration = minf(42.0, 26.0 + float(speed_level - 1) * 2.2)
+	player_car.acceleration = minf(60.0, 40.0 + float(speed_level - 1) * 3.0)
 
 	var new_level := 1 + int(elapsed_time / 15.0)
 	if new_level > speed_level:

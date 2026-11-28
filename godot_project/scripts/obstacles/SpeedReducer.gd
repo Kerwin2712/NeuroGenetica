@@ -18,12 +18,31 @@ func _ready() -> void:
 	# Capa 1 = vehículos (el RigidBody3D "Ball" de los coches)
 	collision_layer = 0
 	collision_mask = 1
-	
+
+	# Asegurar que la malla visual importada (Reductor.glb) no tenga colisiones sólidas
+	# que puedan empujar o hacer levitar el Ball de los vehículos al pasar encima.
+	var parent_node := get_parent()
+	if parent_node:
+		var visual := parent_node.get_node_or_null("Visual")
+		if visual:
+			_disable_visual_physics(visual)
+
 	# Conectar señales
 	if not body_entered.is_connected(_on_body_entered):
 		body_entered.connect(_on_body_entered)
 	if not body_exited.is_connected(_on_body_exited):
 		body_exited.connect(_on_body_exited)
+
+func _disable_visual_physics(node: Node) -> void:
+	if node is CollisionObject3D:
+		(node as CollisionObject3D).collision_layer = 0
+		(node as CollisionObject3D).collision_mask = 0
+	elif node is CollisionShape3D:
+		(node as CollisionShape3D).disabled = true
+	elif node is GeometryInstance3D:
+		(node as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for child in node.get_children():
+		_disable_visual_physics(child)
 
 func _exit_tree() -> void:
 	for car_id in active_cars.keys():

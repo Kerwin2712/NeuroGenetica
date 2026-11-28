@@ -9,7 +9,9 @@ enum CameraMode {
 }
 
 @export var current_mode: CameraMode = CameraMode.OVERVIEW_ISOMETRIC
-@export var smooth_speed: float = 8.0
+@export var smooth_speed: float = 11.0
+@export var base_fov: float = 68.0
+@export var max_speed_fov: float = 84.0
 
 var target_car: Car3D = null
 
@@ -44,7 +46,8 @@ func _unhandled_input(event: InputEvent):
 			var move_z = -mm.relative.y * factor
 			pan_target += Vector3(move_x - move_z, 0, move_x + move_z)
 
-func _process(delta: float):
+func _physics_process(delta: float):
+	# Sincronizado con _physics_process de Car3D para eliminar micro-vibraciones (camera stutter)
 	match current_mode:
 		CameraMode.OVERVIEW_ISOMETRIC:
 			update_overview_isometric(delta)
@@ -54,6 +57,14 @@ func _process(delta: float):
 			update_isometric_follow(delta)
 		CameraMode.CHASE_CAM:
 			update_chase_cam(delta)
+
+	# FOV dinámico sutil según la velocidad del auto seguido (sensación real de velocidad)
+	if current_mode == CameraMode.CHASE_CAM and is_instance_valid(target_car):
+		var speed_ratio := clampf(absf(target_car.speed) / 60.0, 0.0, 1.0)
+		var target_fov := lerpf(base_fov, max_speed_fov, speed_ratio)
+		fov = lerpf(fov, target_fov, 1.0 - exp(-6.0 * delta))
+	else:
+		fov = lerpf(fov, base_fov, 1.0 - exp(-6.0 * delta))
 
 func update_overview_isometric(delta: float):
 	# Si no se está conduciendo activamente un auto, permitir desplazamiento con teclado
@@ -133,6 +144,7 @@ func focus_on_car(car: Car3D, snap_immediately: bool = false):
 		var forward = -car.global_transform.basis.z
 		global_position = car.global_position - forward * 8.5 + Vector3(0, 3.6, 0)
 		look_at(car.global_position + forward * 10.0 + Vector3(0, 1.2, 0), Vector3.UP)
+		reset_physics_interpolation()
 
 func get_mode_name() -> String:
 	match current_mode:
