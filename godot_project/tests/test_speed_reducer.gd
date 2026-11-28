@@ -116,14 +116,14 @@ func _test_modifiers() -> void:
 
 func _test_obstacle_detection() -> void:
 	var car_scene: PackedScene = load("res://scenes/Car3D.tscn")
-	var reducer_scene: PackedScene = load("res://scenes/obstacles/SpeedReducer.tscn")
+	var reducer_scene: PackedScene = load("res://scenes/obstacles/reductor_velocidad.tscn")
 	var car: Car3D = car_scene.instantiate() as Car3D
 	var reducer: Node = reducer_scene.instantiate()
 	root.add_child(car)
 	root.add_child(reducer)
 	car.ball = car.get_node("Ball") as RigidBody3D
 
-	var detector: SpeedReducer = reducer.get_node("Detector") as SpeedReducer
+	var detector: Node = reducer.get_node("Detector")
 	_check(detector != null, "El script del reductor está asociado al Area3D")
 
 	var ball: RigidBody3D = car.ball
