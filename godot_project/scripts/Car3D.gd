@@ -349,9 +349,9 @@ func _physics_process(delta: float):
 		var on_track = track_ref.is_on_track(global_position)
 		if not on_track:
 			is_in_grass = true
-			# Drena energía continuamente mientras esté fuera del asfalto
-			take_damage(26.0 * delta)
-			# Fricción extrema del pasto que frena el auto
+			# Drena energía suavemente mientras esté fuera del asfalto
+			take_damage(12.0 * delta)
+			# Fricción fuerte del pasto que frena el auto
 			apply_drag(22.0)
 		else:
 			is_in_grass = false
@@ -483,20 +483,27 @@ func register_body_impact(body: Node3D):
 		other_velocity.y = 0.0
 		impact_velocity -= other_velocity
 	var impact_speed = impact_velocity.length()
-	if impact_speed <= 2.0:
+	var is_car_collision := (other_car != null and other_car != self)
+	var min_impact_speed := 2.5 if is_car_collision else 4.0
+	if impact_speed <= min_impact_speed:
 		return
 
 	var body_id = body.get_instance_id()
 	var now = Time.get_ticks_msec()
 	if now < int(impact_cooldowns.get(body_id, 0)):
 		return
-	impact_cooldowns[body_id] = now + 500
+	impact_cooldowns[body_id] = now + (500 if is_car_collision else 650)
 
 	total_collisions += 1
-	var damage = (impact_speed * 1.4) + 3.0
+	var damage: float
+	if is_car_collision:
+		damage = clampf((impact_speed * 0.45) + 2.0, 2.0, 18.0)
+	else:
+		# Daño moderado y acotado contra muros para evitar muertes instantáneas por roces
+		damage = clampf((impact_speed * 0.30) + 1.5, 2.0, 14.0)
 	take_damage(damage)
-	if other_car and other_car != self:
-		other_car.take_damage(damage * 0.7)
+	if is_car_collision:
+		other_car.take_damage(damage * 0.6)
 
 func take_damage(amount: float):
 	if not is_alive:

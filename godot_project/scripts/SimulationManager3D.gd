@@ -218,8 +218,10 @@ func _process(delta: float):
 	if match_state == MatchState.RACING:
 		round_timer += delta
 
-		# Comprobar ganador por vueltas
+		# Comprobar fin de carrera (vueltas o destrucción del jugador)
 		check_race_finish_conditions()
+		if match_state != MatchState.RACING:
+			return
 
 		var alive_count = 0
 		for car in cars:
@@ -295,6 +297,14 @@ func update_traffic_light_visuals(step: int):
 			light_label.modulate = green_color
 
 func check_race_finish_conditions():
+	# En Modo Copa, si el vehículo del jugador muere, la partida termina de inmediato
+	if current_game_mode == GameMode.CUP_PLAYER:
+		var player_car = get_player_car()
+		if player_car and not player_car.is_alive:
+			show_toast("💥 ¡Tu vehículo ha sido destruido! Fin de la partida.")
+			show_race_results()
+			return
+
 	for car in cars:
 		if car.current_lap >= laps_to_win:
 			show_race_results()
@@ -316,7 +326,11 @@ func show_race_results():
 	var player_pos = sorted_cars.find(player_car) + 1
 
 	if current_game_mode == GameMode.CUP_PLAYER:
-		if player_pos == 1:
+		if player_car and not player_car.is_alive:
+			results_title.text = "💥 VEHÍCULO DESTRUIDO"
+			results_title.modulate = Color(1.0, 0.3, 0.3)
+			results_subtitle.text = "Tu energía llegó a cero. La partida ha terminado."
+		elif player_pos == 1:
 			results_title.text = "🏆 ¡¡VICTORIA ÉPICA!! ¡ERES EL CAMPEÓN!"
 			results_title.modulate = Color(1.0, 0.85, 0.2)
 			results_subtitle.text = "¡Has derrotado a todas las Redes Neuronales en la Ronda %d!" % cup_round
@@ -324,10 +338,6 @@ func show_race_results():
 			results_title.text = "🥈 ¡PODIO CONSEGUIDO! (Posición %dº)" % player_pos
 			results_title.modulate = Color(0.85, 0.88, 0.95)
 			results_subtitle.text = "Excelente carrera contra la %s." % current_team_name
-		elif player_car and not player_car.is_alive:
-			results_title.text = "💥 VEHÍCULO DESTRUIDO"
-			results_title.modulate = Color(1.0, 0.3, 0.3)
-			results_subtitle.text = "Tu energía llegó a cero. Intenta evitar impactos excesivos."
 		else:
 			results_title.text = "🏁 CARRERA FINALIZADA (Posición %dº)" % player_pos
 			results_title.modulate = Color(0.9, 0.9, 0.9)
