@@ -60,10 +60,10 @@ var total_collisions: int = 0
 @onready var ground_ray: RayCast3D = $"1980s Sports Car/RayCast3D"
 @onready var label_3d: Label3D = $Billboard/Label3D
 @onready var smoke_particles: CPUParticles3D = $SmokeParticles
+@onready var impact_controller: Node = $ImpactController
 
 var debug_show_rays: bool = false
 var sphere_offset: Vector3 = Vector3(0.0, -0.381, 0.0)
-var impact_cooldowns: Dictionary = {}
 @export_range(5.0, 60.0, 1.0) var steering_angle: float = 23.0
 
 func _ready():
@@ -74,14 +74,13 @@ func _ready():
 	ground_ray.add_exception(ball)
 	ball.contact_monitor = true
 	ball.max_contacts_reported = 8
-	if not ball.body_entered.is_connected(_on_ball_body_entered):
-		ball.body_entered.connect(_on_ball_body_entered)
-	if not collision_area.body_entered.is_connected(_on_collision_area_body_entered):
-		collision_area.body_entered.connect(_on_collision_area_body_entered)
 
 	update_label()
 
 func _physics_process(delta: float):
+	if impact_controller:
+		impact_controller.capture_pre_physics_velocity()
+
 	if is_frozen:
 		speed = 0.0
 		velocity = Vector3.ZERO
@@ -265,49 +264,6 @@ func read_sensors() -> PackedFloat32Array:
 	inputs.append(clamp(speed / speed_limit, 0.0, 1.0))
 	return inputs
 
-func _on_ball_body_entered(body: Node3D):
-	register_body_impact(body)
-
-func _on_collision_area_body_entered(body: Node3D):
-	register_body_impact(body)
-
-func register_body_impact(body: Node3D):
-	if body == ball:
-		return
-
-	# El suelo y los objetos visuales no son colisiones de impacto.
-	# Solo los otros vehículos y los muros del circuito generan daño.
-	if body is StaticBody3D:
-		var parent = body.get_parent()
-		if not (parent is Track3D):
-			return
-
-	var other_car = body.get_parent() as Car3D
-	if other_car and other_car != self and car_id > other_car.car_id:
-		return
-
-	var impact_velocity = ball.linear_velocity
-	impact_velocity.y = 0.0
-	if body is RigidBody3D:
-		var other_velocity = (body as RigidBody3D).linear_velocity
-		other_velocity.y = 0.0
-		impact_velocity -= other_velocity
-	var impact_speed = impact_velocity.length()
-	if impact_speed <= 2.0:
-		return
-
-	var body_id = body.get_instance_id()
-	var now = Time.get_ticks_msec()
-	if now < int(impact_cooldowns.get(body_id, 0)):
-		return
-	impact_cooldowns[body_id] = now + 500
-
-	total_collisions += 1
-	var damage = (impact_speed * 1.4) + 3.0
-	take_damage(damage)
-	if other_car and other_car != self:
-		other_car.take_damage(damage * 0.7)
-
 func take_damage(amount: float):
 	if not is_alive:
 		return
@@ -352,6 +308,8 @@ func reset_car(spawn_transform: Transform3D):
 	total_collisions = 0
 	speed_modifiers.clear()
 	effective_max_speed = 0.0
+	if impact_controller:
+		impact_controller.reset_controller()
 
 	if smoke_particles:
 		smoke_particles.emitting = false

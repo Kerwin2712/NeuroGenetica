@@ -71,7 +71,10 @@ func _test_modifiers() -> void:
 	var initial_collisions := car.total_collisions
 	var ground := StaticBody3D.new()
 	root.add_child(ground)
-	car.register_body_impact(ground)
+	var controller: Node = car.get_node_or_null("ImpactController")
+	if controller:
+		controller.previous_ball_velocity = Vector3(12.0, 0.0, 0.0)
+		controller._on_ball_body_entered(ground)
 	_check(car.health == initial_health, "El suelo no destruye ni dana al vehiculo")
 	_check(car.total_collisions == initial_collisions, "El suelo no genera colisiones falsas")
 

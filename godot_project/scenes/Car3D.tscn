@@ -2,6 +2,7 @@
 
 [ext_resource type="Script" uid="uid://cvwijvw002jhv" path="res://scripts/Car3D.gd" id="1_car3d"]
 [ext_resource type="PackedScene" uid="uid://0tf8vk1ced4" path="res://1980s-sports-car.blend" id="2_sports_car"]
+[ext_resource type="Script" path="res://scripts/VehicleImpactController.gd" id="3_impact_controller"]
 
 [sub_resource type="SphereShape3D" id="SphereShape3D_36vhj"]
 radius = 1.0
@@ -39,6 +40,9 @@ mesh = SubResource("SphereMesh_36vhj")
 transform = Transform3D(1, 0, 0, 0, 0.8, 0, 0, 0, 1, 0, 0, 0)
 collision_layer = 0
 collision_mask = 3
+
+[node name="ImpactController" type="Node" parent="." unique_id=461822197]
+script = ExtResource("3_impact_controller")
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="CollisionArea" unique_id=1917200383]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.018087804, 0.5240708, -0.063079834)
