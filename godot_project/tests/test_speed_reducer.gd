@@ -67,6 +67,21 @@ func _test_modifiers() -> void:
 	_check(car.speed_modifiers.is_empty(), "Reset limpia todos los modificadores")
 	_check(abs(car._get_effective_max_speed() - car.max_speed) < 0.001, "Reset restaura la velocidad efectiva normal")
 
+	var initial_health := car.health
+	var initial_collisions := car.total_collisions
+	var ground := StaticBody3D.new()
+	root.add_child(ground)
+	car.register_body_impact(ground)
+	_check(car.health == initial_health, "El suelo no destruye ni dana al vehiculo")
+	_check(car.total_collisions == initial_collisions, "El suelo no genera colisiones falsas")
+
+	car.speed = -12.0
+	car.update_distance_traveled(1.0)
+	_check(car.distance_traveled >= 12.0, "Marcha atras cuenta recorrido positivo")
+	car.race_time = 10.0
+	car.take_damage(0.0)
+	_check(car.is_alive, "Marcha atras prolongada no destruye el vehiculo")
+
 	source_a.queue_free()
 	source_b.queue_free()
 	car.queue_free()

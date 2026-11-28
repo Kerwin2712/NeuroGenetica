@@ -3,7 +3,7 @@
 [ext_resource type="Script" uid="uid://b7w56p4ht46nr" path="res://scripts/TestWorld3D.gd" id="1_testworld"]
 [ext_resource type="PackedScene" uid="uid://c3dcarscene" path="res://scenes/Car3D.tscn" id="2_car"]
 [ext_resource type="Script" uid="uid://bak6y8phkqj67" path="res://scripts/CameraRig3D.gd" id="3_camera"]
-[ext_resource type="PackedScene" uid="uid://speedreducer_scene" path="res://scenes/obstacles/SpeedReducer.tscn" id="4_speedreducer"]
+[ext_resource type="PackedScene" path="res://scenes/obstacles/SpeedReducer.tscn" id="4_speedreducer"]
 
 [sub_resource type="Environment" id="Environment_test"]
 background_mode = 1
@@ -138,4 +138,6 @@ horizontal_alignment = 1
 vertical_alignment = 1
 
 [node name="SpeedReducerTest" parent="." unique_id=813666948 instance=ExtResource("4_speedreducer")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.0, -5.760949)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -5.760949)
+
+[editable path="SpeedReducerTest"]

@@ -184,13 +184,9 @@ func _physics_process(delta: float):
 				current_lap_time = 0.0
 
 	# 6. Actualizar métricas de rendimiento (Fitness y Nivel de Entrenamiento)
-	distance_traveled += speed * delta
+	update_distance_traveled(delta)
 	fitness = distance_traveled + (current_lap * 3000.0) + (checkpoints_passed * 120.0) + (health * 1.5) - (total_collisions * 12.0)
 	training_level = clamp(1 + int(fitness / 400.0), 1, 10)
-
-	# Estancamiento: si tras 6s no avanza casi nada, pierde energía
-	if race_time > 6.0 and distance_traveled < 15.0:
-		take_damage(20.0 * delta)
 
 	update_label()
 
@@ -238,6 +234,9 @@ func sync_with_ball():
 	velocity = ball.linear_velocity
 	speed = velocity.dot(-global_transform.basis.z)
 
+func update_distance_traveled(delta: float) -> void:
+	distance_traveled += abs(speed) * delta
+
 func align_with_y(transform: Transform3D, new_y: Vector3) -> Transform3D:
 	var right = (-transform.basis.z).cross(new_y).normalized()
 	if right.length_squared() < 0.001:
@@ -268,8 +267,6 @@ func read_sensors() -> PackedFloat32Array:
 
 func _on_ball_body_entered(body: Node3D):
 	register_body_impact(body)
-	if ball.linear_velocity.length() > 2.0:
-		ball.linear_velocity *= 0.4
 
 func _on_collision_area_body_entered(body: Node3D):
 	register_body_impact(body)
@@ -277,6 +274,13 @@ func _on_collision_area_body_entered(body: Node3D):
 func register_body_impact(body: Node3D):
 	if body == ball:
 		return
+
+	# El suelo y los objetos visuales no son colisiones de impacto.
+	# Solo los otros vehículos y los muros del circuito generan daño.
+	if body is StaticBody3D:
+		var parent = body.get_parent()
+		if not (parent is Track3D):
+			return
 
 	var other_car = body.get_parent() as Car3D
 	if other_car and other_car != self and car_id > other_car.car_id:

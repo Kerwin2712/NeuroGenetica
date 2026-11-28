@@ -1,19 +1,18 @@
 [gd_scene format=3 uid="uid://blmrxeb62n5y0"]
 
-[ext_resource type="PackedScene" uid="uid://t668srqhyknb" path="res://textures/Obstacules/Reductor de Velocidad/Reductor 2.glb" id="1_jwu6h"]
+[ext_resource type="PackedScene" uid="uid://b3lp64gg2ir5d" path="res://textures/Obstacules/Reductor de Velocidad/Reductor.glb" id="1_jwu6h"]
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_6odci"]
-size = Vector3(1.5298462, 0.30000305, 0.5277252)
+size = Vector3(3.0170765, 0.30000305, 1.0371947)
 
-[node name="Node3D" type="Node3D" unique_id=813666948]
+[node name="Reductor -Velocidad" type="Node3D" unique_id=813666948]
 
-[node name="Reductor-Velocidad" parent="." unique_id=2037529372 instance=ExtResource("1_jwu6h")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.018751502, 0.51647097, 1.1597668)
+[node name="Visual" parent="." unique_id=974095462 instance=ExtResource("1_jwu6h")]
 
-[node name="Area3D" type="Area3D" parent="Reductor-Velocidad" unique_id=834265354]
+[node name="Detector - Area3D" type="Area3D" parent="Visual" unique_id=1447185732]
 
-[node name="CollisionShape3D" type="CollisionShape3D" parent="Reductor-Velocidad/Area3D" unique_id=1980139591]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.0132751465, 0.12979889, 0.0021743774)
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Visual/Detector - Area3D" unique_id=1709089982]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.0015707016, 0.12979889, -0.001473546)
 shape = SubResource("BoxShape3D_6odci")
 
-[editable path="Reductor-Velocidad"]
+[editable path="Visual"]
