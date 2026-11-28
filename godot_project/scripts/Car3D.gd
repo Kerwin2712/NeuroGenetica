@@ -69,6 +69,8 @@ var sphere_offset: Vector3 = Vector3(0.0, -0.381, 0.0)
 func _ready():
 	if brain == null:
 		brain = GodotBrain.new()
+	if impact_controller and impact_controller.has_method("initialize_controller"):
+		impact_controller.initialize_controller()
 	ball.gravity_scale = 0.0
 	ball.axis_lock_linear_y = true
 	ground_ray.add_exception(ball)
@@ -278,6 +280,8 @@ func die():
 	health = 0.0
 	speed = 0.0
 	speed_modifiers.clear()
+	if impact_controller and impact_controller.has_method("reset_controller"):
+		impact_controller.reset_controller()
 	if smoke_particles:
 		smoke_particles.emitting = true
 	update_label()

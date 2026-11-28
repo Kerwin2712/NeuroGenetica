@@ -6,6 +6,7 @@ func _initialize() -> void:
 	print("SPEED_REDUCER_TEST_BEGIN")
 	_test_modifiers()
 	_test_obstacle_detection()
+	_test_vehicle_impacts()
 	print("SPEED_REDUCER_TEST_RESULT=", all_ok)
 	print("SPEED_REDUCER_TEST_END")
 	quit(0 if all_ok else 1)
@@ -141,6 +142,33 @@ func _test_obstacle_detection() -> void:
 	detector._exit_tree()
 	reducer.queue_free()
 	car.queue_free()
+
+func _test_vehicle_impacts() -> void:
+	var car_scene: PackedScene = load("res://scenes/Car3D.tscn")
+	var car_a: Car3D = car_scene.instantiate() as Car3D
+	var car_b: Car3D = car_scene.instantiate() as Car3D
+	root.add_child(car_a)
+	root.add_child(car_b)
+	car_a.ball = car_a.get_node("Ball") as RigidBody3D
+	car_b.ball = car_b.get_node("Ball") as RigidBody3D
+
+	var controller_a: Node = car_a.get_node("ImpactController")
+	var controller_b: Node = car_b.get_node("ImpactController")
+	controller_a.initialize_controller()
+	controller_b.initialize_controller()
+
+	controller_a.previous_ball_velocity = Vector3(20.0, 0.0, 0.0)
+	controller_b.previous_ball_velocity = Vector3(18.0, 0.0, 0.0)
+	var health_a := car_a.health
+	controller_a._on_ball_body_entered(car_b.ball)
+	_check(car_a.health == health_a, "Vehiculos en el mismo sentido reciben poco o ningun dano")
+
+	controller_a.reset_controller()
+	controller_a.previous_ball_velocity = Vector3(20.0, 0.0, 0.0)
+	controller_b.previous_ball_velocity = Vector3(-20.0, 0.0, 0.0)
+	health_a = car_a.health
+	controller_a._on_ball_body_entered(car_b.ball)
+	_check(car_a.health < health_a, "Vehiculos opuestos producen dano por velocidad relativa")
 
 func _check(condition: bool, label: String) -> void:
 	if condition:

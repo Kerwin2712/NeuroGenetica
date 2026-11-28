@@ -10,8 +10,11 @@ var damage_cooldowns: Dictionary = {}
 var vehicle_profile: Resource
 
 func _ready() -> void:
+	initialize_controller()
+
+func initialize_controller() -> void:
 	car = get_parent() as Car3D
-	if car:
+	if car and car.ball:
 		ball = car.ball
 		var profile_resource := load("res://resources/VehicleInteractionProfiles/vehicle_collision.tres") as Resource
 		vehicle_profile = profile_resource.duplicate() if profile_resource else null
@@ -23,6 +26,8 @@ func _ready() -> void:
 			ball.body_exited.connect(_on_ball_body_exited)
 
 func capture_pre_physics_velocity() -> void:
+	if car == null or ball == null:
+		initialize_controller()
 	if not is_instance_valid(ball):
 		return
 
@@ -40,6 +45,15 @@ func reset_controller() -> void:
 	previous_velocity_history.clear()
 	if is_instance_valid(ball):
 		previous_ball_velocity = ball.linear_velocity
+
+func _physics_process(_delta: float) -> void:
+	var invalid_pair_ids: Array[int] = []
+	for pair_id in active_pair_ids:
+		if not is_instance_id_valid(pair_id):
+			invalid_pair_ids.append(pair_id)
+	for pair_id in invalid_pair_ids:
+		active_pair_ids.erase(pair_id)
+		damage_cooldowns.erase(pair_id)
 
 func _on_ball_body_entered(body: Node3D) -> void:
 	if not car or not car.is_alive:
