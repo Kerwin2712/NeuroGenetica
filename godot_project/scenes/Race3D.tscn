@@ -248,7 +248,7 @@ text = "Velocidad: 0 km/h | Vuelta: 0/2"
 layout_mode = 2
 theme_override_colors/font_color = Color(0.4, 0.8, 1, 1)
 theme_override_font_sizes/font_size = 13
-text = "🎮 Vista GTA Cenital [Tecla V]"
+text = "🏎️ Vista Tercera Persona (Chase) [Tecla V]"
 
 [node name="BottomPanel" type="PanelContainer" parent="CanvasLayer/HUD"]
 layout_mode = 1

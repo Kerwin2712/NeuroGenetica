@@ -426,9 +426,9 @@ func apply_game_mode_to_cars():
 		cars[0]._sync_sensor_rays_enabled()
 		cars[0].update_label(true)
 		focused_car_idx = 0
-		camera_rig.current_mode = CameraRig3D.CameraMode.GTA_TOPDOWN
+		camera_rig.current_mode = CameraRig3D.CameraMode.CHASE_CAM
 		camera_rig.is_player_driving = true
-		camera_rig.focus_on_car(cars[0])
+		camera_rig.focus_on_car(cars[0], true)
 	else:
 		cars[0].is_player = false
 		cars[0].car_name = "Auto #1 (IA)"

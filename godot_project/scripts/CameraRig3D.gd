@@ -125,10 +125,14 @@ func cycle_camera_mode():
 	if current_mode == CameraMode.OVERVIEW_ISOMETRIC and target_car:
 		pan_target = target_car.global_position
 
-func focus_on_car(car: Car3D):
+func focus_on_car(car: Car3D, snap_immediately: bool = false):
 	target_car = car
 	if current_mode == CameraMode.OVERVIEW_ISOMETRIC and car:
 		pan_target = car.global_position
+	elif snap_immediately and current_mode == CameraMode.CHASE_CAM and car and is_instance_valid(car):
+		var forward = -car.global_transform.basis.z
+		global_position = car.global_position - forward * 8.5 + Vector3(0, 3.6, 0)
+		look_at(car.global_position + forward * 10.0 + Vector3(0, 1.2, 0), Vector3.UP)
 
 func get_mode_name() -> String:
 	match current_mode:
