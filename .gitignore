@@ -58,5 +58,6 @@ godot-cpp/
 !godot_project/bin/
 !godot_project/bin/neurogenetica.gdextension
 !godot_project/bin/*.dll
+godot_project/bin/~*.dll
 
 
