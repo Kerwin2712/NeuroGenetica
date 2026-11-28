@@ -1,0 +1,33 @@
+[gd_scene format=3 uid="uid://bty8ri4i5dm3v"]
+
+[ext_resource type="PackedScene" uid="uid://t668srqhyknb" path="res://textures/Obstacules/Reductor de Velocidad/Reductor 2.glb" id="1_1eu8g"]
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_6odci"]
+size = Vector3(1.5298462, 0.30000305, 0.5277252)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_kenls"]
+size = Vector3(100, 1, 100)
+
+[sub_resource type="BoxMesh" id="BoxMesh_6odci"]
+size = Vector3(100, 1, 100)
+
+[node name="Node3D" type="Node3D" unique_id=813666948]
+
+[node name="Reductor-Velocidad" parent="." unique_id=2037529372 instance=ExtResource("1_1eu8g")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.018751502, 0.51647097, 1.1597668)
+
+[node name="Area3D" type="Area3D" parent="Reductor-Velocidad" unique_id=834265354]
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Reductor-Velocidad/Area3D" unique_id=1980139591]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.0132751465, 0.12979889, 0.0021743774)
+shape = SubResource("BoxShape3D_6odci")
+
+[node name="StaticBody3D" type="StaticBody3D" parent="." unique_id=1698517517]
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="StaticBody3D" unique_id=783166202]
+shape = SubResource("BoxShape3D_kenls")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="StaticBody3D" unique_id=1243061008]
+mesh = SubResource("BoxMesh_6odci")
+
+[editable path="Reductor-Velocidad"]
