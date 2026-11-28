@@ -28,6 +28,10 @@ var is_frozen: bool = false
 var is_in_grass: bool = false
 var track_ref: Track3D = null
 
+# Sistema de modificadores de velocidad (reductores, boost, etc.)
+var speed_modifiers: Dictionary = {}  # source -> {max_speed_factor, drag_multiplier, recovery_time, recovery_timer}
+var effective_max_speed: float = 0.0  # Velocidad máxima efectiva actual (para sensores/IA)
+
 
 # Rendimiento y Carrera
 var fitness: float = 0.0
@@ -307,6 +311,13 @@ func _physics_process(delta: float):
 
 	race_time += delta
 
+	# Actualizar modificadores de velocidad (recuperación, limpieza)
+	_update_speed_modifiers(delta)
+	
+	# Calcular valores efectivos considerando modificadores
+	effective_max_speed = _get_effective_max_speed()
+	var effective_drag_multiplier = _get_effective_drag_multiplier()
+
 	# 1. Obtener entradas de conducción (Humano o Red Neuronal C++)
 	var steer_input: float = 0.0
 	var throttle_input: float = 0.0
@@ -338,14 +349,14 @@ func _physics_process(delta: float):
 	var forward_speed = ball.linear_velocity.dot(-global_transform.basis.z)
 	if ground_ray.is_colliding():
 		if abs(forward_speed) > 0.5:
-			var speed_factor = clamp(abs(forward_speed) / max_speed, 0.0, 1.0)
+			var speed_factor = clamp(abs(forward_speed) / effective_max_speed, 0.0, 1.0)
 			var reverse_factor = sign(forward_speed)
 			var yaw_delta = steer_input * deg_to_rad(steering_angle) * steer_speed * speed_factor * reverse_factor * delta
 			var current_basis = global_transform.basis
 			global_transform.basis = current_basis.rotated(current_basis.y, yaw_delta).orthonormalized()
 
 		apply_lateral_grip()
-		apply_drive_force(throttle_input)
+		apply_drive_force(throttle_input, effective_max_speed, effective_drag_multiplier)
 		var target_tilt = clamp(-steer_input * abs(forward_speed) / 30.0, -0.12, 0.12)
 		if is_instance_valid(sports_car):
 			sports_car.rotation.z = lerp(sports_car.rotation.z, target_tilt, min(6.0 * delta, 1.0))
@@ -363,8 +374,8 @@ func _physics_process(delta: float):
 			is_in_grass = true
 			# Drena energía suavemente mientras esté fuera del asfalto
 			take_damage(12.0 * delta)
-			# Fricción fuerte del pasto que frena el auto
-			apply_drag(22.0)
+			# Fricción fuerte del pasto que frena el auto (respetando modificadores)
+			apply_drag(22.0 * effective_drag_multiplier)
 		else:
 			is_in_grass = false
 
@@ -389,12 +400,12 @@ func _physics_process(delta: float):
 				current_lap_time = 0.0
 
 	# 6. Actualizar métricas de rendimiento (Fitness y Nivel de Entrenamiento)
-	distance_traveled += speed * delta
+	update_distance_traveled(delta)
 	fitness = distance_traveled + (current_lap * 3000.0) + (checkpoints_passed * 120.0) + (health * 1.5) - (total_collisions * 12.0)
 	training_level = clamp(1 + int(fitness / 400.0), 1, 10)
 
-	# Estancamiento: si tras 6s no avanza casi nada, pierde energía
-	if race_time > 6.0 and distance_traveled < 15.0:
+	# Estancamiento: si tras 6s no avanza casi nada, pierde energía (solo con pista asignada)
+	if track_ref != null and race_time > 6.0 and distance_traveled < 15.0:
 		take_damage(20.0 * delta)
 
 	if debug_show_rays:
@@ -406,23 +417,33 @@ func _physics_process(delta: float):
 		_label_update_timer = 0.0
 		update_label()
 
-func apply_drive_force(throttle_input: float):
+func apply_drive_force(throttle_input: float, max_speed_limit: float = 0.0, drag_mult: float = 1.0):
 	var forward = -global_transform.basis.z
 	var forward_speed = ball.linear_velocity.dot(forward)
 	var drive_force = 0.0
+	var speed_limit = max_speed_limit if max_speed_limit > 0.0 else max_speed
 
 	if throttle_input > 0.0:
-		if forward_speed < max_speed:
+		if forward_speed < speed_limit:
 			drive_force = acceleration * throttle_input
+		else:
+			apply_speed_modifier_drag(forward_speed, speed_limit, drag_mult)
 	elif throttle_input < 0.0:
 		if forward_speed > 0.5:
 			drive_force = -braking_power * abs(throttle_input)
 		elif forward_speed > -max_reverse:
 			drive_force = acceleration * 0.5 * throttle_input
 	else:
-		apply_drag(friction)
+		apply_drag(friction * drag_mult)
 
 	ball.apply_central_force(forward * drive_force)
+
+func apply_speed_modifier_drag(forward_speed: float, speed_limit: float, drag_mult: float) -> void:
+	if forward_speed <= speed_limit:
+		return
+	var excess_speed = forward_speed - speed_limit
+	var deceleration = friction * drag_mult + excess_speed * 2.5
+	apply_drag(deceleration)
 
 func apply_drag(deceleration: float):
 	var horizontal_velocity = ball.linear_velocity
@@ -439,6 +460,9 @@ func sync_with_ball():
 	global_position = ball.global_position + sphere_offset
 	velocity = ball.linear_velocity
 	speed = velocity.dot(-global_transform.basis.z)
+
+func update_distance_traveled(delta: float) -> void:
+	distance_traveled += abs(speed) * delta
 
 func align_with_y(transform: Transform3D, new_y: Vector3) -> Transform3D:
 	var right = (-transform.basis.z).cross(new_y).normalized()
@@ -471,14 +495,13 @@ func read_sensors() -> PackedFloat32Array:
 		else:
 			_sensor_inputs[i] = 1.0
 
-	# Entrada 6: Velocidad actual normalizada
-	_sensor_inputs[5] = clampf(speed / max_speed, 0.0, 1.0)
+	# Entrada 6: Velocidad actual normalizada (usa velocidad máxima efectiva para IA)
+	var speed_limit = effective_max_speed if effective_max_speed > 0.0 else max_speed
+	_sensor_inputs[5] = clampf(speed / speed_limit, 0.0, 1.0)
 	return _sensor_inputs
 
 func _on_ball_body_entered(body: Node3D):
 	register_body_impact(body)
-	if ball.linear_velocity.length() > 2.0:
-		ball.linear_velocity *= 0.4
 
 func _on_collision_area_body_entered(body: Node3D):
 	register_body_impact(body)
@@ -486,6 +509,13 @@ func _on_collision_area_body_entered(body: Node3D):
 func register_body_impact(body: Node3D):
 	if body == ball:
 		return
+
+	# El suelo y los objetos visuales no son colisiones de impacto.
+	# Solo otros vehículos, muros del circuito y obstáculos marcados generan daño.
+	if body is StaticBody3D:
+		var parent = body.get_parent()
+		if not (parent is Track3D) and not body.is_in_group("damage_obstacle"):
+			return
 
 	var other_car = body.get_parent() as Car3D
 	if other_car and other_car != self and car_id > other_car.car_id:
@@ -536,6 +566,7 @@ func die():
 	_sync_sensor_rays_enabled()
 	if is_instance_valid(ground_ray):
 		ground_ray.enabled = false
+	speed_modifiers.clear()
 	if smoke_particles:
 		smoke_particles.emitting = true
 	if sensor_debug_instance:
@@ -568,6 +599,8 @@ func reset_car(spawn_transform: Transform3D):
 	checkpoints_passed = 0
 	current_lap_time = 0.0
 	total_collisions = 0
+	speed_modifiers.clear()
+	effective_max_speed = 0.0
 
 	if smoke_particles:
 		smoke_particles.emitting = false
@@ -588,6 +621,71 @@ func set_car_color(new_color: Color):
 	if fallback_chassis_material:
 		fallback_chassis_material.albedo_color = new_color
 
+# --- Sistema de modificadores de velocidad ---
+
+func add_speed_modifier(source: Object, config: Dictionary) -> void:
+	"""Registra un modificador de velocidad desde una fuente (ej. obstáculo reductor)."""
+	if not source:
+		return
+	var source_id = source.get_instance_id()
+	speed_modifiers[source_id] = {
+		"source": source,
+		"max_speed_factor": config.get("max_speed_factor", 1.0),
+		"drag_multiplier": config.get("drag_multiplier", 1.0),
+		"recovery_time": max(0.0, config.get("recovery_time", 0.5)),
+		"recovery_timer": 0.0
+	}
+
+func remove_speed_modifier(source: Object) -> void:
+	"""Retira un modificador de velocidad. Inicia recuperación progresiva si se configura."""
+	if not source:
+		return
+	var source_id = source.get_instance_id()
+	if speed_modifiers.has(source_id):
+		var mod = speed_modifiers[source_id]
+		var recovery_time = mod.recovery_time
+		if recovery_time > 0.0:
+			mod.recovery_timer = recovery_time
+		else:
+			speed_modifiers.erase(source_id)
+
+func _update_speed_modifiers(delta: float) -> void:
+	"""Actualiza temporizadores de recuperación y limpia modificadores expirados."""
+	var to_remove: Array[int] = []
+	for source_id in speed_modifiers:
+		var mod = speed_modifiers[source_id]
+		if not is_instance_valid(mod.source):
+			to_remove.append(source_id)
+			continue
+		if mod.recovery_timer > 0.0:
+			mod.recovery_timer -= delta
+			if mod.recovery_timer <= 0.0:
+				to_remove.append(source_id)
+	for sid in to_remove:
+		speed_modifiers.erase(sid)
+
+func _get_effective_max_speed() -> float:
+	"""Calcula la velocidad máxima efectiva combinando todos los modificadores activos."""
+	var min_factor = 1.0
+	for mod in speed_modifiers.values():
+		var factor = mod.max_speed_factor
+		if mod.recovery_timer > 0.0:
+			var recovery_progress = 1.0 - (mod.recovery_timer / mod.recovery_time)
+			factor = lerp(mod.max_speed_factor, 1.0, recovery_progress)
+		min_factor = min(min_factor, factor)
+	return max_speed * min_factor
+
+func _get_effective_drag_multiplier() -> float:
+	"""Calcula el multiplicador de arrastre efectivo combinando todos los modificadores."""
+	var max_mult = 1.0
+	for mod in speed_modifiers.values():
+		var mult = mod.drag_multiplier
+		if mod.recovery_timer > 0.0:
+			var recovery_progress = 1.0 - (mod.recovery_timer / mod.recovery_time)
+			mult = lerp(mod.drag_multiplier, 1.0, recovery_progress)
+		max_mult = max(max_mult, mult)
+	return max_mult
+
 func update_label(force: bool = false):
 	if not label_3d:
 		return
@@ -596,7 +694,8 @@ func update_label(force: bool = false):
 	if is_alive:
 		var prefix = "⭐ [TÚ]\n" if is_player else ""
 		var grass_warn = " ⚠️[PASTO]" if is_in_grass else ""
-		new_text = "%s%s\n[%.0f%% HP]%s %.0f km/h" % [prefix, car_name, health, grass_warn, abs(speed * 3.6)]
+		var slow_warn = " 🐢" if speed_modifiers.size() > 0 else ""
+		new_text = "%s%s\n[%.0f%% HP]%s%s %.0f km/h" % [prefix, car_name, health, grass_warn, slow_warn, abs(speed * 3.6)]
 		if is_player:
 			new_color = Color(1.0, 0.9, 0.2)
 		elif is_in_grass:

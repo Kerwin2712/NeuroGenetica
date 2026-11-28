@@ -22,9 +22,9 @@ const MODES := [
 	{
 		"id": "endless",
 		"name": "🛣️ Supervivencia Autopista",
-		"description": "Modalidad de supervivencia en autopista. Todavía no implementada.",
-		"available": false,
-		"steps": ["circuit", "vehicle", "options"]
+		"description": "Autopista infinita con obstáculos, reductores y tráfico controlado por redes neuronales. La velocidad sube progresivamente.",
+		"available": true,
+		"steps": ["vehicle", "team"]
 	},
 	{
 		"id": "duel",

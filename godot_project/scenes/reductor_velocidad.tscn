@@ -1,0 +1,18 @@
+[gd_scene format=3 uid="uid://blmrxeb62n5y0"]
+
+[ext_resource type="PackedScene" uid="uid://b3lp64gg2ir5d" path="res://textures/Obstacules/Reductor de Velocidad/Reductor.glb" id="1_jwu6h"]
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_6odci"]
+size = Vector3(3.0170765, 0.30000305, 1.0371947)
+
+[node name="Reductor -Velocidad" type="Node3D" unique_id=813666948]
+
+[node name="Visual" parent="." unique_id=974095462 instance=ExtResource("1_jwu6h")]
+
+[node name="Detector - Area3D" type="Area3D" parent="Visual" unique_id=1447185732]
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Visual/Detector - Area3D" unique_id=1709089982]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.0015707016, 0.12979889, -0.001473546)
+shape = SubResource("BoxShape3D_6odci")
+
+[editable path="Visual"]

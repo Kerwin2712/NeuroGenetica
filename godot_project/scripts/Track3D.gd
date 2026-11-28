@@ -64,9 +64,37 @@ func build_track():
 	generate_barriers_and_collisions()
 	generate_lane_markings()
 	generate_start_finish_line()
+	place_track_obstacles()
 
 	# Construir Árbol de Partición Espacial 3D (SpatialTree3D) para consultas O(log N)
 	build_spatial_tree()
+
+func place_track_obstacles():
+	# Colocar reductores de velocidad de Rafael alineados exactamente sobre el asfalto
+	var reducer_scene: PackedScene = load("res://scenes/obstacles/SpeedReducer.tscn")
+	if reducer_scene == null or centerline_points.size() < 20:
+		return
+
+	# 3 reductores en tramos estratégicos (recta derecha, zona superior y recta izquierda)
+	var placements := [
+		{"frac": 0.22, "lane_offset": -3.5},
+		{"frac": 0.54, "lane_offset": 3.5},
+		{"frac": 0.80, "lane_offset": -2.5}
+	]
+	var total := centerline_points.size()
+	for i in range(placements.size()):
+		var idx := int(total * float(placements[i]["frac"])) % total
+		var curr := centerline_points[idx]
+		var nxt := centerline_points[(idx + 1) % total]
+		var dir := (nxt - curr).normalized()
+		var norm := Vector3(-dir.z, 0.0, dir.x).normalized()
+
+		var reducer := reducer_scene.instantiate() as Node3D
+		reducer.name = "TrackSpeedReducer_%d" % (i + 1)
+		add_child(reducer)
+		reducer.position = curr + norm * float(placements[i]["lane_offset"]) + Vector3(0.0, 0.08, 0.0)
+		reducer.basis = Basis(norm, Vector3.UP, -dir)
+		reducer.scale = Vector3(2.4, 1.0, 1.4)
 
 func build_spatial_tree():
 	var min_v = Vector3(INF, -5, INF)

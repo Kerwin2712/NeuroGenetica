@@ -6,6 +6,7 @@ extends Node
 
 const MENU_SCENE_PATH := "res://scenes/Menu.tscn"
 const RACE_SCENE_PATH := "res://scenes/Race3D.tscn"
+const HIGHWAY_SCENE_PATH := "res://scenes/Highway3D.tscn"
 
 var _menu_layer: Node = null
 var _race_layer: Node = null
@@ -51,9 +52,10 @@ func start_race(config: RaceConfig) -> bool:
 		push_error("SceneRouter: RaceLayer no registrado")
 		return false
 
-	var packed := load(RACE_SCENE_PATH) as PackedScene
+	var target_scene_path := HIGHWAY_SCENE_PATH if config.mode_id == "endless" else RACE_SCENE_PATH
+	var packed := load(target_scene_path) as PackedScene
 	if packed == null:
-		push_error("SceneRouter: no se pudo cargar " + RACE_SCENE_PATH)
+		push_error("SceneRouter: no se pudo cargar " + target_scene_path)
 		return false
 
 	_free_race()

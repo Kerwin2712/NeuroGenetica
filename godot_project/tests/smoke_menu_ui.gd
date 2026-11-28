@@ -27,8 +27,8 @@ func _process(delta: float) -> bool:
 		play.emit_signal("pressed")
 		var mode_buttons := _find_buttons(menu, "JUGAR")
 		var soon_buttons := _find_buttons(menu, "PRÓXIMAMENTE")
-		_check(mode_buttons.size() == 2, "Modalidades jugables: 2 (real=%d)" % mode_buttons.size())
-		_check(soon_buttons.size() == 2, "Modalidades próximamente: 2 (real=%d)" % soon_buttons.size())
+		_check(mode_buttons.size() == 3, "Modalidades jugables: 3 (real=%d)" % mode_buttons.size())
+		_check(soon_buttons.size() == 1, "Modalidades próximamente: 1 (real=%d)" % soon_buttons.size())
 		for button in soon_buttons:
 			_check(button.disabled, "Botón próximamente deshabilitado")
 
@@ -57,7 +57,7 @@ func _process(delta: float) -> bool:
 
 		_find_button(menu, "JUGAR").emit_signal("pressed")
 		var mode_buttons := _find_buttons(menu, "JUGAR")
-		_check(mode_buttons.size() == 2, "Navegación repetida funciona")
+		_check(mode_buttons.size() == 3, "Navegación repetida funciona")
 		mode_buttons[1].emit_signal("pressed") # Espectador
 
 		_check(_count_type(menu, "OptionButton") == 2, "Espectador: circuito + escudería (sin vehículo)")

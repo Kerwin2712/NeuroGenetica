@@ -26,6 +26,9 @@ func get_track_scene() -> String:
 func get_vehicle_scene() -> String:
 	return VehicleCatalog.get_scene_path(vehicle_id)
 
+func requires_circuit() -> bool:
+	return "circuit" in ModeCatalog.get_steps(mode_id)
+
 func requires_vehicle() -> bool:
 	return "vehicle" in ModeCatalog.get_steps(mode_id)
 
@@ -38,10 +41,11 @@ func validate() -> Array[String]:
 	elif not bool(mode.get("available", false)):
 		errors.append("modalidad no disponible todavía (%s)" % mode_id)
 
-	if not TrackCatalog.exists(circuit_id):
-		errors.append("circuito desconocido (%s)" % circuit_id)
-	elif get_track_scene() == "":
-		errors.append("el circuito no define escena")
+	if requires_circuit():
+		if not TrackCatalog.exists(circuit_id):
+			errors.append("circuito desconocido (%s)" % circuit_id)
+		elif get_track_scene() == "":
+			errors.append("el circuito no define escena")
 
 	if requires_vehicle():
 		if not VehicleCatalog.exists(vehicle_id):

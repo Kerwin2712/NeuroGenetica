@@ -1,0 +1,73 @@
+extends SceneTree
+
+# Verificación funcional del Modo Supervivencia Autopista (endless):
+# arranque desde SceneRouter, generación de segmentos/obstáculos/autos IA,
+# progresión de velocidad, fin de partida al morir el jugador y limpieza.
+
+var t := 0.0
+var stage := 0
+var app: Node = null
+var router = null
+var all_ok := true
+var initial_max_speed := 0.0
+
+func _initialize() -> void:
+	app = load("res://scenes/AppRoot.tscn").instantiate()
+	root.add_child(app)
+	router = root.get_node("SceneRouter")
+
+func _process(delta: float) -> bool:
+	t += delta
+
+	if stage == 0 and t > 0.3:
+		stage = 1
+		var config := RaceConfig.default_config()
+		config.mode_id = "endless"
+		_check(config.validate().is_empty(), "Config Autopista válida")
+		_check(router.start_race(config), "start_race(endless) devuelve true")
+		var hw: Node = app.get_node("RaceLayer").get_child(0)
+		_check(hw != null, "Escena Highway3D cargada")
+		_check(hw.player_car != null and hw.player_car.is_player, "Jugador presente en Autopista")
+		_check(hw.ai_cars.size() == 6, "6 autos IA en Autopista (real=%d)" % hw.ai_cars.size())
+		_check(hw.road_segments.size() == 6, "6 segmentos reciclables creados")
+		_check(hw.active_obstacles.size() > 0, "Obstáculos iniciales generados (real=%d)" % hw.active_obstacles.size())
+		initial_max_speed = hw.player_car.max_speed
+
+	elif stage == 1 and t > 5.0:
+		stage = 2
+		var hw: Node = app.get_node("RaceLayer").get_child(0)
+		_check(hw.state == hw.State.RUNNING, "Autopista en estado RUNNING tras semáforo")
+		_check(hw.player_car.max_speed > initial_max_speed, "Velocidad máxima aumenta progresivamente (%.2f -> %.2f)" % [initial_max_speed, hw.player_car.max_speed])
+		var moving_ai := 0
+		for ai in hw.ai_cars:
+			if absf(ai.speed) > 1.0:
+				moving_ai += 1
+		_check(moving_ai > 0, "Autos IA circulando con GodotBrain (real=%d)" % moving_ai)
+		# Probar fin de partida al morir el jugador
+		hw.player_car.die()
+
+	elif stage == 2 and t > 5.4:
+		stage = 3
+		var hw: Node = app.get_node("RaceLayer").get_child(0)
+		_check(hw.state == hw.State.GAME_OVER, "Al morir el jugador termina la partida (GAME_OVER)")
+		_check(hw.hud_results_panel.visible, "Panel de resultados visible tras morir")
+		hw.request_exit_to_menu()
+
+	elif stage == 3 and t > 5.9:
+		stage = 4
+		_check(app.get_node("RaceLayer").get_child_count() == 0, "Highway3D liberada al volver al menú")
+		_check(app.get_node("MenuLayer").get_child_count() == 1, "Menú restaurado tras Autopista")
+		print("HIGHWAY_ORPHANS=", Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))
+		print("HIGHWAY_RESULT=", all_ok)
+		print("HIGHWAY_END")
+		quit(0 if all_ok else 1)
+		return true
+
+	return false
+
+func _check(cond: bool, label: String) -> void:
+	if cond:
+		print("  [OK] ", label)
+	else:
+		print("  [FAIL] ", label)
+		all_ok = false

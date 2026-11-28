@@ -1,0 +1,18 @@
+[gd_scene format=3 uid="uid://speedreducer_scene"]
+
+[ext_resource type="Script" path="res://scripts/obstacles/SpeedReducer.gd" id="1_speedreducer"]
+[ext_resource type="PackedScene" uid="uid://b3lp64gg2ir5d" path="res://textures/Obstacules/Reductor de Velocidad/Reductor.glb" id="2_reductor_model"]
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_detector"]
+size = Vector3(3.0, 0.6, 3.0)
+
+[node name="SpeedReducer" type="Node3D"]
+
+[node name="Visual" parent="." instance=ExtResource("2_reductor_model")]
+
+[node name="Detector" parent="." type="Area3D"]
+script = ExtResource("1_speedreducer")
+
+[node name="CollisionShape3D" parent="Detector" type="CollisionShape3D"]
+shape = SubResource("BoxShape3D_detector")
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.3, 0)
