@@ -1,0 +1,20 @@
+[gd_scene format=3 uid="uid://mju4u4b0fy2a"]
+
+[ext_resource type="PackedScene" uid="uid://cv72ng4kwnv32" path="res://textures/Obstacules/Barrera de Concreto/Barrera_concreto.glb" id="1_sc0xs"]
+[ext_resource type="Script" path="res://scripts/obstacles/ConcreteBarrier.gd" id="2_barrier"]
+[ext_resource type="Resource" path="res://resources/VehicleInteractionProfiles/concrete_barrier.tres" id="3_profile"]
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_barrier"]
+size = Vector3(3.0, 1.2, 0.6)
+
+[node name="Barrera_Concreto" type="StaticBody3D" unique_id=1967299242]
+script = ExtResource("2_barrier")
+interaction_profile = ExtResource("3_profile")
+collision_layer = 2
+collision_mask = 1
+
+[node name="Visual" parent="." unique_id=1967299243 instance=ExtResource("1_sc0xs")]
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="." unique_id=1967299244]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.6, 0)
+shape = SubResource("BoxShape3D_barrier")

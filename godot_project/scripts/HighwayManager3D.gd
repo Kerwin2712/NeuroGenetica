@@ -5,7 +5,7 @@ class_name HighwayManager3D
 # MODO SUPERVIVENCIA AUTOPISTA INFINITA (ENDLESS HIGHWAY 3D)
 # ==============================================================================
 # - Autopista recta infinita de 4 carriles con reciclaje de segmentos en O(1).
-# - Obstáculos dinámicos: Reductores de Velocidad (SpeedReducer.tscn) y Barreras
+# - Obstáculos dinámicos: Reductores de Velocidad (reductor_velocidad.tscn) y Barreras
 #   de tráfico colisionables (visibles para los sensores RayCast3D de la IA).
 # - Tráfico de vehículos controlados por Redes Neuronales C++ (GodotBrain).
 # - Progresión continua de velocidad y densidad de obstáculos con el tiempo.
@@ -22,7 +22,7 @@ const SEGMENT_COUNT: int = 6
 const LANE_CENTERS: Array[float] = [-9.0, -3.0, 3.0, 9.0]
 const AI_CAR_COUNT: int = 6
 
-const SPEED_REDUCER_SCENE: PackedScene = preload("res://scenes/obstacles/SpeedReducer.tscn")
+const SPEED_REDUCER_SCENE: PackedScene = preload("res://scenes/obstacles/reductor_velocidad.tscn")
 
 const AI_COLORS: Array[Color] = [
 	Color(0.95, 0.22, 0.22),

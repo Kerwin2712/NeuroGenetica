@@ -61,6 +61,7 @@ var total_collisions: int = 0
 @onready var ground_ray: RayCast3D = get_node_or_null("1980s Sports Car/RayCast3D")
 @onready var label_3d: Label3D = $Billboard/Label3D
 @onready var smoke_particles: CPUParticles3D = $SmokeParticles
+@onready var impact_controller: Node = $ImpactController
 
 var sensor_rays: Array[RayCast3D] = []
 var _sensor_inputs: PackedFloat32Array = PackedFloat32Array()
@@ -78,6 +79,8 @@ var impact_cooldowns: Dictionary = {}
 func _ready():
 	if brain == null:
 		brain = GodotBrain.new()
+	if impact_controller and impact_controller.has_method("initialize_controller"):
+		impact_controller.initialize_controller()
 	ball.gravity_scale = 0.0
 	ball.axis_lock_linear_y = true
 	if sports_car == null:
@@ -294,6 +297,9 @@ func update_debug_rays_mesh():
 	sensor_debug_mesh.surface_end()
 
 func _physics_process(delta: float):
+	if impact_controller:
+		impact_controller.capture_pre_physics_velocity()
+
 	if is_frozen:
 		speed = 0.0
 		velocity = Vector3.ZERO
@@ -527,15 +533,21 @@ func register_body_impact(body: Node3D):
 	if body == ball:
 		return
 
+	# Los obstaculos con perfil de interaccion (barreras, otros vehiculos) los
+	# resuelve VehicleImpactController; aqui solo se danan muros y obstaculos
+	# genericos para no aplicar el dano dos veces.
+	if _has_interaction_profile(body):
+		return
+
 	# El suelo y los objetos visuales no son colisiones de impacto.
-	# Solo otros vehículos, muros del circuito y obstáculos marcados generan daño.
+	# Solo muros del circuito y obstáculos marcados generan daño aquí.
 	if body is StaticBody3D:
 		var parent = body.get_parent()
 		if not (parent is Track3D) and not body.is_in_group("damage_obstacle"):
 			return
 
-	var other_car = body.get_parent() as Car3D
-	if other_car and other_car != self and car_id > other_car.car_id:
+	# Los choques entre vehículos ya los calcula VehicleImpactController.
+	if body.get_parent() is Car3D:
 		return
 
 	var impact_velocity = ball.linear_velocity
@@ -545,27 +557,26 @@ func register_body_impact(body: Node3D):
 		other_velocity.y = 0.0
 		impact_velocity -= other_velocity
 	var impact_speed = impact_velocity.length()
-	var is_car_collision := (other_car != null and other_car != self)
-	var min_impact_speed := 2.5 if is_car_collision else 4.0
-	if impact_speed <= min_impact_speed:
+	# Sin impacto real (roces) no hay daño.
+	if impact_speed <= 4.0:
 		return
 
 	var body_id = body.get_instance_id()
 	var now = Time.get_ticks_msec()
 	if now < int(impact_cooldowns.get(body_id, 0)):
 		return
-	impact_cooldowns[body_id] = now + (500 if is_car_collision else 650)
+	impact_cooldowns[body_id] = now + 650
 
 	total_collisions += 1
-	var damage: float
-	if is_car_collision:
-		damage = clampf((impact_speed * 0.45) + 2.0, 2.0, 18.0)
-	else:
-		# Daño moderado y acotado contra muros para evitar muertes instantáneas por roces
-		damage = clampf((impact_speed * 0.30) + 1.5, 2.0, 14.0)
-	take_damage(damage)
-	if is_car_collision:
-		other_car.take_damage(damage * 0.6)
+	# Daño moderado y acotado contra muros para evitar muertes instantáneas por roces
+	take_damage(clampf((impact_speed * 0.30) + 1.5, 2.0, 14.0))
+
+func _has_interaction_profile(body: Node) -> bool:
+	if body == null:
+		return false
+	if body.has_method("get_vehicle_interaction_profile"):
+		return true
+	return body.has_meta("vehicle_interaction_profile")
 
 func take_damage(amount: float):
 	if not is_alive:
@@ -584,6 +595,8 @@ func die():
 	if is_instance_valid(ground_ray):
 		ground_ray.enabled = false
 	speed_modifiers.clear()
+	if impact_controller and impact_controller.has_method("reset_controller"):
+		impact_controller.reset_controller()
 	if smoke_particles:
 		smoke_particles.emitting = true
 	if sensor_debug_instance:
@@ -621,6 +634,8 @@ func reset_car(spawn_transform: Transform3D):
 	total_collisions = 0
 	speed_modifiers.clear()
 	effective_max_speed = 0.0
+	if impact_controller:
+		impact_controller.reset_controller()
 
 	if smoke_particles:
 		smoke_particles.emitting = false

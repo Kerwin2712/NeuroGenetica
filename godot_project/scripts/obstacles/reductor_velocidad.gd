@@ -1,5 +1,5 @@
 extends Area3D
-class_name SpeedReducer
+class_name ReductorVelocidad
 
 # Configuración del reductor de velocidad
 @export_range(0.1, 1.0, 0.05) var max_speed_factor: float = 0.4

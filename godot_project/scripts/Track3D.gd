@@ -71,7 +71,7 @@ func build_track():
 
 func place_track_obstacles():
 	# Colocar reductores de velocidad de Rafael alineados exactamente sobre el asfalto
-	var reducer_scene: PackedScene = load("res://scenes/obstacles/SpeedReducer.tscn")
+	var reducer_scene: PackedScene = load("res://scenes/obstacles/reductor_velocidad.tscn")
 	if reducer_scene == null or centerline_points.size() < 20:
 		return
 
