@@ -1,0 +1,41 @@
+[gd_scene format=3 uid="uid://21kj8ajffggs"]
+
+[ext_resource type="PackedScene" uid="uid://c378b7txujovd" path="res://scenes/tracks/Sin_nombre.blend" id="1_yern7"]
+[ext_resource type="PackedScene" uid="uid://c3dcarscene" path="res://scenes/Car3D.tscn" id="2_b3pve"]
+
+[sub_resource type="StandardMaterial3D" id="Material_ground"]
+albedo_color = Color(0.22, 0.48, 0.24, 1)
+roughness = 0.9
+
+[sub_resource type="BoxMesh" id="BoxMesh_b3pve"]
+material = SubResource("Material_ground")
+size = Vector3(200, 1, 200)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_tvpni"]
+size = Vector3(200, 1, 200)
+
+[node name="P" type="Node3D" unique_id=1302502272]
+
+[node name="Sin_nombre" parent="." unique_id=1753648092 instance=ExtResource("1_yern7")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -2, 0)
+
+[node name="Ground" type="StaticBody3D" parent="." unique_id=542808643]
+transform = Transform3D(1.9000001, 0, 0, 0, 1, 0, 0, 0, 1.3, 63, 0, -8)
+collision_layer = 2
+
+[node name="GroundMesh" type="MeshInstance3D" parent="Ground" unique_id=946632979]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.5, 0)
+mesh = SubResource("BoxMesh_b3pve")
+
+[node name="GroundCollision" type="CollisionShape3D" parent="Ground" unique_id=1547875297]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.5, 0)
+shape = SubResource("BoxShape3D_tvpni")
+
+[node name="Car3D" parent="Ground" unique_id=1695643709 instance=ExtResource("2_b3pve")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -7.4612503, 0, -67.59376)
+
+[node name="DirectionalLight3D" type="DirectionalLight3D" parent="." unique_id=52241311]
+transform = Transform3D(0.707107, -0.45452, 0.541675, 0, 0.766044, 0.642788, -0.707107, -0.45452, 0.541675, 0, 40, 0)
+light_color = Color(1, 0.97, 0.9, 1)
+light_energy = 1.2
+shadow_enabled = true
