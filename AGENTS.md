@@ -101,12 +101,12 @@ El motor incluye un **turbo consumible** que se restablece al 100 % al inicio 
 - **Variables expositoras**:  
   - `turbo_max` (100 %)  
   - `turbo_boost_factor` (1.25 → +25 % de velocidad máxima)  
-  - `turbo_accel_boost_factor` (1.2 → +20 % de fuerza de aceleración)  
+  - `turbo_accel_boost_factor` (1.25 → +25 % de fuerza de aceleración)  
   - `turbo_drain_rate` (30 %/s al usar turbo).  
 - **Comportamiento**:  
   - Se activa con `Shift` mientras se acelera.  
   - Se consume a 30 % por segundo; al agotarse el turbo se desactiva.  
-  - Durante la activación, el coche recibe `+25 %` de velocidad máxima efectiva y `+20 %` de fuerza de aceleración.  
+  - Durante la activación, el coche recibe `+25 %` de velocidad máxima efectiva y `+25 %` de fuerza de aceleración.  
   - Los valores se muestran en el HUD de `Race3D` y `Highway3D` con una barra azul y el texto "`Turbo [Shift]: XX %`".  
   - Si el coche se congela o muere el turbo se desactiva.  
 - **Ventajas**:  

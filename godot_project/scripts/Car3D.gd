@@ -33,11 +33,12 @@ var speed_modifiers: Dictionary = {}  # source -> {max_speed_factor, drag_multip
 var effective_max_speed: float = 0.0  # Velocidad máxima efectiva actual (para sensores/IA)
 
 # Sistema de Turbo (recurso del jugador que se consume al usarlo)
-@export var turbo_max: float = 100.0            # Capacidad máxima del tanque de turbo (%)
-@export var turbo_boost_factor: float = 1.2     # +20% de velocidad al usar turbo
-@export var turbo_drain_rate: float = 30.0      # % de turbo consumido por segundo en uso
-var turbo: float = 100.0                        # Turbo restante (%)
-var turbo_active: bool = false                  # Verdadero mientras se aplica el impulso
+@export var turbo_max: float = 100.0                  # Capacidad máxima del tanque de turbo (%)
+@export var turbo_boost_factor: float = 1.25          # +25% de velocidad máxima al usar turbo
+@export var turbo_accel_boost_factor: float = 1.25     # +25% de fuerza de aceleración al usar turbo
+@export var turbo_drain_rate: float = 30.0            # % de turbo consumido por segundo en uso
+var turbo: float = 100.0                              # Turbo restante (%)
+var turbo_active: bool = false                        # Verdadero mientras se aplica el impulso
 
 
 # Rendimiento y Carrera
@@ -448,7 +449,7 @@ func apply_drive_force(throttle_input: float, max_speed_limit: float = 0.0, drag
 	var drive_force = 0.0
 	var speed_limit = max_speed_limit if max_speed_limit > 0.0 else max_speed
 	# El turbo también entrega más fuerza de aceleración para alcanzar antes el nuevo tope
-	var accel_mult: float = turbo_boost_factor if turbo_active else 1.0
+	var accel_mult: float = turbo_accel_boost_factor if turbo_active else 1.0
 
 	if throttle_input > 0.0:
 		if forward_speed < speed_limit:
