@@ -8,17 +8,17 @@ Los mensajes de commit deben ser en español y cumplir:
 - **Resumen general**: primera línea describe el cambio a grandes rasgos (ej. `feat: integrar reductor de velocidad`).
 - **Detalle**: cuerpo del commit explica qué se modificó, por qué y cualquier consecuencia (ej. archivos afectados, comportamientos cambiados, migraciones requeridas).
 
-## Two applications
+## Dos aplicaciones
 
-- **Godot 4.7 3D game (active)** — `godot_project/`. Main scene `scenes/AppRoot.tscn`; autoloads `GameSession` and `SceneRouter` route between `Menu.tscn` and `Race3D.tscn`/`SimulationManager3D`. `SceneRouter.start_race(RaceConfig)` validates the config and creates the race; only one layer is populated at a time. Modes, circuits, vehicles, and teams come from `godot_project/scripts/catalogs/*.gd`.
-- **Raylib 2D desktop simulation** — entry `src/main.cpp` → `Simulation`; core physics/geometry in `src/core`, AI in `src/ai`, Raylib rendering in `src/graphics`. Built with CMake.
-- The two share `src/ai/NeuralNetwork`. Only `GodotBrain` (`src/godot/`) is exposed to GDScript, so changes under `src/ai` must be rebuilt in **both** the CMake and SCons targets.
-- `scenes/Main.tscn`, `scenes/Main3D.tscn`, `scripts/Car.gd`, and `scripts/SimulationManager.gd` are legacy/experimental and not part of the runtime flow; don't build on them.
-- C++ headers live in `include/{core,ai,graphics}` and are included **without** a subdirectory prefix (e.g. `#include "NeuralNetwork.hpp"`). Godot bindings are the exception: `.hpp` files live in `src/godot/`.
+- **Godot 4.7 3D (activa, rama `development`)** — `godot_project/`. Escena principal `scenes/AppRoot.tscn`; autoloads `GameSession` y `SceneRouter` rutean entre `Menu.tscn` y `Race3D.tscn`/`SimulationManager3D` o `Highway3D.tscn`/`HighwayManager3D`. `SceneRouter.start_race(RaceConfig)` valida la config y crea la carrera; solo una capa poblada a la vez. Modalidades, circuitos, vehículos y equipos vienen de `godot_project/scripts/catalogs/*.gd`.
+- **Raylib 2D simulación escritorio** — entrada `src/main.cpp` → `Simulation`; física/geometría en `src/core`, IA en `src/ai`, render Raylib en `src/graphics`. Compila con CMake.
+- Las dos comparten `src/ai/NeuralNetwork`. Solo `GodotBrain` (`src/godot/`) se expone a GDScript, así que cambios en `src/ai` requieren reconstruir **ambos** targets (CMake y SCons).
+- `scenes/Main.tscn`, `scenes/Main3D.tscn`, `scripts/Car.gd`, `scripts/SimulationManager.gd` son legacy/experimental y no forman parte del flujo runtime; no basarse en ellos.
+- Cabeceras C++ en `include/{core,ai,graphics}` incluidas **sin** prefijo de subdirectorio (ej. `#include "NeuralNetwork.hpp"`). Bindings Godot son la excepción: `.hpp` en `src/godot/`.
 
-## Commands
+## Comandos
 
-Desktop (Windows, MinGW/Ninja in `build/`):
+Desktop (Windows, MinGW/Ninja en `build/`):
 
 ```powershell
 cmake -B build
@@ -27,34 +27,90 @@ ctest --test-dir build --output-on-failure
 .\build\NeuroGenetica.exe
 ```
 
-Individual C++ suites: `build\QuadTreeTests.exe`, `build\NeuralNetworkTests.exe`, `build\GeneticAlgorithmTests.exe`.
+Suites C++ individuales: `build\QuadTreeTests.exe`, `build\NeuralNetworkTests.exe`, `build\GeneticAlgorithmTests.exe`.
 
 Godot:
 
 ```powershell
-.\compilar_libreria_godot.bat   # clones godot-cpp 4.3 if missing, then: scons platform=windows target=template_debug -j6
-.\ejecutar_juego_godot.bat      # run game (finds Godot 4.7.2 or `godot` on PATH)
-.\abrir_editor_godot.bat        # open editor
+.\compilar_libreria_godot.bat   # clona godot-cpp 4.3 si falta, luego: scons platform=windows target=template_debug -j6
+.\ejecutar_juego_godot.bat      # ejecuta juego (busca Godot 4.7.2 o `godot` en PATH)
+.\abrir_editor_godot.bat        # abre editor
+.\entrenar_modelos_ia.bat       # entrenamiento headless 4 dificultades (Novatos → Maestros IA)
 ```
 
-Headless Godot tests (they `extend SceneTree`):
+Entrenamiento headless directo:
+
+```powershell
+godot --headless --path godot_project --script tools/train_teams.gd
+```
+
+Pruebas headless Godot (extienden `SceneTree`):
 
 ```powershell
 godot --headless --path godot_project --script tests/smoke_flow.gd
+godot --headless --path godot_project --script tests/smoke_highway.gd
 ```
 
-Files: `smoke_flow.gd`, `smoke_menu_ui.gd`, `smoke_race_lifecycle.gd`, `test_speed_reducer.gd`. They need the freshly built `godot_project/bin/*.dll`; without it GDScript fails with `Could not find type "GodotBrain"`.
+Archivos de prueba: `smoke_flow.gd`, `smoke_menu_ui.gd`, `smoke_race_lifecycle.gd`, `smoke_highway.gd`, `test_speed_reducer.gd`. Requieren `godot_project/bin/*.dll` recién compilado; sin él GDScript falla con `Could not find type "GodotBrain"`.
+
+## Modalidades de juego (ModeCatalog)
+
+| ID | Nombre | Disponible | Pasos menú |
+|---|---|---|---|
+| `cup` | 🏆 Modo Copa | ✅ | circuit → vehicle → team → options |
+| `spectator` | 👁️ Modo Espectador IA | ✅ | circuit → team → options |
+| `endless` | 🛣️ Supervivencia Autopista | ✅ | vehicle → team |
+| `duel` | 🏁 Carrera Rápida 1v1 | ❌ | circuit → vehicle → team → options |
+
+- **Copa**: jugador humano vs 9 IAs, puntos por ronda, evolución entre rondas con MaxHeap elitista.
+- **Espectador**: 10 IAs, cámara libre isométrica.
+- **Autopista (endless)**: 4 carriles infinitos, 6 segmentos reciclables, obstáculos (reductores/barreras), 6 autos IA con `GodotBrain`, velocidad y densidad progresivas, fin al morir jugador (HP=0).
+
+## Entrenamiento evolutivo (`tools/train_teams.gd`)
+
+- 4 tiers estrictamente escalonados: **Novatos** (12 gens, 62-88 km/h), **GT Pro** (14 gens, 92-114 km/h), **Elite** (18 gens, 112-130 km/h), **Maestros IA** (24 gens, 124-140+ km/h).
+- Parrilla real de 10 autos CON colisiones físicas; fitness combina progreso, salud, supervivencia, banda de velocidad por tier y penalización por choques.
+- Selección elitista con **MaxHeap** (O(k log N)), cruce uniforme + mutación gaussiana con tasas decrecientes.
+- Guarda parrilla completa ordenada (10 genomas + stats) en `res://saved_teams/Escuderia_*.json`.
+- Opción `--only-extreme` para re-entrenar solo Maestros IA cargando tiers previos.
+- Benchmark final de validación (82s, tráfico real) imprime resumen comparativo 4 dificultades.
+
+Equipos guardados (4): `Escuderia_Novatos.json`, `Escuderia_GT_Pro.json`, `Escuderia_Elite_Leyendas.json`, `Escuderia_Maestros_IA.json`. Jugador guarda (`G`) en `user://saved_teams/`.
+
+## Estructuras de datos avanzadas (GDScript)
+
+- **`SpatialTree3D`** (`scripts/SpatialTree3D.gd`): árbol de partición espacial 3D (AABB) para indexar geometría de pista; podado O(log N) para raycasting y consulta de pista. Cero alloc, salida temprana O(1) en pista.
+- **`MaxHeap`** (`scripts/MaxHeap.gd`): cola de prioridad genérica; push/pop/peek_max en O(log N), get_top_k en O(k log N). Usado en selección elitista (entrenador y copa).
+- **`VehicleInteractionProfile`** (`scripts/VehicleInteractionProfile.gd`): Resource configurable de daño por impacto (velocidad relativa, umbral, cooldown, máx). Usado por `VehicleImpactController.gd`.
 
 ## Gotchas
 
-- `CMakeLists.txt` uses `file(GLOB_RECURSE SOURCES "src/*.cpp")`, which also matches `src/godot/*.cpp`. Those need godot-cpp headers not on the CMake include path, so a **fresh** desktop configure fails until `src/godot` is excluded from that glob (an existing build dir may still work because GLOB has no `CONFIGURE_DEPENDS`).
-- `SConstruct` lists sources explicitly — a new GDExtension `.cpp` is invisible to the build until it is added to `sources`.
-- The network genome is fixed by tests and saved teams: 6 inputs → 8 hidden → 2 outputs = **74 flat weights**. Don't change topology or weight ordering without migrating `godot_project/saved_teams/*.json` and updating tests.
-- Bundled rival teams are read from `res://saved_teams/`; player saves (`G`) go to `user://saved_teams/`.
-- C++ tests use bare `assert` and print `[PASS]` lines. Build Debug (the current cache is Debug); in Release assertions are compiled out and `ctest` can pass vacuously.
-- Godot smoke tests signal results with printed markers (`FLOW_BEGIN`/`FLOW_FAIL`, `SPEED_REDUCER_TEST_RESULT=`, etc.). Judge pass/fail by those markers, not the process exit code — the engine emits leak/RID errors on shutdown that force a non-zero exit.
-- Update `godot_project/bin/libneurogenetica.windows.template_debug.x86_64.dll` by rebuilding, not by hand; the `.gdextension` file maps debug/release DLL names explicitly.
+- `CMakeLists.txt` usa `file(GLOB_RECURSE SOURCES "src/*.cpp")`, que también captura `src/godot/*.cpp`. Esos necesitan headers de godot-cpp no presentes en la ruta include de CMake; **configure fresco falla** hasta excluir `src/godot` del glob (build dir existente puede funcionar porque GLOB no tiene `CONFIGURE_DEPENDS`).
+- `SConstruct` enumera fuentes explícitamente — nuevo `.cpp` de GDExtension invisible al build hasta agregarlo a `sources`.
+- Genoma de red fijo por tests y equipos guardados: 6 entradas → 8 ocultas → 2 salidas = **74 pesos planos**. No cambiar topología u orden sin migrar `godot_project/saved_teams/*.json` y actualizar tests.
+- Tests C++ usan `assert` bare y prints `[PASS]`. Build Debug (cache actual Debug); en Release los asserts se compilan fuera y `ctest` puede pasar vacuamente.
+- Tests smoke Godot señalan resultado con marcadores impresos (`FLOW_BEGIN`/`FLOW_FAIL`, `SPEED_REDUCER_TEST_RESULT=`, etc.). Juzgar pass/fail por esos marcadores, **no por exit code** — el engine emite errores leak/RID al cierre forzando exit ≠ 0.
+- Actualizar `godot_project/bin/libneurogenetica.windows.template_debug.x86_64.dll` recompilando, no a mano; el `.gdextension` mapea nombres DLL debug/release explícitamente.
+- Rama actual de trabajo: **`development`** (main protegida, solo releases).
 
-## Git workflow
+## Flujo Git
 
-`feature/*` → `development` → `main` (protected, releases only). Don't commit directly to `main`.
+## Sistema de Turbo
+
+El motor incluye un **turbo consumible** que se restablece al 100 % al inicio de cada carrera.  
+- **Variables expositoras**:  
+  - `turbo_max` (100 %)  
+  - `turbo_boost_factor` (1.25 → +25 % de velocidad máxima)  
+  - `turbo_accel_boost_factor` (1.2 → +20 % de fuerza de aceleración)  
+  - `turbo_drain_rate` (30 %/s al usar turbo).  
+- **Comportamiento**:  
+  - Se activa con `Shift` mientras se acelera.  
+  - Se consume a 30 % por segundo; al agotarse el turbo se desactiva.  
+  - Durante la activación, el coche recibe `+25 %` de velocidad máxima efectiva y `+20 %` de fuerza de aceleración.  
+  - Los valores se muestran en el HUD de `Race3D` y `Highway3D` con una barra azul y el texto "`Turbo [Shift]: XX %`".  
+  - Si el coche se congela o muere el turbo se desactiva.  
+- **Ventajas**:  
+  - Diferenciar las dos métricas (velocidad máxima vs. aceleración) permite afinar el gameplay sin romper el equilibrio de la IA o la progresión de la pista.  
+  - Exponer los factores facilita futuros ajustes y tunning por parte del diseñador.
+
+`feature/*` → `development` → `main` (protegida, solo releases). No commitear directo a `main`.
