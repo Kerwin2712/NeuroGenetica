@@ -1,0 +1,52 @@
+[gd_scene format=3 uid="uid://cb2qe1sl6vxsp"]
+
+[ext_resource type="Script" uid="uid://ocybiawrnidb" path="res://scenes/vehicle_body_3d.gd" id="1_2pdkd"]
+[ext_resource type="PackedScene" uid="uid://0tf8vk1ced4" path="res://1980s-sports-car.blend" id="1_aolr6"]
+[ext_resource type="Script" uid="uid://bak6y8phkqj67" path="res://scripts/CameraRig3D.gd" id="2_2pdkd"]
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_36vhj"]
+size = Vector3(1.5930176, 0.79803467, 4.21521)
+
+[node name="VehicleBody3D" type="VehicleBody3D" unique_id=2110071364]
+angular_damp = 3.0
+script = ExtResource("1_2pdkd")
+
+[node name="VehicleWheel3D" type="VehicleWheel3D" parent="." unique_id=325656312]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.7299999, 0.31, 1.292201)
+use_as_steering = true
+wheel_friction_slip = 4.0
+suspension_stiffness = 40.0
+
+[node name="VehicleWheel3D2" type="VehicleWheel3D" parent="." unique_id=991455477]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.73000014, 0.31, 1.292201)
+use_as_steering = true
+wheel_friction_slip = 4.0
+suspension_stiffness = 40.0
+
+[node name="VehicleWheel3D3" type="VehicleWheel3D" parent="." unique_id=113467061]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.73, 0.31, -1.2277989)
+use_as_traction = true
+wheel_friction_slip = 3.0
+suspension_stiffness = 40.0
+
+[node name="VehicleWheel3D4" type="VehicleWheel3D" parent="." unique_id=1550241350]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.73, 0.31, -1.2277989)
+use_as_traction = true
+wheel_friction_slip = 3.0
+suspension_stiffness = 40.0
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="." unique_id=12972243]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.013793945, 0.7747773, 0.061727405)
+shape = SubResource("BoxShape3D_36vhj")
+
+[node name="1980s-sports-car2" parent="." unique_id=891199155 instance=ExtResource("1_aolr6")]
+
+[node name="CameraRig3D" type="Camera3D" parent="." unique_id=34728894]
+transform = Transform3D(-0.99952316, 0, 0.030879032, 0, 1, 0, -0.030879032, 0, -0.99952316, 0, 1.8656691, -4.28825)
+script = ExtResource("2_2pdkd")
+metadata/_custom_type_script = "uid://bak6y8phkqj67"
+
+[node name="centro de masa" type="Node3D" parent="." unique_id=1729030841]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.5283134, 0.39379954)
+
+[editable path="1980s-sports-car2"]

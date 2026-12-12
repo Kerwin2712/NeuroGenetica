@@ -4,10 +4,12 @@ extends Node3D
 @onready var camera: CameraRig3D = $CameraRig3D
 @onready var speed_label: Label = $CanvasLayer/HUD/SpeedLabel
 @onready var camera_label: Label = $CanvasLayer/HUD/CameraLabel
+@export var vehicle_body_3d: PackedScene
 
 
 func _ready() -> void:
 	car.is_player = true
+	
 	car.car_name = "Auto de prueba"
 	car.car_id = 1
 
