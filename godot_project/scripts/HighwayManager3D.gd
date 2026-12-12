@@ -98,6 +98,8 @@ var _barrier_shape: BoxShape3D
 @onready var hud_team_label: Label = $CanvasLayer/HUD/LeftPanel/VBox/TeamLabel
 
 @onready var hud_hp_bar: ProgressBar = $CanvasLayer/HUD/RightPanel/VBox/HpBar
+@onready var hud_turbo_label: Label = $CanvasLayer/HUD/RightPanel/VBox/TurboLabel
+@onready var hud_turbo_bar: ProgressBar = $CanvasLayer/HUD/RightPanel/VBox/TurboBar
 @onready var hud_speed_label: Label = $CanvasLayer/HUD/RightPanel/VBox/SpeedLabel
 @onready var hud_status_label: Label = $CanvasLayer/HUD/RightPanel/VBox/StatusLabel
 @onready var hud_cam_label: Label = $CanvasLayer/HUD/RightPanel/VBox/CamModeLabel
@@ -681,6 +683,15 @@ func _update_hud() -> void:
 	if is_instance_valid(player_car):
 		if hud_hp_bar:
 			hud_hp_bar.value = player_car.health
+		if hud_turbo_bar:
+			hud_turbo_bar.value = player_car.turbo
+		if hud_turbo_label:
+			if player_car.turbo_active:
+				hud_turbo_label.text = "Turbo [Shift]: %.0f%% 🔥 ACTIVO" % player_car.turbo
+				hud_turbo_label.modulate = Color(0.35, 0.85, 1.0)
+			else:
+				hud_turbo_label.text = "Turbo [Shift]: %.0f%%" % player_car.turbo
+				hud_turbo_label.modulate = Color.WHITE
 		if hud_speed_label:
 			hud_speed_label.text = "Velocidad: %.0f km/h  |  Máx: %.0f km/h" % [absf(player_car.speed * 3.6), best_speed_kmh]
 		if hud_status_label:
@@ -688,7 +699,7 @@ func _update_hud() -> void:
 				hud_status_label.text = "🐢 ¡REDUCTOR ACTIVO! Velocidad reducida"
 				hud_status_label.modulate = Color(1.0, 0.55, 0.2)
 			else:
-				hud_status_label.text = "🎮 [WASD / Flechas] Esquiva tráfico y barreras"
+				hud_status_label.text = "🎮 [WASD / Flechas · Shift: Turbo] Esquiva tráfico y barreras"
 				hud_status_label.modulate = Color(0.35, 1.0, 0.45)
 	if hud_cam_label:
 		hud_cam_label.text = "%s [Tecla V]" % camera_rig.get_mode_name()
