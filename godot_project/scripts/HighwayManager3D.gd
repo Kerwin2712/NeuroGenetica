@@ -25,8 +25,8 @@ const AI_CAR_COUNT: int = 6
 const SPEED_REDUCER_SCENE: PackedScene = preload("res://scenes/obstacles/reductor_velocidad.tscn")
 const TURBO_OBSTACLE_SCENE_PATH: String = "res://scenes/obstacles/turbo_obstacle.tscn"
 
-# Se carga en tiempo de ejecución sólo si la clase C++ está registrada, para que
-# el modo Autopista siga funcionando con un DLL antiguo sin TurboObstacle.
+# La escena del obstáculo de turbo es GDScript (no depende de la clase C++),
+# por lo que se puede cargar siempre sin riesgo de bloquear el modo Autopista.
 var _turbo_obstacle_scene: PackedScene = null
 
 const AI_COLORS: Array[Color] = [
@@ -505,8 +505,6 @@ func _spawn_speed_reducer(pos: Vector3) -> void:
 
 func _spawn_turbo_obstacle(pos: Vector3) -> void:
 	if _turbo_obstacle_scene == null:
-		if not ClassDB.class_exists("TurboObstacle"):
-			return
 		_turbo_obstacle_scene = load(TURBO_OBSTACLE_SCENE_PATH) as PackedScene
 		if _turbo_obstacle_scene == null:
 			return

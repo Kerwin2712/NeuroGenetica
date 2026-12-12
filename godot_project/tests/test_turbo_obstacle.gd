@@ -25,7 +25,6 @@ func _finish() -> void:
 
 func _initialize() -> void:
 	print("TURBO_OBSTACLE_BEGIN")
-	_check(ClassDB.class_exists("TurboObstacle"), "Clase TurboObstacle registrada")
 
 	var packed: PackedScene = load("res://scenes/obstacles/turbo_obstacle.tscn")
 	_check(packed != null, "Escena turbo_obstacle.tscn carga")
@@ -35,6 +34,8 @@ func _initialize() -> void:
 
 	obstacle = packed.instantiate()
 	root.add_child(obstacle)
+	_check(obstacle.get_script() != null, "Obstáculo con script GDScript asignado")
+	_check(obstacle.has_method("_on_body_entered"), "Método _on_body_entered disponible")
 
 	area = obstacle.get_node_or_null("Area3D") as Area3D
 	intact = obstacle.get_node_or_null("VisualIntact") as Node3D
