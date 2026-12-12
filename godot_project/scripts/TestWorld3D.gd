@@ -2,7 +2,9 @@ extends Node3D
 
 @onready var car: Car3D = $Car3D
 @onready var camera: CameraRig3D = $CameraRig3D
+@onready var health_label: Label = $CanvasLayer/HUD/HealthLabel
 @onready var speed_label: Label = $CanvasLayer/HUD/SpeedLabel
+@onready var turbo_label: Label = $CanvasLayer/HUD/TurboLabel
 @onready var camera_label: Label = $CanvasLayer/HUD/CameraLabel
 
 
@@ -30,6 +32,8 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _process(_delta: float) -> void:
 	speed_label.text = "Velocidad: %.0f km/h" % abs(car.speed * 3.6)
+	health_label.text = "Salud: %.0f%%" % car.health
+	turbo_label.text = "Turbo: %.0f%%" % car.turbo
 
 
 func reset_car() -> void:
