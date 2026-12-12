@@ -91,9 +91,8 @@ Equipos guardados (4): `Escuderia_Novatos.json`, `Escuderia_GT_Pro.json`, `Escud
 - Tests C++ usan `assert` bare y prints `[PASS]`. Build Debug (cache actual Debug); en Release los asserts se compilan fuera y `ctest` puede pasar vacuamente.
 - Tests smoke Godot señalan resultado con marcadores impresos (`FLOW_BEGIN`/`FLOW_FAIL`, `SPEED_REDUCER_TEST_RESULT=`, etc.). Juzgar pass/fail por esos marcadores, **no por exit code** — el engine emite errores leak/RID al cierre forzando exit ≠ 0.
 - Actualizar `godot_project/bin/libneurogenetica.windows.template_debug.x86_64.dll` recompilando, no a mano; el `.gdextension` mapea nombres DLL debug/release explícitamente.
+- En Windows con **Smart App Control** activado, un DLL recién compilado puede bloquearse con el error `4551` ("Una directiva de Control de aplicaciones bloqueó este archivo"). Si ocurre, permite el DLL en Seguridad de Windows o compila/ejecuta en un equipo con esa directiva desactivada; no es un fallo del código.
 - Rama actual de trabajo: **`development`** (main protegida, solo releases).
-
-## Flujo Git
 
 ## Sistema de Turbo
 
@@ -106,11 +105,29 @@ El motor incluye un **turbo consumible** que se restablece al 100 % al inicio 
 - **Comportamiento**:  
   - Se activa con `Shift` mientras se acelera.  
   - Se consume a 30 % por segundo; al agotarse el turbo se desactiva.  
+  - El método `recharge_turbo(percent)` permite a otros sistemas (p. ej. `TurboObstacle`) recargar el tanque sin pasarse de `turbo_max`.
   - Durante la activación, el coche recibe `+25 %` de velocidad máxima efectiva y `+25 %` de fuerza de aceleración.  
   - Los valores se muestran en el HUD de `Race3D` y `Highway3D` con una barra azul y el texto "`Turbo [Shift]: XX %`".  
   - Si el coche se congela o muere el turbo se desactiva.  
 - **Ventajas**:  
   - Diferenciar las dos métricas (velocidad máxima vs. aceleración) permite afinar el gameplay sin romper el equilibrio de la IA o la progresión de la pista.  
   - Exponer los factores facilita futuros ajustes y tunning por parte del diseñador.
+
+### Obstáculo de Turbo (`TurboObstacle`)
+
+- Clase C++ `TurboObstacle` (hereda de `Node3D`) en `src/godot/TurboObstacle.{hpp,cpp}`. Registrada en `src/godot/register_types.cpp` con `ClassDB::register_class<TurboObstacle>()` y añadida a `sources` en `SConstruct`.
+- Escena base `scenes/obstacles/turbo_obstacle.tscn` (nodo raíz `TurboObstacle`):
+  - `Area3D` + `CollisionShape3D`: sólo detección, capa 0 / máscara 1 (cuerpos de vehículos). No frena físicamente al coche.
+  - `VisualIntact` (`Node3D`): prototipo visible al inicio (por ahora un cubo naranja).
+  - `VisualDestroyed` (`Node3D`): prototipo oculto al inicio (por ahora un cubo aplastado).
+- Al recibir `body_entered`, el obstáculo desactiva su `Area3D`, llama a `Car3D.recharge_turbo(percent)`, alterna `VisualIntact`/`VisualDestroyed` y arranca un `Timer` interno; al expirar hace `queue_free()`.
+- Propiedades del Inspector:
+  - `turbo_recharge_percent` (float, 25 por defecto): puntos porcentuales de turbo que recarga.
+  - `destroy_disappear_delay` (float, 3 s por defecto): tiempo que permanece visible la versión destruida.
+- El código C++ no conoce mallas ni tamaños: sólo alterna la visibilidad de los dos `Node3D`. Para reemplazar los prototipos por modelos `.glb` de Blender basta con editar los hijos de `VisualIntact`/`VisualDestroyed` en la escena.
+- Integrado en `HighwayManager3D.gd`: las oleadas de obstáculos eligen ~20 % `TurboObstacle`, ~35 % reductores y ~45 % barreras. La escena se carga en tiempo de ejecución sólo si `ClassDB.class_exists("TurboObstacle")`; con un DLL antiguo la Autopista sigue funcionando sin estos obstáculos.
+- Test headless: `tests/test_turbo_obstacle.gd`.
+
+## Flujo Git
 
 `feature/*` → `development` → `main` (protegida, solo releases). No commitear directo a `main`.

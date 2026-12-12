@@ -5,8 +5,8 @@ class_name HighwayManager3D
 # MODO SUPERVIVENCIA AUTOPISTA INFINITA (ENDLESS HIGHWAY 3D)
 # ==============================================================================
 # - Autopista recta infinita de 4 carriles con reciclaje de segmentos en O(1).
-# - Obstáculos dinámicos: Reductores de Velocidad (reductor_velocidad.tscn) y Barreras
-#   de tráfico colisionables (visibles para los sensores RayCast3D de la IA).
+# - Obstáculos dinámicos: Reductores de Velocidad (reductor_velocidad.tscn), Barreras
+#   de tráfico colisionables y Obstáculos de Turbo destructibles (turbo_obstacle.tscn).
 # - Tráfico de vehículos controlados por Redes Neuronales C++ (GodotBrain).
 # - Progresión continua de velocidad y densidad de obstáculos con el tiempo.
 # - Al morir el jugador (HP = 0) termina la partida con tabla de supervivencia.
@@ -23,6 +23,11 @@ const LANE_CENTERS: Array[float] = [-9.0, -3.0, 3.0, 9.0]
 const AI_CAR_COUNT: int = 6
 
 const SPEED_REDUCER_SCENE: PackedScene = preload("res://scenes/obstacles/reductor_velocidad.tscn")
+const TURBO_OBSTACLE_SCENE_PATH: String = "res://scenes/obstacles/turbo_obstacle.tscn"
+
+# Se carga en tiempo de ejecución sólo si la clase C++ está registrada, para que
+# el modo Autopista siga funcionando con un DLL antiguo sin TurboObstacle.
+var _turbo_obstacle_scene: PackedScene = null
 
 const AI_COLORS: Array[Color] = [
 	Color(0.95, 0.22, 0.22),
@@ -480,8 +485,11 @@ func _spawn_obstacle_wave(z_pos: float) -> void:
 
 	for i in range(count):
 		var lane_x: float = lanes[i]
-		# ~42% Reductores de Velocidad de Rafael (SpeedReducer), ~58% Barreras sólidas
-		if randf() < 0.42:
+		# ~20% Obstáculos de Turbo destructibles, ~35% Reductores y ~45% Barreras sólidas
+		var roll := randf()
+		if roll < 0.20:
+			_spawn_turbo_obstacle(Vector3(lane_x, 0.0, z_pos))
+		elif roll < 0.55:
 			_spawn_speed_reducer(Vector3(lane_x, 0.06, z_pos))
 		else:
 			_spawn_traffic_barrier(Vector3(lane_x, 0.0, z_pos))
@@ -494,6 +502,20 @@ func _spawn_speed_reducer(pos: Vector3) -> void:
 	reducer.position = pos
 	reducer.scale = Vector3(1.9, 1.0, 1.4)
 	active_obstacles.append(reducer)
+
+func _spawn_turbo_obstacle(pos: Vector3) -> void:
+	if _turbo_obstacle_scene == null:
+		if not ClassDB.class_exists("TurboObstacle"):
+			return
+		_turbo_obstacle_scene = load(TURBO_OBSTACLE_SCENE_PATH) as PackedScene
+		if _turbo_obstacle_scene == null:
+			return
+	var obstacle := _turbo_obstacle_scene.instantiate() as Node3D
+	if obstacle == null:
+		return
+	obstacles_root.add_child(obstacle)
+	obstacle.position = pos
+	active_obstacles.append(obstacle)
 
 func _spawn_traffic_barrier(pos: Vector3) -> void:
 	var body := StaticBody3D.new()

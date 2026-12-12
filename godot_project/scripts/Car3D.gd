@@ -477,6 +477,10 @@ func _update_turbo(delta: float, throttle_input: float, turbo_pressed: bool) -> 
 	if turbo <= 0.0:
 		turbo_active = false
 
+func recharge_turbo(percent: float) -> void:
+	"""Recarga el turbo en un porcentaje (puntos porcentuales) sin pasarse del máximo."""
+	turbo = clampf(turbo + percent, 0.0, turbo_max)
+
 func apply_speed_modifier_drag(forward_speed: float, speed_limit: float, drag_mult: float) -> void:
 	if forward_speed <= speed_limit:
 		return

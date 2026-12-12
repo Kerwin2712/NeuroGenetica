@@ -12,6 +12,7 @@ env.Append(CPPPATH=[
 sources = [
     "src/ai/NeuralNetwork.cpp",
     "src/godot/GodotBrain.cpp",
+    "src/godot/TurboObstacle.cpp",
     "src/godot/register_types.cpp"
 ]
 
