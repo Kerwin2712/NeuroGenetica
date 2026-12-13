@@ -119,13 +119,13 @@ El motor incluye un **turbo consumible** que se restablece al 100 % al inicio 
 - Existe además una implementación **C++ de referencia** `TurboObstacle` en `src/godot/TurboObstacle.{hpp,cpp}` (registrada en `register_types.cpp` y `SConstruct`) para builds nativos en equipos sin esa directiva. La escena usa la versión GDScript.
 - Escena base `scenes/obstacles/turbo_obstacle.tscn` (nodo raíz `Node3D` con el script):
   - `Area3D` + `CollisionShape3D`: sólo detección, capa 0 / máscara 1 (cuerpos de vehículos). No frena físicamente al coche.
-  - `VisualIntact` (`Node3D`): prototipo visible al inicio (por ahora un cubo naranja).
-  - `VisualDestroyed` (`Node3D`): prototipo oculto al inicio (por ahora un cubo aplastado).
+  - `VisualIntact` (instancia de `scenes/obstacles/caja_madera.tscn`): estado sano usando la caja de madera (`res://textures/Obstacules/Caja de Madera/Caja_de_madera.glb`). La escena conserva su escala, su `Area3D` y sus máscaras de colisión.
+  - `VisualDestroyed` (`Node3D`): prototipo oculto al inicio (por ahora un cubo aplastado temporal, pendiente de asset definitivo).
 - Al recibir `body_entered`, el obstáculo desactiva su `Area3D`, llama a `Car3D.recharge_turbo(percent)`, alterna `VisualIntact`/`VisualDestroyed` y arranca un `Timer` interno; al expirar hace `queue_free()`. La búsqueda del coche es por `has_method("recharge_turbo")`, sin acoplarse a la clase `Car3D`.
 - Propiedades del Inspector:
   - `turbo_recharge_percent` (float, 25 por defecto): puntos porcentuales de turbo que recarga.
   - `destroy_disappear_delay` (float, 3 s por defecto): tiempo que permanece visible la versión destruida.
-- El código no conoce mallas ni tamaños: sólo alterna la visibilidad de los dos `Node3D`. Para reemplazar los prototipos por modelos `.glb` de Blender basta con editar los hijos de `VisualIntact`/`VisualDestroyed` en la escena.
+- El código no conoce mallas ni tamaños: sólo alterna la visibilidad de los dos `Node3D`. Para reemplazar los prototipos visuales basta con editar/instanciar los hijos de `VisualIntact`/`VisualDestroyed` en la escena.
 - Integrado en `HighwayManager3D.gd`: las oleadas de obstáculos eligen ~20 % de turbo, ~35 % reductores y ~45 % barreras. La escena es GDScript, así que se carga siempre sin depender de `ClassDB.class_exists("TurboObstacle")`.
 - Instanciado de ejemplo en `scenes/TestWorld3D.tscn` como nodo `TurboObstacleTest` (posición (0, 0, -3)) para pruebas manuales.
 - Test headless: `tests/test_turbo_obstacle.gd` (marcador `TURBO_OBSTACLE_RESULT=`).
