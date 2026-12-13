@@ -112,18 +112,14 @@ layout_mode = 1
 anchors_preset = 1
 anchor_left = 1.0
 anchor_right = 1.0
-anchor_top = 1.0
-anchor_bottom = 0.0
 offset_left = -230.0
 offset_top = 48.0
 offset_right = -16.0
-offset_bottom = 0.0
 grow_horizontal = 0
 theme_override_font_sizes/font_size = 16
 text = "Salud: 100%"
 horizontal_alignment = 1
 vertical_alignment = 1
-transient = true
 
 [node name="SpeedLabel" type="Label" parent="CanvasLayer/HUD" unique_id=639620104]
 layout_mode = 1
@@ -145,12 +141,9 @@ layout_mode = 1
 anchors_preset = 1
 anchor_left = 1.0
 anchor_right = 1.0
-anchor_top = 0.0
-anchor_bottom = 0.0
 offset_left = -230.0
 offset_top = 120.0
 offset_right = -16.0
-offset_bottom = 0.0
 grow_horizontal = 0
 theme_override_font_sizes/font_size = 16
 text = "Turbo: 100%"
@@ -174,8 +167,8 @@ text = "Camara: tercera persona [V]"
 horizontal_alignment = 1
 vertical_alignment = 1
 
-[node name="TurboObstacleTest" parent="." instance=ExtResource("6_turbo")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -3)
+[node name="TurboObstacleTest" parent="." unique_id=1261680614 instance=ExtResource("6_turbo")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.6057568, 0, -5.5334015)
 
 [node name="ReductorVelocidadTest" parent="." unique_id=813666948 instance=ExtResource("4_reductor")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -5.760949)
