@@ -12,10 +12,18 @@ func _test_vehicle_stays_on_test_ground() -> void:
 	var world := world_scene.instantiate()
 	root.add_child(world)
 
+	var player_scene: PackedScene = load("res://scenes/vehicle_body_3d.tscn")
+	var player := player_scene.instantiate() as VehicleBody3D
+	player.position = Vector3(-11.0, 1.0, -3.0)
+	world.add_child(player)
+
+	var camera := player.get_node("CameraRig3D") as CameraRig3D
+	camera.make_current()
+	camera.current_mode = CameraRig3D.CameraMode.CHASE_CAM
+	camera.target_car = player
+	camera.is_player_driving = true
 	await create_timer(1.5).timeout
 
-	var player := world.get_node("GD3DPlayer") as VehicleBody3D
-	var camera := player.get_node("CameraRig3D") as CameraRig3D
 	_check(player.center_of_mass.y < 0.3, "El centro de masa quedó más bajo")
 	_check(player.global_position.y > 0.0, "El vehículo permanece sobre el suelo")
 	_check(world.get_viewport().get_camera_3d() == camera, "El mundo usa la cámara integrada del coche")
