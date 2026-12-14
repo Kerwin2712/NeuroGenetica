@@ -19,6 +19,7 @@ func _test_vehicle_body_ai() -> void:
 	var vehicle_scene := load("res://scenes/vehicle_body_3d.tscn") as PackedScene
 	var vehicle := vehicle_scene.instantiate() as VehicleBody3D
 	vehicle.set("is_player", false)
+	vehicle.transform = Transform3D(Basis(Vector3.UP, PI), Vector3.ZERO)
 	root.add_child(vehicle)
 	await process_frame
 
@@ -28,6 +29,13 @@ func _test_vehicle_body_ai() -> void:
 	_check(sensors.size() == 5, "VehicleBody3D inicializa cinco sensores")
 	_check(brain.get_input_count() == 6, "El cerebro conserva seis entradas")
 	_check(brain.get_total_weights_count() == 74, "El genoma conserva sus 74 pesos")
+	var sensors_point_forward := true
+	for ray in sensors:
+		var ray_direction: Vector3 = ray.to_global(ray.target_position) - ray.global_position
+		var ray_offset: Vector3 = ray.global_position - vehicle.global_position
+		sensors_point_forward = sensors_point_forward and absf(ray_offset.dot(vehicle.global_transform.basis.z)) <= 0.5
+		sensors_point_forward = sensors_point_forward and ray_direction.dot(vehicle.global_transform.basis.z) > 0.0
+	_check(sensors_point_forward, "Los sensores parten del centro y apuntan hacia delante")
 
 	var obstacle := StaticBody3D.new()
 	obstacle.collision_layer = 2
@@ -43,8 +51,13 @@ func _test_vehicle_body_ai() -> void:
 	var sensor_inputs: PackedFloat32Array = vehicle.call("read_sensors")
 	_check(sensor_inputs.size() == 6, "Los sensores entregan el formato compatible con Car3D")
 	_check(sensor_inputs[2] < 1.0, "El sensor frontal detecta un obstáculo")
+	vehicle.linear_velocity = Vector3(0.0, 0.0, -21.0)
+	sensor_inputs = vehicle.call("read_sensors")
+	_check(is_equal_approx(sensor_inputs[5], 0.5), "La entrada de velocidad usa el eje delantero correcto")
+	vehicle.linear_velocity = Vector3.ZERO
 
 	brain.randomize(0.4, 0.5)
+	sensor_inputs = vehicle.call("read_sensors")
 	var outputs: PackedFloat32Array = brain.predict(sensor_inputs)
 	var delta := 1.0 / 60.0
 	var speed_factor := clampf(vehicle.linear_velocity.length() / 30.0, 0.0, 1.0)

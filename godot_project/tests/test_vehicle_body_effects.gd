@@ -79,7 +79,7 @@ func _test_speed_reducer() -> void:
 	_check(is_equal_approx(vehicle._get_effective_max_speed(), vehicle.max_speed * reducer.max_speed_factor), "El reductor limita la velocidad máxima")
 	_check(is_equal_approx(vehicle._get_effective_drag_multiplier(), reducer.drag_multiplier), "El reductor aumenta el arrastre")
 
-	vehicle.linear_velocity = Vector3(0.0, 0.0, -20.0)
+	vehicle.linear_velocity = Vector3(0.0, 0.0, 20.0)
 	Input.action_press("ui_up")
 	vehicle._physics_process(1.0 / 60.0)
 	Input.action_release("ui_up")

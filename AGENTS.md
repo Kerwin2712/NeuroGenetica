@@ -82,7 +82,7 @@ Equipos guardados (4): `Escuderia_Novatos.json`, `Escuderia_GT_Pro.json`, `Escud
 - **`SpatialTree3D`** (`scripts/SpatialTree3D.gd`): árbol de partición espacial 3D (AABB) para indexar geometría de pista; podado O(log N) para raycasting y consulta de pista. Cero alloc, salida temprana O(1) en pista.
 - **`MaxHeap`** (`scripts/MaxHeap.gd`): cola de prioridad genérica; push/pop/peek_max en O(log N), get_top_k en O(k log N). Usado en selección elitista (entrenador y copa).
 - **`VehicleInteractionProfile`** (`scripts/VehicleInteractionProfile.gd`): Resource configurable de daño por impacto (velocidad relativa, umbral, cooldown, máx). Usado por `VehicleImpactController.gd` y `scenes/vehicle_body_3d.gd`; este último calcula daño en `body_entered`, controla salud/muerte y restaura el vehículo al reiniciarlo. `ReductorVelocidad.gd` aplica modificadores a ambos vehículos mediante `add_speed_modifier`/`remove_speed_modifier`.
-- `Car3D` y `VehicleBody3D` usan cinco rayos de distancia y la velocidad normalizada como seis entradas para `GodotBrain` (arquitectura fija 6 → 8 → 2; 74 pesos).
+- `Car3D` y `VehicleBody3D` usan cinco rayos de distancia y la velocidad normalizada como seis entradas para `GodotBrain` (arquitectura fija 6 → 8 → 2; 74 pesos). `VehicleBody3D` tiene el frente en su eje local `+Z`; sus sensores y cálculos de velocidad deben respetar esa orientación.
 
 ## Gotchas
 

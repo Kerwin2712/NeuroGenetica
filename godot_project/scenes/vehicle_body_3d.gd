@@ -92,7 +92,7 @@ func _physics_process(delta: float) -> void:
 			throttle_input = clampf(outputs[1], -1.0, 1.0)
 	_update_turbo(delta, throttle_input, is_player and Input.is_key_pressed(KEY_SHIFT))
 
-	var forward := -global_transform.basis.z
+	var forward := global_transform.basis.z
 	forward.y = 0.0
 	forward = forward.normalized()
 	var forward_speed := linear_velocity.dot(forward)
@@ -128,7 +128,7 @@ func read_sensors() -> PackedFloat32Array:
 		else:
 			_sensor_inputs[index] = 1.0
 
-	var forward := -global_transform.basis.z
+	var forward := global_transform.basis.z
 	forward.y = 0.0
 	forward = forward.normalized()
 	var forward_speed := linear_velocity.dot(forward)
