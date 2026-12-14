@@ -49,6 +49,8 @@ func _process(_delta: float) -> void:
 		turbo_label.text = "Turbo: %.0f%%" % car.turbo
 	elif car is VehicleBody3D:
 		speed_label.text = "Velocidad: %.0f km/h" % (car.linear_velocity.length() * 3.6)
+		health_label.text = "Salud: %.0f%%" % car.health
+		turbo_label.text = "Turbo: %.0f%%" % car.turbo
 
 
 func reset_car() -> void:
@@ -57,12 +59,7 @@ func reset_car() -> void:
 		car.reset_car(spawn)
 	elif car is VehicleBody3D:
 		var spawn := Transform3D(Basis(Vector3.UP, PI), Vector3(0.0, 0.0, 8.0))
-		car.global_transform = spawn
-		car.linear_velocity = Vector3.ZERO
-		car.angular_velocity = Vector3.ZERO
-		car.engine_force = 0.0
-		car.steering = 0.0
-		car.sleeping = false
+		car.reset_car(spawn)
 	camera.focus_on_car(car, true)
 
 
@@ -83,6 +80,7 @@ func _on_vehicle_selected(index: int) -> void:
 		next_car = new_car
 	else:
 		var new_vehicle := VEHICLE_BODY_SCENE.instantiate() as VehicleBody3D
+		new_vehicle.is_player = true
 		var built_in_camera := new_vehicle.get_node_or_null("CameraRig3D")
 		if built_in_camera != null:
 			new_vehicle.remove_child(built_in_camera)
@@ -105,9 +103,8 @@ func _on_vehicle_selected(index: int) -> void:
 
 
 func _update_vehicle_hud() -> void:
-	var supports_car3d_stats := car is Car3D
-	health_label.visible = supports_car3d_stats
-	turbo_label.visible = supports_car3d_stats
+	health_label.visible = true
+	turbo_label.visible = true
 
 
 func update_camera_label() -> void:
