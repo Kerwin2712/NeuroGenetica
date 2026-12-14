@@ -13,6 +13,7 @@ func _ready() -> void:
 	car.car_name = "Auto de prueba"
 	car.car_id = 1
 
+	camera.make_current()
 	camera.current_mode = CameraRig3D.CameraMode.CHASE_CAM
 	camera.target_car = car
 	camera.is_player_driving = true
