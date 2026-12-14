@@ -1,12 +1,18 @@
 extends Node3D
 
-@onready var car: VehicleBody3D = $GD3DPlayer
-@onready var camera: CameraRig3D = $GD3DPlayer/CameraRig3D
+@onready var car: Car3D = $Car3D
+@onready var camera: CameraRig3D = $CameraRig3D
+@onready var health_label: Label = $CanvasLayer/HUD/HealthLabel
 @onready var speed_label: Label = $CanvasLayer/HUD/SpeedLabel
+@onready var turbo_label: Label = $CanvasLayer/HUD/TurboLabel
 @onready var camera_label: Label = $CanvasLayer/HUD/CameraLabel
 
 
 func _ready() -> void:
+	car.is_player = true
+	car.car_name = "Auto de prueba"
+	car.car_id = 1
+
 	camera.make_current()
 	camera.current_mode = CameraRig3D.CameraMode.CHASE_CAM
 	camera.target_car = car
@@ -26,21 +32,18 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _process(_delta: float) -> void:
-	speed_label.text = "Velocidad: %.0f km/h" % (car.linear_velocity.length() * 3.6)
+	speed_label.text = "Velocidad: %.0f km/h" % abs(car.speed * 3.6)
+	health_label.text = "Salud: %.0f%%" % car.health
+	turbo_label.text = "Turbo: %.0f%%" % car.turbo
 
 
 func reset_car() -> void:
 	var spawn := Transform3D(
 		Basis.IDENTITY,
-		Vector3(-11.0, 0.0, -3.0)
+		Vector3(0.0, 1.0, 8.0)
 	)
-	car.global_transform = spawn
-	car.linear_velocity = Vector3.ZERO
-	car.angular_velocity = Vector3.ZERO
-	car.engine_force = 0.0
-	car.steering = 0.0
-	car.sleeping = false
-	camera.focus_on_car(car, true)
+	car.reset_car(spawn)
+	camera.focus_on_car(car)
 
 
 func update_camera_label() -> void:

@@ -32,6 +32,14 @@ var track_ref: Track3D = null
 var speed_modifiers: Dictionary = {}  # source -> {max_speed_factor, drag_multiplier, recovery_time, recovery_timer}
 var effective_max_speed: float = 0.0  # Velocidad máxima efectiva actual (para sensores/IA)
 
+# Sistema de Turbo (recurso del jugador que se consume al usarlo)
+@export var turbo_max: float = 100.0                  # Capacidad máxima del tanque de turbo (%)
+@export var turbo_boost_factor: float = 1.25          # +25% de velocidad máxima al usar turbo
+@export var turbo_accel_boost_factor: float = 1.25     # +25% de fuerza de aceleración al usar turbo
+@export var turbo_drain_rate: float = 30.0            # % de turbo consumido por segundo en uso
+var turbo: float = 100.0                              # Turbo restante (%)
+var turbo_active: bool = false                        # Verdadero mientras se aplica el impulso
+
 
 # Rendimiento y Carrera
 var fitness: float = 0.0
@@ -303,6 +311,7 @@ func _physics_process(delta: float):
 	if is_frozen:
 		speed = 0.0
 		velocity = Vector3.ZERO
+		turbo_active = false
 		ball.freeze = true
 		ball.linear_velocity = Vector3.ZERO
 		ball.angular_velocity = Vector3.ZERO
@@ -320,10 +329,6 @@ func _physics_process(delta: float):
 
 	# Actualizar modificadores de velocidad (recuperación, limpieza)
 	_update_speed_modifiers(delta)
-	
-	# Calcular valores efectivos considerando modificadores
-	effective_max_speed = _get_effective_max_speed()
-	var effective_drag_multiplier = _get_effective_drag_multiplier()
 
 	# 1. Obtener entradas de conducción (Humano o Red Neuronal C++)
 	var steer_input: float = 0.0
@@ -351,6 +356,14 @@ func _physics_process(delta: float):
 		if outputs.size() >= 2:
 			steer_input = clamp(outputs[0], -1.0, 1.0)
 			throttle_input = clamp(outputs[1], -1.0, 1.0)
+
+	# 1b. Actualizar el turbo del jugador (se consume conforme a su uso)
+	var turbo_pressed: bool = is_player and Input.is_key_pressed(KEY_SHIFT)
+	_update_turbo(delta, throttle_input, turbo_pressed)
+
+	# Calcular valores efectivos considerando modificadores y turbo
+	effective_max_speed = _get_effective_max_speed()
+	var effective_drag_multiplier = _get_effective_drag_multiplier()
 
 	# 2. Conducción en plano horizontal estricto (anti-levitación) y giro ágil
 	var forward_flat := -global_transform.basis.z
@@ -435,10 +448,12 @@ func apply_drive_force(throttle_input: float, max_speed_limit: float = 0.0, drag
 	var forward_speed = ball.linear_velocity.dot(forward)
 	var drive_force = 0.0
 	var speed_limit = max_speed_limit if max_speed_limit > 0.0 else max_speed
+	# El turbo también entrega más fuerza de aceleración para alcanzar antes el nuevo tope
+	var accel_mult: float = turbo_accel_boost_factor if turbo_active else 1.0
 
 	if throttle_input > 0.0:
 		if forward_speed < speed_limit:
-			drive_force = acceleration * throttle_input
+			drive_force = acceleration * throttle_input * accel_mult
 		else:
 			apply_speed_modifier_drag(forward_speed, speed_limit, drag_mult)
 	elif throttle_input < 0.0:
@@ -450,6 +465,21 @@ func apply_drive_force(throttle_input: float, max_speed_limit: float = 0.0, drag
 		apply_drag(friction * drag_mult)
 
 	ball.apply_central_force(forward * drive_force)
+
+func _update_turbo(delta: float, throttle_input: float, turbo_pressed: bool) -> void:
+	"""Consume el turbo del jugador mientras mantiene la tecla y acelera."""
+	if not is_player or not turbo_pressed or throttle_input <= 0.0 or turbo <= 0.0:
+		turbo_active = false
+		return
+
+	turbo_active = true
+	turbo = maxf(0.0, turbo - turbo_drain_rate * delta)
+	if turbo <= 0.0:
+		turbo_active = false
+
+func recharge_turbo(percent: float) -> void:
+	"""Recarga el turbo en un porcentaje (puntos porcentuales) sin pasarse del máximo."""
+	turbo = clampf(turbo + percent, 0.0, turbo_max)
 
 func apply_speed_modifier_drag(forward_speed: float, speed_limit: float, drag_mult: float) -> void:
 	if forward_speed <= speed_limit:
@@ -591,6 +621,7 @@ func die():
 	is_alive = false
 	health = 0.0
 	speed = 0.0
+	turbo_active = false
 	_sync_sensor_rays_enabled()
 	if is_instance_valid(ground_ray):
 		ground_ray.enabled = false
@@ -623,6 +654,8 @@ func reset_car(spawn_transform: Transform3D):
 	speed = 0.0
 	velocity = Vector3.ZERO
 	health = max_health
+	turbo = turbo_max
+	turbo_active = false
 	is_alive = true
 	distance_traveled = 0.0
 	fitness = 0.0
@@ -700,7 +733,7 @@ func _update_speed_modifiers(delta: float) -> void:
 		speed_modifiers.erase(sid)
 
 func _get_effective_max_speed() -> float:
-	"""Calcula la velocidad máxima efectiva combinando todos los modificadores activos."""
+	"""Calcula la velocidad máxima efectiva combinando modificadores y turbo activos."""
 	var min_factor = 1.0
 	for mod in speed_modifiers.values():
 		var factor = mod.max_speed_factor
@@ -708,7 +741,8 @@ func _get_effective_max_speed() -> float:
 			var recovery_progress = 1.0 - (mod.recovery_timer / mod.recovery_time)
 			factor = lerp(mod.max_speed_factor, 1.0, recovery_progress)
 		min_factor = min(min_factor, factor)
-	return max_speed * min_factor
+	var turbo_mult: float = turbo_boost_factor if (turbo_active and is_player) else 1.0
+	return max_speed * min_factor * turbo_mult
 
 func _get_effective_drag_multiplier() -> float:
 	"""Calcula el multiplicador de arrastre efectivo combinando todos los modificadores."""

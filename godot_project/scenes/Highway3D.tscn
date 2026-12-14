@@ -1,4 +1,4 @@
-[gd_scene load_steps=9 format=3]
+[gd_scene load_steps=10 format=3]
 
 [ext_resource type="Script" path="res://scripts/HighwayManager3D.gd" id="1_hwmgr"]
 [ext_resource type="Script" path="res://scripts/CameraRig3D.gd" id="2_camrig"]
@@ -26,6 +26,13 @@ content_margin_bottom = 10.0
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_hp"]
 bg_color = Color(0.1, 0.78, 0.28, 1)
+corner_radius_top_left = 4
+corner_radius_top_right = 4
+corner_radius_bottom_right = 4
+corner_radius_bottom_left = 4
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_turbo"]
+bg_color = Color(0.15, 0.65, 1, 1)
 corner_radius_top_left = 4
 corner_radius_top_right = 4
 corner_radius_bottom_right = 4
@@ -200,7 +207,7 @@ anchor_right = 1.0
 offset_left = -350.0
 offset_top = 16.0
 offset_right = -16.0
-offset_bottom = 148.0
+offset_bottom = 194.0
 grow_horizontal = 0
 theme_override_styles/panel = SubResource("StyleBoxFlat_hud")
 
@@ -217,6 +224,17 @@ text = "Energía / Resistencia:"
 custom_minimum_size = Vector2(0, 16)
 layout_mode = 2
 theme_override_styles/fill = SubResource("StyleBoxFlat_hp")
+value = 100.0
+
+[node name="TurboLabel" type="Label" parent="CanvasLayer/HUD/RightPanel/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 12
+text = "Turbo [Shift]: 100%"
+
+[node name="TurboBar" type="ProgressBar" parent="CanvasLayer/HUD/RightPanel/VBox"]
+custom_minimum_size = Vector2(0, 16)
+layout_mode = 2
+theme_override_styles/fill = SubResource("StyleBoxFlat_turbo")
 value = 100.0
 
 [node name="SpeedLabel" type="Label" parent="CanvasLayer/HUD/RightPanel/VBox"]
@@ -255,7 +273,7 @@ theme_override_styles/panel = SubResource("StyleBoxFlat_hud")
 layout_mode = 2
 theme_override_colors/font_color = Color(0.85, 0.88, 0.92, 0.9)
 theme_override_font_sizes/font_size = 11
-text = "🎮 [WASD]: Conducir  |  [V]: Cámara  |  [Q]: Sensores IA
+text = "🎮 [WASD]: Conducir  |  [Shift]: Turbo  |  [V]: Cámara  |  [Q]: Sensores IA
 🔄 [R]: Reintentar  |  [F11]: Pantalla Completa  |  [ESC]: Menú"
 
 [node name="ToastBanner" type="PanelContainer" parent="CanvasLayer/HUD"]

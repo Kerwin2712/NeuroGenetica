@@ -1,9 +1,11 @@
 [gd_scene format=3 uid="uid://testworld3d"]
 
 [ext_resource type="Script" uid="uid://b7w56p4ht46nr" path="res://scripts/TestWorld3D.gd" id="1_testworld"]
-[ext_resource type="PackedScene" uid="uid://cb2qe1sl6vxsp" path="res://scenes/vehicle_body_3d.tscn" id="4_64ucj"]
+[ext_resource type="PackedScene" uid="uid://c3dcarscene" path="res://scenes/Car3D.tscn" id="2_car"]
+[ext_resource type="Script" uid="uid://bak6y8phkqj67" path="res://scripts/CameraRig3D.gd" id="3_camera"]
 [ext_resource type="PackedScene" uid="uid://blmrxeb62n5y0" path="res://scenes/obstacles/reductor_velocidad.tscn" id="4_reductor"]
 [ext_resource type="PackedScene" uid="uid://mju4u4b0fy2a" path="res://scenes/obstacles/barrera_concreto.tscn" id="5_barrera"]
+[ext_resource type="PackedScene" path="res://scenes/obstacles/turbo_obstacle.tscn" id="6_turbo"]
 
 [sub_resource type="Environment" id="Environment_test"]
 background_mode = 1
@@ -58,6 +60,18 @@ mesh = SubResource("Mesh_ground")
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.5, 0)
 shape = SubResource("Shape_ground")
 
+[node name="Car3D" parent="." unique_id=867176345 instance=ExtResource("2_car")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 8)
+car_name = "Auto de prueba"
+is_player = true
+
+[node name="CameraRig3D" type="Camera3D" parent="." unique_id=596824995]
+transform = Transform3D(1, 0, 0, 0, 0.866025, 0.5, 0, -0.5, 0.866025, 0, 5, 16)
+current = true
+fov = 65.0
+script = ExtResource("3_camera")
+current_mode = 3
+
 [node name="Obstacles" type="Node3D" parent="." unique_id=1025414633]
 
 [node name="CanvasLayer" type="CanvasLayer" parent="." unique_id=1765765426]
@@ -93,18 +107,46 @@ layout_mode = 2
 text = "Flechas: conducir
 V: cambiar camara | R: reiniciar"
 
-[node name="SpeedLabel" type="Label" parent="CanvasLayer/HUD" unique_id=639620103]
+[node name="HealthLabel" type="Label" parent="CanvasLayer/HUD" unique_id=639620103]
 layout_mode = 1
 anchors_preset = 1
 anchor_left = 1.0
 anchor_right = 1.0
 offset_left = -230.0
-offset_top = 16.0
+offset_top = 48.0
+offset_right = -16.0
+grow_horizontal = 0
+theme_override_font_sizes/font_size = 16
+text = "Salud: 100%"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="SpeedLabel" type="Label" parent="CanvasLayer/HUD" unique_id=639620104]
+layout_mode = 1
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -230.0
+offset_top = 80.0
 offset_right = -16.0
 offset_bottom = 48.0
 grow_horizontal = 0
 theme_override_font_sizes/font_size = 16
 text = "Velocidad: 0 km/h"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="TurboLabel" type="Label" parent="CanvasLayer/HUD" unique_id=639620105]
+layout_mode = 1
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -230.0
+offset_top = 120.0
+offset_right = -16.0
+grow_horizontal = 0
+theme_override_font_sizes/font_size = 16
+text = "Turbo: 100%"
 horizontal_alignment = 1
 vertical_alignment = 1
 
@@ -125,15 +167,13 @@ text = "Camara: tercera persona [V]"
 horizontal_alignment = 1
 vertical_alignment = 1
 
+[node name="TurboObstacleTest" parent="." unique_id=1261680614 instance=ExtResource("6_turbo")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.6057568, 0, -5.5334015)
+
 [node name="ReductorVelocidadTest" parent="." unique_id=813666948 instance=ExtResource("4_reductor")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -5.760949)
 
 [node name="BarreraConcretoTest" parent="." unique_id=813667000 instance=ExtResource("5_barrera")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8, 0, -5.760949)
 
-[node name="GD3DPlayer" parent="." unique_id=2110071364 instance=ExtResource("4_64ucj")]
-transform = Transform3D(-0.9989489, 0, 0.04583889, 0, 1, 0, -0.04583889, 0, -0.9989489, -11, 0, -3)
-
 [editable path="ReductorVelocidadTest"]
-[editable path="GD3DPlayer"]
-[editable path="GD3DPlayer/1980s-sports-car2"]
