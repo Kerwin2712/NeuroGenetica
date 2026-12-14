@@ -124,6 +124,17 @@ func _process(delta: float) -> bool:
 	elif stage == 4 and t > 1.7:
 		stage = 5
 		_check(is_instance_valid(trap_persistent), "El charco con consume_on_trigger=false permanece")
+
+		# La mancha no debe quedarse atascada si el jugador muere con aceite.
+		player_car.apply_oil_effect(5.0)
+		_check(overlay.call("is_smudge_visible"), "La mancha reaparece al volver a pisar aceite")
+		player_car.die()
+		_check(not player_car.is_under_oil_effect(), "Morir cancela el efecto de aceite")
+		_check(not overlay.call("is_smudge_visible"), "Morir retira la mancha de la pantalla")
+
+	elif stage == 5 and t > 1.85:
+		stage = 6
+		_check(not overlay.call("is_smudge_visible"), "La mancha sigue oculta tras morir")
 		_finish()
 
 	return false

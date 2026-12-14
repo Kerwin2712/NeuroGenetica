@@ -311,6 +311,10 @@ func update_debug_rays_mesh():
 	sensor_debug_mesh.surface_end()
 
 func _physics_process(delta: float):
+	# El aceite se actualiza siempre, antes de los estados congelado/muerto: si
+	# el temporizador se detuviera, la mancha en pantalla quedaría atascada.
+	_update_oil_effect(delta)
+
 	if impact_controller:
 		impact_controller.capture_pre_physics_velocity()
 
@@ -335,9 +339,6 @@ func _physics_process(delta: float):
 
 	# Actualizar modificadores de velocidad (recuperación, limpieza)
 	_update_speed_modifiers(delta)
-
-	# Actualizar el efecto de aceite (temporizador + mancha en pantalla)
-	_update_oil_effect(delta)
 
 	# 1. Obtener entradas de conducción (Humano o Red Neuronal C++)
 	var steer_input: float = 0.0
@@ -535,7 +536,10 @@ func _get_oil_overlay() -> CanvasLayer:
 		return null
 	if is_instance_valid(_oil_overlay):
 		return _oil_overlay
-	_oil_overlay = get_tree().get_first_node_in_group("oil_overlay") as CanvasLayer
+	var tree := get_tree()
+	if tree == null:
+		return null
+	_oil_overlay = tree.get_first_node_in_group("oil_overlay") as CanvasLayer
 	return _oil_overlay
 
 func _update_oil_overlay() -> void:
@@ -543,6 +547,15 @@ func _update_oil_overlay() -> void:
 	if overlay == null or not overlay.has_method("set_oil_progress"):
 		return
 	overlay.call("set_oil_progress", oil_effect_remaining, oil_effect_total)
+
+func _exit_tree() -> void:
+	# Si el vehículo abandona la escena, retirar la mancha para que no se quede
+	# pegada en la pantalla de resultados ni al volver al menú.
+	if not is_player:
+		return
+	var overlay := _get_oil_overlay()
+	if overlay != null and overlay.has_method("hide_oil_smudge"):
+		overlay.call("hide_oil_smudge")
 
 func apply_speed_modifier_drag(forward_speed: float, speed_limit: float, drag_mult: float) -> void:
 	if forward_speed <= speed_limit:
@@ -689,6 +702,7 @@ func die():
 	if is_instance_valid(ground_ray):
 		ground_ray.enabled = false
 	speed_modifiers.clear()
+	clear_oil_effect()
 	if impact_controller and impact_controller.has_method("reset_controller"):
 		impact_controller.reset_controller()
 	if smoke_particles:
