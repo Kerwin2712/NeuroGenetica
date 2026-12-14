@@ -1,0 +1,39 @@
+[gd_scene load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://scripts/obstacles/turbo_obstacle.gd" id="1_turbo"]
+[ext_resource type="PackedScene" uid="uid://8l1ton8igpn4" path="res://scenes/obstacles/caja_madera.tscn" id="2_caja"]
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_area"]
+size = Vector3(2.2, 1.6, 2.2)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_destroyed"]
+albedo_color = Color(0.35, 0.22, 0.12, 1)
+roughness = 0.85
+
+[sub_resource type="BoxMesh" id="BoxMesh_destroyed"]
+material = SubResource("StandardMaterial3D_destroyed")
+size = Vector3(1.5, 0.4, 1.5)
+
+[node name="TurboObstacle" type="Node3D"]
+script = ExtResource("1_turbo")
+turbo_recharge_percent = 25.0
+destroy_disappear_delay = 3.0
+
+[node name="Area3D" type="Area3D" parent="."]
+collision_layer = 0
+collision_mask = 1
+monitoring = true
+monitorable = true
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Area3D"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.8, 0)
+shape = SubResource("BoxShape3D_area")
+
+[node name="VisualIntact" parent="." instance=ExtResource("2_caja")]
+
+[node name="VisualDestroyed" type="Node3D" parent="."]
+visible = false
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="VisualDestroyed"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.2, 0)
+mesh = SubResource("BoxMesh_destroyed")

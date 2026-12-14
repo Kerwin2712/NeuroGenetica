@@ -1,18 +1,18 @@
 [gd_scene format=3 uid="uid://blmrxeb62n5y0"]
 
-[ext_resource type="Script" path="res://scripts/obstacles/reductor_velocidad.gd" id="1_reductor"]
+[ext_resource type="Script" uid="uid://bdvofvpw1td71" path="res://scripts/obstacles/reductor_velocidad.gd" id="1_reductor"]
 [ext_resource type="PackedScene" uid="uid://b3lp64gg2ir5d" path="res://textures/Obstacules/Reductor de Velocidad/Reductor.glb" id="2_reductor_model"]
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_detector"]
-size = Vector3(3.0, 0.6, 3.0)
+size = Vector3(3, 0.6, 1.0800362)
 
-[node name="ReductorVelocidad" type="Node3D"]
+[node name="ReductorVelocidad" type="Node3D" unique_id=1535723134]
 
-[node name="Visual" parent="." instance=ExtResource("2_reductor_model")]
+[node name="Visual" parent="." unique_id=1181725767 instance=ExtResource("2_reductor_model")]
 
-[node name="Detector" parent="." type="Area3D"]
+[node name="Detector" type="Area3D" parent="." unique_id=751887578]
 script = ExtResource("1_reductor")
 
-[node name="CollisionShape3D" parent="Detector" type="CollisionShape3D"]
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Detector" unique_id=812196963]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.3, 0.0016307831)
 shape = SubResource("BoxShape3D_detector")
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.3, 0)

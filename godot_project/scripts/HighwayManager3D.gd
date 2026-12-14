@@ -5,8 +5,8 @@ class_name HighwayManager3D
 # MODO SUPERVIVENCIA AUTOPISTA INFINITA (ENDLESS HIGHWAY 3D)
 # ==============================================================================
 # - Autopista recta infinita de 4 carriles con reciclaje de segmentos en O(1).
-# - Obstáculos dinámicos: Reductores de Velocidad (reductor_velocidad.tscn) y Barreras
-#   de tráfico colisionables (visibles para los sensores RayCast3D de la IA).
+# - Obstáculos dinámicos: Reductores de Velocidad (reductor_velocidad.tscn), Barreras
+#   de tráfico colisionables y Obstáculos de Turbo destructibles (turbo_obstacle.tscn).
 # - Tráfico de vehículos controlados por Redes Neuronales C++ (GodotBrain).
 # - Progresión continua de velocidad y densidad de obstáculos con el tiempo.
 # - Al morir el jugador (HP = 0) termina la partida con tabla de supervivencia.
@@ -23,6 +23,11 @@ const LANE_CENTERS: Array[float] = [-9.0, -3.0, 3.0, 9.0]
 const AI_CAR_COUNT: int = 6
 
 const SPEED_REDUCER_SCENE: PackedScene = preload("res://scenes/obstacles/reductor_velocidad.tscn")
+const TURBO_OBSTACLE_SCENE_PATH: String = "res://scenes/obstacles/turbo_obstacle.tscn"
+
+# La escena del obstáculo de turbo es GDScript (no depende de la clase C++),
+# por lo que se puede cargar siempre sin riesgo de bloquear el modo Autopista.
+var _turbo_obstacle_scene: PackedScene = null
 
 const AI_COLORS: Array[Color] = [
 	Color(0.95, 0.22, 0.22),
@@ -98,6 +103,8 @@ var _barrier_shape: BoxShape3D
 @onready var hud_team_label: Label = $CanvasLayer/HUD/LeftPanel/VBox/TeamLabel
 
 @onready var hud_hp_bar: ProgressBar = $CanvasLayer/HUD/RightPanel/VBox/HpBar
+@onready var hud_turbo_label: Label = $CanvasLayer/HUD/RightPanel/VBox/TurboLabel
+@onready var hud_turbo_bar: ProgressBar = $CanvasLayer/HUD/RightPanel/VBox/TurboBar
 @onready var hud_speed_label: Label = $CanvasLayer/HUD/RightPanel/VBox/SpeedLabel
 @onready var hud_status_label: Label = $CanvasLayer/HUD/RightPanel/VBox/StatusLabel
 @onready var hud_cam_label: Label = $CanvasLayer/HUD/RightPanel/VBox/CamModeLabel
@@ -478,8 +485,11 @@ func _spawn_obstacle_wave(z_pos: float) -> void:
 
 	for i in range(count):
 		var lane_x: float = lanes[i]
-		# ~42% Reductores de Velocidad de Rafael (SpeedReducer), ~58% Barreras sólidas
-		if randf() < 0.42:
+		# ~20% Obstáculos de Turbo destructibles, ~35% Reductores y ~45% Barreras sólidas
+		var roll := randf()
+		if roll < 0.20:
+			_spawn_turbo_obstacle(Vector3(lane_x, 0.0, z_pos))
+		elif roll < 0.55:
 			_spawn_speed_reducer(Vector3(lane_x, 0.06, z_pos))
 		else:
 			_spawn_traffic_barrier(Vector3(lane_x, 0.0, z_pos))
@@ -492,6 +502,18 @@ func _spawn_speed_reducer(pos: Vector3) -> void:
 	reducer.position = pos
 	reducer.scale = Vector3(1.9, 1.0, 1.4)
 	active_obstacles.append(reducer)
+
+func _spawn_turbo_obstacle(pos: Vector3) -> void:
+	if _turbo_obstacle_scene == null:
+		_turbo_obstacle_scene = load(TURBO_OBSTACLE_SCENE_PATH) as PackedScene
+		if _turbo_obstacle_scene == null:
+			return
+	var obstacle := _turbo_obstacle_scene.instantiate() as Node3D
+	if obstacle == null:
+		return
+	obstacles_root.add_child(obstacle)
+	obstacle.position = pos
+	active_obstacles.append(obstacle)
 
 func _spawn_traffic_barrier(pos: Vector3) -> void:
 	var body := StaticBody3D.new()
@@ -681,6 +703,15 @@ func _update_hud() -> void:
 	if is_instance_valid(player_car):
 		if hud_hp_bar:
 			hud_hp_bar.value = player_car.health
+		if hud_turbo_bar:
+			hud_turbo_bar.value = player_car.turbo
+		if hud_turbo_label:
+			if player_car.turbo_active:
+				hud_turbo_label.text = "Turbo [Shift]: %.0f%% 🔥 ACTIVO" % player_car.turbo
+				hud_turbo_label.modulate = Color(0.35, 0.85, 1.0)
+			else:
+				hud_turbo_label.text = "Turbo [Shift]: %.0f%%" % player_car.turbo
+				hud_turbo_label.modulate = Color.WHITE
 		if hud_speed_label:
 			hud_speed_label.text = "Velocidad: %.0f km/h  |  Máx: %.0f km/h" % [absf(player_car.speed * 3.6), best_speed_kmh]
 		if hud_status_label:
@@ -688,7 +719,7 @@ func _update_hud() -> void:
 				hud_status_label.text = "🐢 ¡REDUCTOR ACTIVO! Velocidad reducida"
 				hud_status_label.modulate = Color(1.0, 0.55, 0.2)
 			else:
-				hud_status_label.text = "🎮 [WASD / Flechas] Esquiva tráfico y barreras"
+				hud_status_label.text = "🎮 [WASD / Flechas · Shift: Turbo] Esquiva tráfico y barreras"
 				hud_status_label.modulate = Color(0.35, 1.0, 0.45)
 	if hud_cam_label:
 		hud_cam_label.text = "%s [Tecla V]" % camera_rig.get_mode_name()

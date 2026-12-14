@@ -1,5 +1,6 @@
 #include "register_types.hpp"
 #include "GodotBrain.hpp"
+#include "TurboObstacle.hpp"
 
 #include <gdextension_interface.h>
 #include <godot_cpp/core/defs.hpp>
@@ -13,6 +14,7 @@ void initialize_neurogenetica_module(ModuleInitializationLevel p_level) {
     }
 
     ClassDB::register_class<GodotBrain>();
+    ClassDB::register_class<TurboObstacle>();
 }
 
 void uninitialize_neurogenetica_module(ModuleInitializationLevel p_level) {

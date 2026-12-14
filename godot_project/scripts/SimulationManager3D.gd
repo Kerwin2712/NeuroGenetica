@@ -97,6 +97,8 @@ var car_colors = [
 @onready var hud_car_name: Label = $CanvasLayer/HUD/RightPanel/VBox/CarNameLabel
 @onready var hud_car_mode: Label = $CanvasLayer/HUD/RightPanel/VBox/CarModeLabel
 @onready var hud_car_hp_bar: ProgressBar = $CanvasLayer/HUD/RightPanel/VBox/HpBar
+@onready var hud_car_turbo_label: Label = $CanvasLayer/HUD/RightPanel/VBox/TurboLabel
+@onready var hud_car_turbo_bar: ProgressBar = $CanvasLayer/HUD/RightPanel/VBox/TurboBar
 @onready var hud_car_speed: Label = $CanvasLayer/HUD/RightPanel/VBox/SpeedLabel
 @onready var hud_cam_mode: Label = $CanvasLayer/HUD/RightPanel/VBox/CamModeLabel
 @onready var hud_leaderboard: Label = $CanvasLayer/HUD/BottomPanel/LeaderboardLabel
@@ -731,7 +733,7 @@ func update_hud(alive_count: int = -1):
 
 	if hud_mode_banner:
 		if current_game_mode == GameMode.CUP_PLAYER:
-			hud_mode_banner.text = "🏆 MODO COPA: Tú vs IAs (WASD para conducir)  |  [ESC]: Menú Principal"
+			hud_mode_banner.text = "🏆 MODO COPA: Tú vs IAs (WASD para conducir · Shift: Turbo)  |  [ESC]: Menú Principal"
 			hud_mode_banner.modulate = Color(1.0, 0.9, 0.2)
 		else:
 			hud_mode_banner.text = "👁️ MODO ESPECTADOR: Isométrica Libre (Arrastra ratón / Scroll)  |  [TAB]: Conducir"
@@ -753,7 +755,7 @@ func update_hud(alive_count: int = -1):
 			hud_car_name.modulate = focused.car_color
 		if hud_car_mode:
 			if focused.is_player:
-				hud_car_mode.text = "🎮 [TÚ: WASD o Flechas]"
+				hud_car_mode.text = "🎮 [TÚ: WASD/Flechas · Shift: Turbo]"
 				hud_car_mode.modulate = Color(0.3, 1.0, 0.4)
 			else:
 				hud_car_mode.text = "🧠 [RED NEURONAL C++]"
@@ -764,6 +766,15 @@ func update_hud(alive_count: int = -1):
 				hud_car_speed.text = "⚠️ ¡FUERA DE PISTA! Daño continuo en pasto..."
 			else:
 				hud_car_speed.text = "Velocidad: %.0f km/h | Vuelta: %d/%d" % [abs(focused.speed * 3.6), focused.current_lap, laps_to_win]
+		if hud_car_turbo_bar:
+			hud_car_turbo_bar.value = focused.turbo
+		if hud_car_turbo_label:
+			if focused.turbo_active:
+				hud_car_turbo_label.text = "Turbo [Shift]: %.0f%% 🔥 ACTIVO" % focused.turbo
+				hud_car_turbo_label.modulate = Color(0.35, 0.85, 1.0)
+			else:
+				hud_car_turbo_label.text = "Turbo [Shift]: %.0f%%" % focused.turbo
+				hud_car_turbo_label.modulate = Color.WHITE
 		if hud_cam_mode:
 			hud_cam_mode.text = "%s [Tecla V]" % camera_rig.get_mode_name()
 
