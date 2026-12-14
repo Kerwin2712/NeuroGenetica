@@ -1,8 +1,7 @@
 [gd_scene format=3 uid="uid://testworld3d"]
 
 [ext_resource type="Script" uid="uid://b7w56p4ht46nr" path="res://scripts/TestWorld3D.gd" id="1_testworld"]
-[ext_resource type="PackedScene" uid="uid://c3dcarscene" path="res://scenes/Car3D.tscn" id="2_car"]
-[ext_resource type="Script" uid="uid://bak6y8phkqj67" path="res://scripts/CameraRig3D.gd" id="3_camera"]
+[ext_resource type="PackedScene" uid="uid://cb2qe1sl6vxsp" path="res://scenes/vehicle_body_3d.tscn" id="4_64ucj"]
 [ext_resource type="PackedScene" uid="uid://blmrxeb62n5y0" path="res://scenes/obstacles/reductor_velocidad.tscn" id="4_reductor"]
 [ext_resource type="PackedScene" uid="uid://mju4u4b0fy2a" path="res://scenes/obstacles/barrera_concreto.tscn" id="5_barrera"]
 
@@ -20,10 +19,10 @@ roughness = 0.9
 
 [sub_resource type="BoxMesh" id="Mesh_ground"]
 material = SubResource("Material_ground")
-size = Vector3(200, 1, 200)
+size = Vector3(200, 1, 400)
 
 [sub_resource type="BoxShape3D" id="Shape_ground"]
-size = Vector3(200, 1, 200)
+size = Vector3(200, 1, 400)
 
 [sub_resource type="StyleBoxFlat" id="Style_hud"]
 content_margin_left = 12.0
@@ -59,18 +58,6 @@ mesh = SubResource("Mesh_ground")
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.5, 0)
 shape = SubResource("Shape_ground")
 
-[node name="Car3D" parent="." unique_id=867176345 instance=ExtResource("2_car")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 8)
-car_name = "Auto de prueba"
-is_player = true
-
-[node name="CameraRig3D" type="Camera3D" parent="." unique_id=596824995]
-transform = Transform3D(1, 0, 0, 0, 0.866025, 0.5, 0, -0.5, 0.866025, 0, 5, 16)
-current = true
-fov = 65.0
-script = ExtResource("3_camera")
-current_mode = 3
-
 [node name="Obstacles" type="Node3D" parent="." unique_id=1025414633]
 
 [node name="CanvasLayer" type="CanvasLayer" parent="." unique_id=1765765426]
@@ -103,7 +90,7 @@ text = "Mundo de pruebas"
 
 [node name="Controls" type="Label" parent="CanvasLayer/HUD/InfoPanel/VBox" unique_id=1524420332]
 layout_mode = 2
-text = "WASD / Flechas: conducir
+text = "Flechas: conducir
 V: cambiar camara | R: reiniciar"
 
 [node name="SpeedLabel" type="Label" parent="CanvasLayer/HUD" unique_id=639620103]
@@ -144,4 +131,9 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -5.760949)
 [node name="BarreraConcretoTest" parent="." unique_id=813667000 instance=ExtResource("5_barrera")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8, 0, -5.760949)
 
+[node name="GD3DPlayer" parent="." unique_id=2110071364 instance=ExtResource("4_64ucj")]
+transform = Transform3D(-0.9989489, 0, 0.04583889, 0, 1, 0, -0.04583889, 0, -0.9989489, -11, 0, -3)
+
 [editable path="ReductorVelocidadTest"]
+[editable path="GD3DPlayer"]
+[editable path="GD3DPlayer/1980s-sports-car2"]

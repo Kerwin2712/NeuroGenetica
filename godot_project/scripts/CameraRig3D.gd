@@ -13,7 +13,7 @@ enum CameraMode {
 @export var base_fov: float = 68.0
 @export var max_speed_fov: float = 84.0
 
-var target_car: Car3D = null
+var target_car: Node3D = null
 
 # Controles de la Vista Isométrica Libre
 var pan_target: Vector3 = Vector3(0, 0, 0)
@@ -60,7 +60,7 @@ func _physics_process(delta: float):
 
 	# FOV dinámico sutil según la velocidad del auto seguido (sensación real de velocidad)
 	if current_mode == CameraMode.CHASE_CAM and is_instance_valid(target_car):
-		var speed_ratio := clampf(absf(target_car.speed) / 60.0, 0.0, 1.0)
+		var speed_ratio := clampf(_get_target_speed() / 60.0, 0.0, 1.0)
 		var target_fov := lerpf(base_fov, max_speed_fov, speed_ratio)
 		fov = lerpf(fov, target_fov, 1.0 - exp(-6.0 * delta))
 	else:
@@ -121,7 +121,7 @@ func update_chase_cam(delta: float):
 		return
 
 	var t := 1.0 - exp(-smooth_speed * 1.5 * minf(delta, 0.05))
-	var forward = -target_car.global_transform.basis.z
+	var forward := _get_vehicle_forward(target_car)
 	var target_pos = target_car.global_position - forward * 8.5 + Vector3(0, 3.6, 0)
 	global_position = global_position.lerp(target_pos, t)
 
@@ -136,15 +136,30 @@ func cycle_camera_mode():
 	if current_mode == CameraMode.OVERVIEW_ISOMETRIC and target_car:
 		pan_target = target_car.global_position
 
-func focus_on_car(car: Car3D, snap_immediately: bool = false):
+func focus_on_car(car: Node3D, snap_immediately: bool = false):
 	target_car = car
 	if current_mode == CameraMode.OVERVIEW_ISOMETRIC and car:
 		pan_target = car.global_position
 	elif snap_immediately and current_mode == CameraMode.CHASE_CAM and car and is_instance_valid(car):
-		var forward = -car.global_transform.basis.z
+		var forward := _get_vehicle_forward(car)
 		global_position = car.global_position - forward * 8.5 + Vector3(0, 3.6, 0)
 		look_at(car.global_position + forward * 10.0 + Vector3(0, 1.2, 0), Vector3.UP)
 		reset_physics_interpolation()
+
+
+func _get_vehicle_forward(car: Node3D) -> Vector3:
+	if car is VehicleBody3D:
+		return car.global_transform.basis.z.normalized()
+	return -car.global_transform.basis.z.normalized()
+
+
+func _get_target_speed() -> float:
+	if target_car is Car3D:
+		return absf(target_car.speed)
+	if target_car is VehicleBody3D:
+		return target_car.linear_velocity.length()
+	return 0.0
+
 
 func get_mode_name() -> String:
 	match current_mode:
