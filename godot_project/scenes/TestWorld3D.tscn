@@ -104,7 +104,7 @@ layout_mode = 0
 offset_left = 16.0
 offset_top = 16.0
 offset_right = 330.0
-offset_bottom = 125.0
+offset_bottom = 176.0
 theme_override_styles/panel = SubResource("Style_hud")
 
 [node name="VBox" type="VBoxContainer" parent="CanvasLayer/HUD/InfoPanel" unique_id=376385137]
@@ -118,8 +118,11 @@ text = "Mundo de pruebas"
 
 [node name="Controls" type="Label" parent="CanvasLayer/HUD/InfoPanel/VBox" unique_id=1524420332]
 layout_mode = 2
-text = "Flechas: conducir
-V: cambiar camara | R: reiniciar"
+text = "Flechas: conducir | Vehículo: selector
+V: cambiar cámara | R: reiniciar"
+
+[node name="VehicleSelector" type="OptionButton" parent="CanvasLayer/HUD/InfoPanel/VBox"]
+layout_mode = 2
 
 [node name="HealthLabel" type="Label" parent="CanvasLayer/HUD" unique_id=639620103]
 layout_mode = 1
@@ -177,7 +180,7 @@ offset_right = -16.0
 offset_bottom = -16.0
 grow_horizontal = 0
 grow_vertical = 0
-text = "Camara: tercera persona [V]"
+text = "Cámara: tercera persona [V]"
 horizontal_alignment = 1
 vertical_alignment = 1
 
