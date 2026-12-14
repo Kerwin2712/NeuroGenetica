@@ -13,6 +13,7 @@ sources = [
     "src/ai/NeuralNetwork.cpp",
     "src/godot/GodotBrain.cpp",
     "src/godot/TurboObstacle.cpp",
+    "src/godot/OilTrap.cpp",
     "src/godot/register_types.cpp"
 ]
 

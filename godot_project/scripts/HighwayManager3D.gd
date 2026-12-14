@@ -24,10 +24,14 @@ const AI_CAR_COUNT: int = 6
 
 const SPEED_REDUCER_SCENE: PackedScene = preload("res://scenes/obstacles/reductor_velocidad.tscn")
 const TURBO_OBSTACLE_SCENE_PATH: String = "res://scenes/obstacles/turbo_obstacle.tscn"
+const OIL_TRAP_SCENE_PATH: String = "res://scenes/obstacles/oil_trap.tscn"
 
 # La escena del obstáculo de turbo es GDScript (no depende de la clase C++),
 # por lo que se puede cargar siempre sin riesgo de bloquear el modo Autopista.
 var _turbo_obstacle_scene: PackedScene = null
+# La trampa de aceite es una clase C++ (GDExtension); se carga de forma
+# perezosa y protegida para no romper el modo si el DLL no está disponible.
+var _oil_trap_scene: PackedScene = null
 
 const AI_COLORS: Array[Color] = [
 	Color(0.95, 0.22, 0.22),
@@ -485,11 +489,14 @@ func _spawn_obstacle_wave(z_pos: float) -> void:
 
 	for i in range(count):
 		var lane_x: float = lanes[i]
-		# ~20% Obstáculos de Turbo destructibles, ~35% Reductores y ~45% Barreras sólidas
+		# ~15% Turbo destructible, ~12% Trampas de aceite, ~30% Reductores
+		# y ~43% Barreras sólidas.
 		var roll := randf()
-		if roll < 0.20:
+		if roll < 0.15:
 			_spawn_turbo_obstacle(Vector3(lane_x, 0.0, z_pos))
-		elif roll < 0.55:
+		elif roll < 0.27:
+			_spawn_oil_trap(Vector3(lane_x, 0.0, z_pos))
+		elif roll < 0.57:
 			_spawn_speed_reducer(Vector3(lane_x, 0.06, z_pos))
 		else:
 			_spawn_traffic_barrier(Vector3(lane_x, 0.0, z_pos))
@@ -514,6 +521,18 @@ func _spawn_turbo_obstacle(pos: Vector3) -> void:
 	obstacles_root.add_child(obstacle)
 	obstacle.position = pos
 	active_obstacles.append(obstacle)
+
+func _spawn_oil_trap(pos: Vector3) -> void:
+	if _oil_trap_scene == null:
+		_oil_trap_scene = load(OIL_TRAP_SCENE_PATH) as PackedScene
+		if _oil_trap_scene == null:
+			return
+	var oil := _oil_trap_scene.instantiate() as Node3D
+	if oil == null:
+		return
+	obstacles_root.add_child(oil)
+	oil.position = pos
+	active_obstacles.append(oil)
 
 func _spawn_traffic_barrier(pos: Vector3) -> void:
 	var body := StaticBody3D.new()

@@ -21,6 +21,9 @@ FetchContent_MakeAvailable(raylib)
 
 # Fuentes del proyecto principal
 file(GLOB_RECURSE SOURCES "src/*.cpp")
+# Los bindings de Godot (src/godot) requieren godot-cpp y sólo se compilan con
+# SCons; se excluyen del ejecutable de escritorio basado en Raylib.
+list(FILTER SOURCES EXCLUDE REGEX "/src/godot/")
 
 add_executable(NeuroGenetica ${SOURCES})
 

@@ -6,6 +6,8 @@
 [ext_resource type="PackedScene" uid="uid://blmrxeb62n5y0" path="res://scenes/obstacles/reductor_velocidad.tscn" id="4_reductor"]
 [ext_resource type="PackedScene" uid="uid://mju4u4b0fy2a" path="res://scenes/obstacles/barrera_concreto.tscn" id="5_barrera"]
 [ext_resource type="PackedScene" path="res://scenes/obstacles/turbo_obstacle.tscn" id="6_turbo"]
+[ext_resource type="Script" path="res://scripts/ui/OilOverlay.gd" id="7_oiloverlay"]
+[ext_resource type="PackedScene" path="res://scenes/obstacles/oil_trap.tscn" id="8_oiltrap"]
 
 [sub_resource type="Environment" id="Environment_test"]
 background_mode = 1
@@ -36,6 +38,18 @@ corner_radius_top_left = 8
 corner_radius_top_right = 8
 corner_radius_bottom_right = 8
 corner_radius_bottom_left = 8
+
+[sub_resource type="Gradient" id="Gradient_smudge"]
+offsets = PackedFloat32Array(0, 0.45, 0.78, 1)
+colors = PackedColorArray(1, 1, 1, 1, 1, 1, 1, 0.85, 1, 1, 1, 0.35, 1, 1, 1, 0)
+
+[sub_resource type="GradientTexture2D" id="GradientTexture2D_smudge"]
+gradient = SubResource("Gradient_smudge")
+width = 512
+height = 512
+fill = 1
+fill_from = Vector2(0.5, 0.5)
+fill_to = Vector2(1, 0.5)
 
 [node name="TestWorld3D" type="Node3D" unique_id=784076332]
 script = ExtResource("1_testworld")
@@ -175,5 +189,26 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -5.760949)
 
 [node name="BarreraConcretoTest" parent="." unique_id=813667000 instance=ExtResource("5_barrera")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8, 0, -5.760949)
+
+[node name="OilTrapTest" parent="." unique_id=813667100 instance=ExtResource("8_oiltrap")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -8.5, 0, -5.760949)
+consume_on_trigger = false
+
+[node name="OilOverlay" type="CanvasLayer" parent="." groups=["oil_overlay"]]
+layer = 0
+script = ExtResource("7_oiloverlay")
+
+[node name="Smudge" type="TextureRect" parent="OilOverlay"]
+visible = false
+modulate = Color(1, 1, 1, 0)
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+texture = SubResource("GradientTexture2D_smudge")
+expand_mode = 1
+stretch_mode = 0
 
 [editable path="ReductorVelocidadTest"]
