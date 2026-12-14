@@ -51,7 +51,7 @@ godot --headless --path godot_project --script tests/smoke_flow.gd
 godot --headless --path godot_project --script tests/smoke_highway.gd
 ```
 
-Archivos de prueba: `smoke_flow.gd`, `smoke_menu_ui.gd`, `smoke_race_lifecycle.gd`, `smoke_highway.gd`, `test_speed_reducer.gd`. Requieren `godot_project/bin/*.dll` recién compilado; sin él GDScript falla con `Could not find type "GodotBrain"`.
+Archivos de prueba: `smoke_flow.gd`, `smoke_menu_ui.gd`, `smoke_race_lifecycle.gd`, `smoke_highway.gd`, `test_speed_reducer.gd`, `test_turbo_obstacle.gd`, `test_oil_trap.gd`. Requieren `godot_project/bin/*.dll` recién compilado; sin él GDScript falla con `Could not find type "GodotBrain"`.
 
 ## Modalidades de juego (ModeCatalog)
 
@@ -126,9 +126,27 @@ El motor incluye un **turbo consumible** que se restablece al 100 % al inicio 
   - `turbo_recharge_percent` (float, 25 por defecto): puntos porcentuales de turbo que recarga.
   - `destroy_disappear_delay` (float, 3 s por defecto): tiempo que permanece visible la versión destruida.
 - El código no conoce mallas ni tamaños: sólo alterna la visibilidad de los dos `Node3D`. Para reemplazar los prototipos visuales basta con editar/instanciar los hijos de `VisualIntact`/`VisualDestroyed` en la escena.
-- Integrado en `HighwayManager3D.gd`: las oleadas de obstáculos eligen ~20 % de turbo, ~35 % reductores y ~45 % barreras. La escena es GDScript, así que se carga siempre sin depender de `ClassDB.class_exists("TurboObstacle")`.
+- Integrado en `HighwayManager3D.gd`: las oleadas de obstáculos eligen ~15 % de turbo, ~12 % trampas de aceite, ~30 % reductores y ~43 % barreras. La escena es GDScript, así que se carga siempre sin depender de `ClassDB.class_exists("TurboObstacle")`.
 - Instanciado de ejemplo en `scenes/TestWorld3D.tscn` como nodo `TurboObstacleTest` (posición (0, 0, -3)) para pruebas manuales.
 - Test headless: `tests/test_turbo_obstacle.gd` (marcador `TURBO_OBSTACLE_RESULT=`).
+
+### Trampa de Aceite (`OilTrap`)
+
+- Implementación **C++ GDExtension**: `src/godot/OilTrap.{hpp,cpp}` (hereda de `Node3D`), registrada en `register_types.cpp` y en `SConstruct`. La escena `scenes/obstacles/oil_trap.tscn` usa directamente la clase nativa (`type="OilTrap"`), por lo que requiere el DLL recompilado.
+- Escena base `scenes/obstacles/oil_trap.tscn`:
+  - `Area3D` + `CollisionShape3D`: sólo detección, capa 0 / máscara 1 (cuerpos de vehículos). No frena físicamente al coche.
+  - `VisualContainer` (`Node3D`): contiene un `MeshInstance3D` con `CylinderMesh` muy delgado y oscuro como charco temporal en `Y≈0`. Se puede sustituir por cualquier modelo `.glb` desde el editor sin tocar C++.
+- Al recibir `body_entered`, `OilTrap` busca un nodo con `apply_oil_effect` (sin acoplarse a `Car3D`) y lo invoca con `effect_duration`. Si `consume_on_trigger` es `true`, oculta el visual, desactiva la detección y hace `queue_free()`.
+- Efecto en `Car3D.gd`:
+  - Mientras `oil_effect_remaining > 0`, se invierte el `steer_input` (jugador e IA). Pisar otro charco sólo reinicia el temporizador, sin volver a invertir.
+  - Si el vehículo afectado es el jugador humano (`is_player`), se actualiza la mancha en pantalla; los autos IA no la muestran.
+  - `clear_oil_effect()` cancela el efecto de inmediato (también se llama en `reset_car`).
+- UI: `scripts/ui/OilOverlay.gd` en un `CanvasLayer` del grupo `oil_overlay`, con un `ColorRect` llamado `Smudge` oculto y `mouse_filter = IGNORE`. Está añadido a `Race3D.tscn`, `Highway3D.tscn` y `TestWorld3D.tscn`. El alfa se desvanece en los últimos `fade_out_time` segundos.
+- Propiedades del Inspector:
+  - `effect_duration` (float, 5.0 por defecto): duración de la inversión de controles y de la mancha.
+  - `consume_on_trigger` (bool, `true` por defecto): si el charco desaparece al pisarlo o permanece para otros corredores.
+- Instanciado de ejemplo en `scenes/TestWorld3D.tscn` como nodo `OilTrapTest` (posición (-8.5, 0, -5.76)) con `consume_on_trigger = false` para poder repetir la prueba manual sin reiniciar la escena.
+- Test headless: `tests/test_oil_trap.gd` (marcador `OIL_TRAP_RESULT=`).
 
 ## Flujo Git
 

@@ -59,5 +59,9 @@ godot-cpp/
 !godot_project/bin/neurogenetica.gdextension
 !godot_project/bin/*.dll
 godot_project/bin/~*.dll
+# Artefactos del enlazador de MinGW que acompañan al DLL de la GDExtension
+godot_project/bin/*.exp
+godot_project/bin/*.lib
+godot_project/bin/*.dll.a
 
 

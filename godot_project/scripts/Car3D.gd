@@ -40,6 +40,12 @@ var effective_max_speed: float = 0.0  # Velocidad máxima efectiva actual (para 
 var turbo: float = 100.0                              # Turbo restante (%)
 var turbo_active: bool = false                        # Verdadero mientras se aplica el impulso
 
+# Sistema de Trampa de Aceite (parpadeo visual + inversión temporal del giro)
+var oil_effect_remaining: float = 0.0    # Segundos restantes del efecto de aceite
+var oil_effect_total: float = 0.0        # Duración total aplicada (para el fundido del overlay)
+var oil_controls_inverted: bool = false  # Verdadero mientras el giro está invertido
+var _oil_overlay: CanvasLayer = null     # Overlay de mancha resuelto por grupo
+
 
 # Rendimiento y Carrera
 var fitness: float = 0.0
@@ -330,6 +336,9 @@ func _physics_process(delta: float):
 	# Actualizar modificadores de velocidad (recuperación, limpieza)
 	_update_speed_modifiers(delta)
 
+	# Actualizar el efecto de aceite (temporizador + mancha en pantalla)
+	_update_oil_effect(delta)
+
 	# 1. Obtener entradas de conducción (Humano o Red Neuronal C++)
 	var steer_input: float = 0.0
 	var throttle_input: float = 0.0
@@ -356,6 +365,10 @@ func _physics_process(delta: float):
 		if outputs.size() >= 2:
 			steer_input = clamp(outputs[0], -1.0, 1.0)
 			throttle_input = clamp(outputs[1], -1.0, 1.0)
+
+	# Efecto de aceite: invertir el giro mientras esté activo
+	if oil_controls_inverted:
+		steer_input = -steer_input
 
 	# 1b. Actualizar el turbo del jugador (se consume conforme a su uso)
 	var turbo_pressed: bool = is_player and Input.is_key_pressed(KEY_SHIFT)
@@ -480,6 +493,56 @@ func _update_turbo(delta: float, throttle_input: float, turbo_pressed: bool) -> 
 func recharge_turbo(percent: float) -> void:
 	"""Recarga el turbo en un porcentaje (puntos porcentuales) sin pasarse del máximo."""
 	turbo = clampf(turbo + percent, 0.0, turbo_max)
+
+# --- Sistema de Trampa de Aceite ---
+
+func apply_oil_effect(duration: float) -> void:
+	"""Aplica (o reinicia) el efecto de aceite sobre este vehículo.
+	La primera vez invierte el giro; si ya estaba activo sólo reinicia el
+	temporizador para no volver a invertir los controles."""
+	var clamped_duration := maxf(duration, 0.0)
+	if clamped_duration <= 0.0:
+		return
+	oil_controls_inverted = true
+	oil_effect_remaining = clamped_duration
+	oil_effect_total = clamped_duration
+	if is_player:
+		_update_oil_overlay()
+
+func is_under_oil_effect() -> bool:
+	"""Verdadero mientras el vehículo sufre el efecto de aceite."""
+	return oil_effect_remaining > 0.0
+
+func clear_oil_effect() -> void:
+	"""Cancela inmediatamente el efecto de aceite y su mancha en pantalla."""
+	oil_effect_remaining = 0.0
+	oil_effect_total = 0.0
+	oil_controls_inverted = false
+	if is_player:
+		_update_oil_overlay()
+
+func _update_oil_effect(delta: float) -> void:
+	if oil_effect_remaining <= 0.0:
+		return
+	oil_effect_remaining = maxf(0.0, oil_effect_remaining - delta)
+	if oil_effect_remaining <= 0.0:
+		oil_controls_inverted = false
+	if is_player:
+		_update_oil_overlay()
+
+func _get_oil_overlay() -> CanvasLayer:
+	if not is_inside_tree():
+		return null
+	if is_instance_valid(_oil_overlay):
+		return _oil_overlay
+	_oil_overlay = get_tree().get_first_node_in_group("oil_overlay") as CanvasLayer
+	return _oil_overlay
+
+func _update_oil_overlay() -> void:
+	var overlay := _get_oil_overlay()
+	if overlay == null or not overlay.has_method("set_oil_progress"):
+		return
+	overlay.call("set_oil_progress", oil_effect_remaining, oil_effect_total)
 
 func apply_speed_modifier_drag(forward_speed: float, speed_limit: float, drag_mult: float) -> void:
 	if forward_speed <= speed_limit:
@@ -667,6 +730,7 @@ func reset_car(spawn_transform: Transform3D):
 	total_collisions = 0
 	speed_modifiers.clear()
 	effective_max_speed = 0.0
+	clear_oil_effect()
 	if impact_controller:
 		impact_controller.reset_controller()
 
@@ -764,7 +828,8 @@ func update_label(force: bool = false):
 		var prefix = "⭐ [TÚ]\n" if is_player else ""
 		var grass_warn = " ⚠️[PASTO]" if is_in_grass else ""
 		var slow_warn = " 🐢" if speed_modifiers.size() > 0 else ""
-		new_text = "%s%s\n[%.0f%% HP]%s%s %.0f km/h" % [prefix, car_name, health, grass_warn, slow_warn, abs(speed * 3.6)]
+		var oil_warn = " 🛢️[ACEITE]" if oil_controls_inverted else ""
+		new_text = "%s%s\n[%.0f%% HP]%s%s%s %.0f km/h" % [prefix, car_name, health, grass_warn, slow_warn, oil_warn, abs(speed * 3.6)]
 		if is_player:
 			new_color = Color(1.0, 0.9, 0.2)
 		elif is_in_grass:
