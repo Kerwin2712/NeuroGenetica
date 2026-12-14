@@ -1,0 +1,63 @@
+extends SceneTree
+
+var all_ok := true
+
+
+func _initialize() -> void:
+	call_deferred("_test_vehicle_stays_on_test_ground")
+
+
+func _test_vehicle_stays_on_test_ground() -> void:
+	var world_scene: PackedScene = load("res://scenes/TestWorld3D.tscn")
+	var world := world_scene.instantiate()
+	root.add_child(world)
+
+	await create_timer(1.5).timeout
+
+	var player := world.get_node("GD3DPlayer") as VehicleBody3D
+	var camera := player.get_node("CameraRig3D") as CameraRig3D
+	_check(player.center_of_mass.y < 0.3, "El centro de masa quedó más bajo")
+	_check(player.global_position.y > 0.0, "El vehículo permanece sobre el suelo")
+	_check(world.get_viewport().get_camera_3d() == camera, "El mundo usa la cámara integrada del coche")
+	var forward := player.global_transform.basis.z.normalized()
+	_check(
+		(camera.global_position - player.global_position).dot(forward) < 0.0,
+		"La cámara queda detrás del coche"
+	)
+	_check(
+		(-camera.global_transform.basis.z).dot(forward) > 0.9,
+		"La cámara mira hacia delante"
+	)
+
+	var grounded_wheels := 0
+	for child in player.get_children():
+		if child is VehicleWheel3D and child.is_in_contact():
+			grounded_wheels += 1
+	_check(grounded_wheels >= 2, "Al menos dos ruedas detectan el suelo")
+
+	Input.action_press("ui_left")
+	player.linear_velocity = Vector3.ZERO
+	player.steering = 0.0
+	player.call("_physics_process", 0.1)
+	var steering_at_low_speed: float = player.steering
+
+	player.linear_velocity = Vector3(30.0, 0.0, 0.0)
+	player.steering = 0.0
+	player.call("_physics_process", 0.1)
+	var steering_at_high_speed: float = player.steering
+	Input.action_release("ui_left")
+	_check(
+		absf(steering_at_high_speed) < absf(steering_at_low_speed),
+		"El ángulo de giro disminuye al aumentar la velocidad"
+	)
+
+	print("VEHICLE_GROUND_TEST_RESULT=", all_ok)
+	quit(0 if all_ok else 1)
+
+
+func _check(condition: bool, message: String) -> void:
+	if condition:
+		print("  [OK] ", message)
+	else:
+		all_ok = false
+		push_error("  [FAIL] " + message)
