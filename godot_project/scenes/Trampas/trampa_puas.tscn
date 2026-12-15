@@ -1,0 +1,59 @@
+[gd_scene format=3 uid="uid://cbqfcb0hao5u5"]
+
+[ext_resource type="PackedScene" uid="uid://b3kmg5qrwmd3u" path="res://textures/Trampas/Trampa de puas/Trampa_puas.glb" id="1_hi1k4"]
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_kenls"]
+size = Vector3(1.5961914, 1, 1.5786743)
+
+[sub_resource type="Animation" id="Animation_hi1k4"]
+length = 0.001
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("Trampa-puas/Puas:position")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Vector3(0, -0.4, 0)]
+}
+
+[sub_resource type="Animation" id="Animation_t087x"]
+resource_name = "ciclo_puas"
+length = 4.0
+loop_mode = 1
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("Trampa-puas/Puas:position")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 1.5, 1.7, 2.2, 2.3, 3.7, 3.9),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1),
+"update": 0,
+"values": [Vector3(0, -0.4, 0), Vector3(0, -0.4, 0), Vector3(0, -0.25, 0), Vector3(0, -0.25, 0), Vector3(0, 0.25, 0), Vector3(0, 0.25, 0), Vector3(0, -0.4, 0)]
+}
+
+[sub_resource type="AnimationLibrary" id="AnimationLibrary_wyppm"]
+_data = {
+&"RESET": SubResource("Animation_hi1k4"),
+&"ciclo_puas": SubResource("Animation_t087x")
+}
+
+[node name="Trampa_puas" unique_id=1350493872 instance=ExtResource("1_hi1k4")]
+
+[node name="Puas" parent="Trampa-puas" parent_id_path=PackedInt32Array(90391690) index="1" unique_id=1595077056]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.4, 0)
+
+[node name="AreaDano" type="Area3D" parent="Trampa-puas/Puas" index="0" unique_id=1157478295]
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Trampa-puas/Puas/AreaDano" index="0" unique_id=720314898]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.0012207031, 1.5, 0.00076293945)
+shape = SubResource("BoxShape3D_kenls")
+
+[node name="Ciclo_puas" type="AnimationPlayer" parent="." index="1" unique_id=128986235]
+libraries/ = SubResource("AnimationLibrary_wyppm")
+autoplay = &"ciclo_puas"
