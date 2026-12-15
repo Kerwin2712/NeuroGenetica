@@ -30,7 +30,7 @@ func _process(delta: float) -> bool:
 		_check(race_layer.get_child_count() == 0, "RaceLayer vacío al arrancar")
 		_check(router.has_menu(), "SceneRouter registra el menú")
 		_check(not router.is_race_active(), "No hay carrera activa al arrancar")
-		_check(_count_cars(root) == 0, "Ningún Car3D instanciado al arrancar")
+		_check(_count_cars(root) == 0, "Ningún vehículo instanciado al arrancar")
 		_check(_count_tracks(root) == 0, "Ningún Track3D instanciado al arrancar")
 
 	elif stage == 1 and t > 0.6:
@@ -46,8 +46,17 @@ func _process(delta: float) -> bool:
 		var race: Node = race_layer.get_child(0)
 		_check(race.get_node_or_null("CanvasLayer/HUD/MainMenuPanel") == null, "Race3D ya no contiene menú")
 		_check(race.cars.size() == 10, "10 coches en pista (real=%d)" % race.cars.size())
-		_check(_count_cars(root) == 10, "Exactamente 10 Car3D en el árbol")
+		_check(_count_cars(root) == 10, "Exactamente 10 VehicleBody3D en el árbol")
 		_check(_count_tracks(root) == 1, "Exactamente 1 Track3D en el árbol")
+		_check(race.cars[0] is RaceVehicle3D, "La carrera usa VehicleBody3D")
+		_check(race.cars[0].track_ref == race.track, "El vehículo recibe la referencia del circuito")
+		_check(race.cars[0].get_node_or_null("CameraRig3D") == null, "El vehículo no duplica la cámara de carrera")
+		var expected_forward: Vector3 = race.track.to_global(race.track.centerline_points[1]) \
+			- race.track.to_global(race.track.centerline_points[0])
+		var vehicle_forward: Vector3 = race.cars[0].global_transform.basis.z
+		expected_forward.y = 0.0
+		vehicle_forward.y = 0.0
+		_check(vehicle_forward.normalized().dot(expected_forward.normalized()) > 0.99, "VehicleBody3D apunta hacia el sentido de la pista")
 		_check(race.track != null and race.track.checkpoints.size() > 10, "Circuito cargado desde catálogo")
 		_check(race.match_state == race.MatchState.COUNTDOWN, "Carrera arranca en COUNTDOWN")
 		_check(race.cars[0].is_player, "Copa: coche 0 es jugador")
@@ -58,10 +67,14 @@ func _process(delta: float) -> bool:
 		var race: Node = app.get_node("RaceLayer").get_child(0)
 		_check(race.match_state == race.MatchState.RACING, "Estado RACING tras semáforo")
 		var moved := 0
+		var updated_race_metrics := false
 		for c in race.cars:
 			if abs(c.speed) > 0.5:
 				moved += 1
+			if c.race_time > 0.0 and c.top_speed_kmh > 0.0 and c.fitness > 150.0:
+				updated_race_metrics = true
 		_check(moved > 0, "Coches en movimiento (real=%d)" % moved)
+		_check(updated_race_metrics, "VehicleBody3D actualiza telemetría y fitness de carrera")
 		Engine.time_scale = 4.0
 		race.request_exit_to_menu()
 		_check(not router.is_race_active(), "Carrera liberada al salir")
@@ -69,7 +82,7 @@ func _process(delta: float) -> bool:
 		_check(router.has_menu(), "Menú recreado al salir")
 		_check(app.get_node("MenuLayer").get_child_count() == 1, "MenuLayer contiene el menú de nuevo")
 		_check(Engine.time_scale == 1.0, "time_scale restaurado a 1.0")
-		_check(_count_cars(root) == 0, "Sin Car3D tras liberar la carrera")
+		_check(_count_cars(root) == 0, "Sin vehículos tras liberar la carrera")
 		_check(_count_tracks(root) == 0, "Sin Track3D tras liberar la carrera")
 
 	elif stage == 3 and t > 7.4:
@@ -119,7 +132,7 @@ func _check(cond: bool, label: String) -> void:
 		all_ok = false
 
 func _count_cars(node: Node) -> int:
-	var count := 1 if node is Car3D else 0
+	var count := 1 if node is RaceVehicle3D else 0
 	for child in node.get_children():
 		count += _count_cars(child)
 	return count

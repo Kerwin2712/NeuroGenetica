@@ -1,8 +1,28 @@
 extends VehicleBody3D
+class_name RaceVehicle3D
 
 var giro_maximo: float = 0.3
 var velocidad_giro: float = 10.0
 var potencia: float = 220.0
+
+@export var car_id: int = 1
+@export var car_name: String = "Auto"
+var car_color: Color = Color.WHITE
+var track_ref: Track3D
+var is_frozen: bool = false:
+	set(value):
+		is_frozen = value
+		if is_inside_tree():
+			_sync_sensor_rays_enabled()
+			if value:
+				engine_force = 0.0
+				steering = 0.0
+				linear_velocity = Vector3.ZERO
+				angular_velocity = Vector3.ZERO
+				_set_wheel_brakes(100.0)
+			else:
+				_set_wheel_brakes(0.0)
+var is_in_grass: bool = false
 
 @export_range(1.0, 1000.0, 1.0) var max_health: float = 100.0
 var health: float = 100.0
@@ -24,12 +44,46 @@ var oil_effect_remaining: float = 0.0
 var oil_effect_total: float = 0.0
 var oil_controls_inverted: bool = false
 
+var fitness: float = 0.0
+var distance_traveled: float = 0.0
+var current_lap: int = 0
+var current_checkpoint: int = 0
+var checkpoints_passed: int = 0
+var current_lap_time: float = 0.0
+var best_lap_time: float = 999.0
+var top_speed_kmh: float = 0.0
+var training_level: int = 1
+var race_time: float = 0.0
+
+var speed: float:
+	get:
+		var forward := global_transform.basis.z
+		forward.y = 0.0
+		return linear_velocity.dot(forward.normalized()) if forward.length_squared() > 0.0001 else 0.0
+	set(value):
+		var forward := global_transform.basis.z
+		forward.y = 0.0
+		linear_velocity = forward.normalized() * value if forward.length_squared() > 0.0001 else Vector3.ZERO
+
+var velocity: Vector3:
+	get:
+		return linear_velocity
+	set(value):
+		linear_velocity = value
+
 @onready var centro_de_masa: Node3D = $"centro de masa"
+@onready var body_visual: MeshInstance3D = $"1980s-sports-car/1980s-sports-car_body"
 
 var _previous_linear_velocity: Vector3 = Vector3.ZERO
 var _impact_cooldowns: Dictionary = {}
 var _vehicle_collision_profile: VehicleInteractionProfile
 var _oil_overlay: CanvasLayer
+var label_3d: Label3D
+var debug_show_rays: bool = false
+var sensor_debug_instance: MeshInstance3D
+var sensor_debug_mesh: ImmediateMesh
+var _label_update_timer: float = 0.0
+var _last_label_text: String = ""
 var sensor_rays: Array[RayCast3D] = []
 var _sensor_inputs := PackedFloat32Array()
 
@@ -49,6 +103,7 @@ func _ready() -> void:
 	_sensor_inputs.resize(6)
 	for ray in sensor_rays:
 		ray.add_exception(self)
+	_sync_sensor_rays_enabled()
 	contact_monitor = true
 	max_contacts_reported = 8
 	health = max_health
@@ -59,6 +114,8 @@ func _ready() -> void:
 	else:
 		_vehicle_collision_profile = profile_resource.duplicate() as VehicleInteractionProfile
 	turbo = turbo_max
+	_create_race_label()
+	_setup_sensor_debug_mesh()
 	if not body_entered.is_connected(_on_body_entered):
 		body_entered.connect(_on_body_entered)
 
@@ -74,12 +131,26 @@ func _physics_process(delta: float) -> void:
 	for impact_id in invalid_impact_ids:
 		_impact_cooldowns.erase(impact_id)
 
+	if is_frozen:
+		engine_force = 0.0
+		steering = 0.0
+		linear_velocity = Vector3.ZERO
+		angular_velocity = Vector3.ZERO
+		turbo_active = false
+		_set_wheel_brakes(100.0)
+		if debug_show_rays and is_alive:
+			_update_sensor_debug_mesh()
+		return
+
 	if not is_alive:
 		engine_force = 0.0
 		steering = 0.0
 		turbo_active = false
+		_set_wheel_brakes(100.0)
+		update_label()
 		return
 
+	race_time += delta
 	var throttle_input := 0.0
 	var steering_input := 0.0
 	if is_player:
@@ -116,6 +187,157 @@ func _physics_process(delta: float) -> void:
 		entrada_giro = -entrada_giro
 	steering = lerpf(steering, entrada_giro * giro_maximo_actual, velocidad_giro * delta)
 
+	var effective_drag := _get_effective_drag_multiplier()
+	if track_ref != null:
+		is_in_grass = not track_ref.is_on_track(global_position)
+		if is_in_grass:
+			take_damage(12.0 * delta)
+			var horizontal_velocity := linear_velocity
+			horizontal_velocity.y = 0.0
+			if horizontal_velocity.length_squared() > 0.0001:
+				apply_central_force(-horizontal_velocity.normalized() * 22.0 * effective_drag)
+	else:
+		is_in_grass = false
+
+	current_lap_time += delta
+	var current_kmh := absf(speed * 3.6)
+	top_speed_kmh = maxf(top_speed_kmh, current_kmh)
+	if track_ref != null and not track_ref.checkpoints.is_empty():
+		var target_idx := (current_checkpoint + 1) % track_ref.checkpoints.size()
+		var target_pos: Vector3 = track_ref.checkpoints[target_idx]
+		var check_radius := track_ref.track_width * 0.75
+		if global_position.distance_squared_to(target_pos) < check_radius * check_radius:
+			current_checkpoint = target_idx
+			checkpoints_passed += 1
+			if current_checkpoint == 0:
+				current_lap += 1
+				best_lap_time = minf(best_lap_time, current_lap_time)
+				current_lap_time = 0.0
+
+	distance_traveled += absf(speed) * delta
+	fitness = distance_traveled + current_lap * 3000.0 + checkpoints_passed * 120.0 \
+		+ health * 1.5 - total_collisions * 12.0
+	training_level = clampi(1 + int(fitness / 400.0), 1, 10)
+	if track_ref != null and race_time > 6.0 and distance_traveled < 15.0:
+		take_damage(20.0 * delta)
+
+	if debug_show_rays:
+		_update_sensor_debug_mesh()
+	_label_update_timer += delta
+	if _label_update_timer >= 0.20:
+		_label_update_timer = 0.0
+		update_label()
+
+
+func _sync_sensor_rays_enabled() -> void:
+	var need_rays := is_alive and not is_frozen and ((not is_player) or debug_show_rays)
+	for ray in sensor_rays:
+		if is_instance_valid(ray):
+			ray.enabled = need_rays
+
+
+func set_debug_rays_visible(enabled: bool) -> void:
+	debug_show_rays = enabled
+	_sync_sensor_rays_enabled()
+	if is_instance_valid(sensor_debug_instance):
+		sensor_debug_instance.visible = enabled
+	if not enabled and is_instance_valid(sensor_debug_mesh):
+		sensor_debug_mesh.clear_surfaces()
+
+
+func _setup_sensor_debug_mesh() -> void:
+	sensor_debug_mesh = ImmediateMesh.new()
+	sensor_debug_instance = MeshInstance3D.new()
+	sensor_debug_instance.name = "SensorDebug"
+	sensor_debug_instance.mesh = sensor_debug_mesh
+	var material := StandardMaterial3D.new()
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.no_depth_test = true
+	material.albedo_color = Color(0.2, 0.85, 1.0)
+	sensor_debug_instance.material_override = material
+	sensor_debug_instance.visible = debug_show_rays
+	add_child(sensor_debug_instance)
+
+
+func _update_sensor_debug_mesh() -> void:
+	if not is_instance_valid(sensor_debug_mesh):
+		return
+	sensor_debug_mesh.clear_surfaces()
+	sensor_debug_mesh.surface_begin(Mesh.PRIMITIVE_LINES)
+	for ray in sensor_rays:
+		if not is_instance_valid(ray):
+			continue
+		var start := to_local(ray.global_position)
+		var end := to_local(ray.get_collision_point()) if ray.is_colliding() \
+			else to_local(ray.to_global(ray.target_position))
+		sensor_debug_mesh.surface_add_vertex(start)
+		sensor_debug_mesh.surface_add_vertex(end)
+	sensor_debug_mesh.surface_end()
+
+
+func _create_race_label() -> void:
+	label_3d = Label3D.new()
+	label_3d.name = "RaceLabel"
+	label_3d.position = Vector3(0.0, 2.0, 0.0)
+	label_3d.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	label_3d.font_size = 32
+	label_3d.pixel_size = 0.005
+	label_3d.outline_size = 6
+	add_child(label_3d)
+	update_label(true)
+
+
+func update_label(force: bool = false) -> void:
+	if not is_instance_valid(label_3d):
+		return
+	var label_text: String
+	var label_color: Color
+	if is_alive:
+		var prefix := "⭐ [TÚ]\n" if is_player else ""
+		var grass_warning := " ⚠️[PASTO]" if is_in_grass else ""
+		var slow_warning := " 🐢" if not speed_modifiers.is_empty() else ""
+		var oil_warning := " 🛢️[ACEITE]" if oil_controls_inverted else ""
+		label_text = "%s%s\n[%.0f%% HP]%s%s%s %.0f km/h" % [
+			prefix, car_name, health, grass_warning, slow_warning, oil_warning, absf(speed * 3.6)
+		]
+		label_color = Color(1.0, 0.9, 0.2) if is_player else car_color
+		if is_in_grass:
+			label_color = Color(1.0, 0.3, 0.2)
+		elif health <= 30.0:
+			label_color = Color(1.0, 0.3, 0.3)
+	else:
+		label_text = "%s\n[DESTRUIDO]" % car_name
+		label_color = Color(0.6, 0.6, 0.6)
+	if force or label_text != _last_label_text:
+		_last_label_text = label_text
+		label_3d.text = label_text
+	label_3d.modulate = label_color
+
+
+func set_car_color(new_color: Color) -> void:
+	car_color = new_color
+	if is_instance_valid(body_visual):
+		_apply_vehicle_color(body_visual)
+	update_label(true)
+
+
+func _apply_vehicle_color(node: Node) -> void:
+	if node is MeshInstance3D:
+		var mesh_instance := node as MeshInstance3D
+		if mesh_instance.mesh != null:
+			for surface in range(mesh_instance.mesh.get_surface_count()):
+				var material := mesh_instance.get_active_material(surface)
+				if material is BaseMaterial3D:
+					var tinted_material := (material as BaseMaterial3D).duplicate() as BaseMaterial3D
+					tinted_material.albedo_color = car_color
+					mesh_instance.set_surface_override_material(surface, tinted_material)
+
+
+func remove_embedded_camera() -> void:
+	var embedded_camera := get_node_or_null("CameraRig3D")
+	if embedded_camera != null:
+		remove_child(embedded_camera)
+		embedded_camera.free()
 
 func read_sensors() -> PackedFloat32Array:
 	const MAX_RANGE := 35.0
@@ -415,9 +637,12 @@ func die() -> void:
 	speed_modifiers.clear()
 	clear_oil_effect()
 	_set_wheel_brakes(100.0)
+	_sync_sensor_rays_enabled()
+	update_label(true)
 
 
 func reset_car(spawn_transform: Transform3D) -> void:
+	is_frozen = false
 	global_transform = spawn_transform
 	linear_velocity = Vector3.ZERO
 	angular_velocity = Vector3.ZERO
@@ -427,6 +652,17 @@ func reset_car(spawn_transform: Transform3D) -> void:
 	health = max_health
 	is_alive = true
 	total_collisions = 0
+	is_in_grass = false
+	fitness = 0.0
+	distance_traveled = 0.0
+	current_lap = 0
+	current_checkpoint = 0
+	checkpoints_passed = 0
+	current_lap_time = 0.0
+	best_lap_time = 999.0
+	top_speed_kmh = 0.0
+	training_level = 1
+	race_time = 0.0
 	turbo = turbo_max
 	turbo_active = false
 	speed_modifiers.clear()
@@ -434,3 +670,6 @@ func reset_car(spawn_transform: Transform3D) -> void:
 	_impact_cooldowns.clear()
 	_set_wheel_brakes(0.0)
 	reset_physics_interpolation()
+	_label_update_timer = 0.0
+	_sync_sensor_rays_enabled()
+	update_label(true)
