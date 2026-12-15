@@ -51,7 +51,7 @@ godot --headless --path godot_project --script tests/smoke_flow.gd
 godot --headless --path godot_project --script tests/smoke_highway.gd
 ```
 
-Archivos de prueba: `smoke_flow.gd`, `smoke_menu_ui.gd`, `smoke_race_lifecycle.gd`, `smoke_highway.gd`, `test_speed_reducer.gd`, `test_turbo_obstacle.gd`, `test_oil_trap.gd`. Requieren `godot_project/bin/*.dll` recién compilado; sin él GDScript falla con `Could not find type "GodotBrain"`.
+Archivos de prueba: `smoke_flow.gd`, `smoke_menu_ui.gd`, `smoke_race_lifecycle.gd`, `smoke_highway.gd`, `test_speed_reducer.gd`, `test_turbo_obstacle.gd`, `test_oil_trap.gd`, `test_vehicle_body_ai.gd`. Requieren `godot_project/bin/*.dll` recién compilado; sin él GDScript falla con `Could not find type "GodotBrain"`.
 
 ## Modalidades de juego (ModeCatalog)
 
@@ -81,7 +81,8 @@ Equipos guardados (4): `Escuderia_Novatos.json`, `Escuderia_GT_Pro.json`, `Escud
 
 - **`SpatialTree3D`** (`scripts/SpatialTree3D.gd`): árbol de partición espacial 3D (AABB) para indexar geometría de pista; podado O(log N) para raycasting y consulta de pista. Cero alloc, salida temprana O(1) en pista.
 - **`MaxHeap`** (`scripts/MaxHeap.gd`): cola de prioridad genérica; push/pop/peek_max en O(log N), get_top_k en O(k log N). Usado en selección elitista (entrenador y copa).
-- **`VehicleInteractionProfile`** (`scripts/VehicleInteractionProfile.gd`): Resource configurable de daño por impacto (velocidad relativa, umbral, cooldown, máx). Usado por `VehicleImpactController.gd`.
+- **`VehicleInteractionProfile`** (`scripts/VehicleInteractionProfile.gd`): Resource configurable de daño por impacto (velocidad relativa, umbral, cooldown, máx). Usado por `VehicleImpactController.gd` y `scenes/vehicle_body_3d.gd`; este último calcula daño en `body_entered`, controla salud/muerte y restaura el vehículo al reiniciarlo. `ReductorVelocidad.gd` aplica modificadores a ambos vehículos mediante `add_speed_modifier`/`remove_speed_modifier`.
+- `Car3D` y `VehicleBody3D` usan cinco rayos de distancia y la velocidad normalizada como seis entradas para `GodotBrain` (arquitectura fija 6 → 8 → 2; 74 pesos). `VehicleBody3D` tiene el frente en su eje local `+Z`; sus sensores y cálculos de velocidad deben respetar esa orientación.
 
 ## Gotchas
 
@@ -107,7 +108,7 @@ El motor incluye un **turbo consumible** que se restablece al 100 % al inicio 
   - Se consume a 30 % por segundo; al agotarse el turbo se desactiva.  
   - El método `recharge_turbo(percent)` permite a otros sistemas (p. ej. `TurboObstacle`) recargar el tanque sin pasarse de `turbo_max`.
   - Durante la activación, el coche recibe `+25 %` de velocidad máxima efectiva y `+25 %` de fuerza de aceleración.  
-  - Los valores se muestran en el HUD de `Race3D` y `Highway3D` con una barra azul y el texto "`Turbo [Shift]: XX %`".  
+  - Los valores se muestran en el HUD de `Race3D`, `Highway3D` y `TestWorld3D`. `Car3D` y `VehicleBody3D` permiten recargar y consumir turbo.
   - Si el coche se congela o muere el turbo se desactiva.  
 - **Ventajas**:  
   - Diferenciar las dos métricas (velocidad máxima vs. aceleración) permite afinar el gameplay sin romper el equilibrio de la IA o la progresión de la pista.  
@@ -138,9 +139,9 @@ El motor incluye un **turbo consumible** que se restablece al 100 % al inicio 
   - `VisualContainer` (`Node3D`): contiene un `MeshInstance3D` (`PuddleMesh`) con un `PlaneMesh` horizontal y `ShaderMaterial` (`resources/shaders/oil_puddle.gdshader`): charco oscuro procedural con borde irregular y brillo húmedo en `Y≈0`. Se puede sustituir por cualquier modelo `.glb` desde el editor sin tocar C++ ni el shader.
   - **Importante de formato**: en los `.tscn` los `[sub_resource]` deben ir siempre antes de los `[node]`; si no, Godot falla al cargar con `Parse Error: Unknown tag 'sub_resource'`.
 - Al recibir `body_entered`, `OilTrap` busca un nodo con `apply_oil_effect` (sin acoplarse a `Car3D`) y lo invoca con `effect_duration`. Si `consume_on_trigger` es `true`, oculta el visual, desactiva la detección y hace `queue_free()`.
-- Efecto en `Car3D.gd`:
-  - Mientras `oil_effect_remaining > 0`, se invierte el `steer_input` (jugador e IA). Pisar otro charco sólo reinicia el temporizador, sin volver a invertir.
-  - El temporizador se actualiza al principio de `_physics_process`, antes de los retornos por congelado/muerte: así la mancha nunca se queda atascada.
+- Efecto en `Car3D.gd` y `scenes/vehicle_body_3d.gd`:
+  - Mientras `oil_effect_remaining > 0`, se invierte el giro. Pisar otro charco sólo reinicia el temporizador, sin volver a invertir.
+  - El temporizador se actualiza al principio de `_physics_process`, incluso si el vehículo está congelado o destruido, para que la mancha no se quede atascada.
   - Si el vehículo afectado es el jugador humano (`is_player`), se actualiza la mancha en pantalla; los autos IA no la muestran.
   - `clear_oil_effect()` cancela el efecto de inmediato (se llama en `reset_car` y en `die()`, y `_exit_tree` retira la mancha al abandonar la escena).
 - UI: `scripts/ui/OilOverlay.gd` en un `CanvasLayer` del grupo `oil_overlay` con `layer = 0` (por debajo del HUD, que va en la capa 1) y un `TextureRect` llamado `Smudge` oculto, con un `GradientTexture2D` radial y `mouse_filter = IGNORE`. Está añadido a `Race3D.tscn`, `Highway3D.tscn` y `TestWorld3D.tscn`. El alfa se desvanece en los últimos `fade_out_time` segundos.

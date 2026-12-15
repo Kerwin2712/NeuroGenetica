@@ -6,8 +6,8 @@
 [ext_resource type="PackedScene" uid="uid://blmrxeb62n5y0" path="res://scenes/obstacles/reductor_velocidad.tscn" id="4_reductor"]
 [ext_resource type="PackedScene" uid="uid://mju4u4b0fy2a" path="res://scenes/obstacles/barrera_concreto.tscn" id="5_barrera"]
 [ext_resource type="PackedScene" path="res://scenes/obstacles/turbo_obstacle.tscn" id="6_turbo"]
-[ext_resource type="Script" path="res://scripts/ui/OilOverlay.gd" id="7_oiloverlay"]
-[ext_resource type="PackedScene" path="res://scenes/obstacles/oil_trap.tscn" id="8_oiltrap"]
+[ext_resource type="Script" uid="uid://di6k1olaqqdqo" path="res://scripts/ui/OilOverlay.gd" id="7_oiloverlay"]
+[ext_resource type="PackedScene" uid="uid://bfl1884berf1a" path="res://scenes/obstacles/oil_trap.tscn" id="8_oiltrap"]
 
 [sub_resource type="Environment" id="Environment_test"]
 background_mode = 1
@@ -67,7 +67,7 @@ shadow_enabled = true
 collision_layer = 2
 
 [node name="GroundMesh" type="MeshInstance3D" parent="Ground" unique_id=1080889087]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.5, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.05393982, -0.4999962, 0.07661247)
 mesh = SubResource("Mesh_ground")
 
 [node name="GroundCollision" type="CollisionShape3D" parent="Ground" unique_id=1365624835]
@@ -121,7 +121,7 @@ layout_mode = 2
 text = "Flechas: conducir | Vehículo: selector
 V: cambiar cámara | R: reiniciar"
 
-[node name="VehicleSelector" type="OptionButton" parent="CanvasLayer/HUD/InfoPanel/VBox"]
+[node name="VehicleSelector" type="OptionButton" parent="CanvasLayer/HUD/InfoPanel/VBox" unique_id=2054462453]
 layout_mode = 2
 
 [node name="HealthLabel" type="Label" parent="CanvasLayer/HUD" unique_id=639620103]
@@ -187,6 +187,9 @@ vertical_alignment = 1
 [node name="TurboObstacleTest" parent="." unique_id=1261680614 instance=ExtResource("6_turbo")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.6057568, 0, -5.5334015)
 
+[node name="TurboObstacleTest" parent="TurboObstacleTest" unique_id=1843226206 instance=ExtResource("6_turbo")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.6057568, 0, -16.837852)
+
 [node name="ReductorVelocidadTest" parent="." unique_id=813666948 instance=ExtResource("4_reductor")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -5.760949)
 
@@ -194,14 +197,13 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -5.760949)
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8, 0, -5.760949)
 
 [node name="OilTrapTest" parent="." unique_id=813667100 instance=ExtResource("8_oiltrap")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -8.5, 0, -5.760949)
 consume_on_trigger = false
 
-[node name="OilOverlay" type="CanvasLayer" parent="." groups=["oil_overlay"]]
+[node name="OilOverlay" type="CanvasLayer" parent="." unique_id=353581420 groups=["oil_overlay"]]
 layer = 0
 script = ExtResource("7_oiloverlay")
 
-[node name="Smudge" type="TextureRect" parent="OilOverlay"]
+[node name="Smudge" type="TextureRect" parent="OilOverlay" unique_id=806183120]
 visible = false
 modulate = Color(1, 1, 1, 0)
 anchors_preset = 15
@@ -212,6 +214,5 @@ grow_vertical = 2
 mouse_filter = 2
 texture = SubResource("GradientTexture2D_smudge")
 expand_mode = 1
-stretch_mode = 0
 
 [editable path="ReductorVelocidadTest"]

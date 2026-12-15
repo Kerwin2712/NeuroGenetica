@@ -27,7 +27,10 @@ func _process(delta: float) -> bool:
 		_check(router.start_race(config), "start_race(endless) devuelve true")
 		var hw: Node = app.get_node("RaceLayer").get_child(0)
 		_check(hw != null, "Escena Highway3D cargada")
+		_check(hw.player_car is RaceVehicle3D, "Autopista usa VehicleBody3D")
+		_check(hw.player_car != null and hw.player_car.get_node_or_null("CameraRig3D") == null, "El vehículo no duplica la cámara de autopista")
 		_check(hw.player_car != null and hw.player_car.is_player, "Jugador presente en Autopista")
+		_check(hw.player_car != null and hw.player_car.global_transform.basis.z.normalized().dot(Vector3.FORWARD) > 0.99, "VehicleBody3D apunta hacia el tráfico")
 		_check(hw.ai_cars.size() == 6, "6 autos IA en Autopista (real=%d)" % hw.ai_cars.size())
 		_check(hw.road_segments.size() == 6, "6 segmentos reciclables creados")
 		_check(hw.active_obstacles.size() > 0, "Obstáculos iniciales generados (real=%d)" % hw.active_obstacles.size())
@@ -43,6 +46,8 @@ func _process(delta: float) -> bool:
 			if absf(ai.speed) > 1.0:
 				moving_ai += 1
 		_check(moving_ai > 0, "Autos IA circulando con GodotBrain (real=%d)" % moving_ai)
+		var invalid_before_death := _find_invalid_transforms(hw)
+		_check(invalid_before_death.is_empty(), "Transformaciones finitas antes de morir (inválidas=%s)" % [str(invalid_before_death)])
 		# Probar fin de partida al morir el jugador
 		hw.player_car.die()
 
@@ -50,6 +55,8 @@ func _process(delta: float) -> bool:
 		stage = 3
 		var hw: Node = app.get_node("RaceLayer").get_child(0)
 		_check(hw.state == hw.State.GAME_OVER, "Al morir el jugador termina la partida (GAME_OVER)")
+		var invalid_transforms := _find_invalid_transforms(hw)
+		_check(invalid_transforms.is_empty(), "Transformaciones finitas tras la muerte (inválidas=%s)" % [str(invalid_transforms)])
 		_check(hw.hud_results_panel.visible, "Panel de resultados visible tras morir")
 		hw.request_exit_to_menu()
 
@@ -71,3 +78,16 @@ func _check(cond: bool, label: String) -> void:
 	else:
 		print("  [FAIL] ", label)
 		all_ok = false
+
+func _find_invalid_transforms(node: Node) -> Array[String]:
+	var invalid: Array[String] = []
+	if node is Node3D:
+		var transform := (node as Node3D).global_transform
+		if not transform.origin.is_finite() \
+		or not transform.basis.x.is_finite() \
+		or not transform.basis.y.is_finite() \
+		or not transform.basis.z.is_finite():
+			invalid.append(str(node.get_path()))
+	for child in node.get_children():
+		invalid.append_array(_find_invalid_transforms(child))
+	return invalid

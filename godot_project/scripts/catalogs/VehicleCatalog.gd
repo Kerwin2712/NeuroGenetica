@@ -1,16 +1,15 @@
 class_name VehicleCatalog
 
 # Catálogo de vehículos.
-# Actualmente existe un único modelo y todos los coches comparten la misma
-# física. El catálogo queda preparado para añadir escenas/atributos en el
-# futuro, pero no se declaran diferencias que aún no existen.
+# Todos los modos activos usan VehicleBody3D; Car3D se conserva para comparar
+# el comportamiento en TestWorld3D.
 
 const VEHICLES := [
 	{
 		"id": "gt_standard",
 		"name": "GT Estándar",
-		"description": "Modelo base actual. Todos los vehículos comparten física, sensores y red neuronal.",
-		"scene": "res://scenes/Car3D.tscn"
+		"description": "Vehículo 3D con física, sensores y control neuronal.",
+		"scene": "res://scenes/vehicle_body_3d.tscn"
 	}
 ]
 

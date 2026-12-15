@@ -1,35 +1,36 @@
-[gd_scene load_steps=5 format=3]
+[gd_scene format=3 uid="uid://bfl1884berf1a"]
 
-[ext_resource type="Shader" path="res://resources/shaders/oil_puddle.gdshader" id="1_oilshader"]
+[ext_resource type="Shader" uid="uid://dyloj0ubpbe6f" path="res://resources/shaders/oil_puddle.gdshader" id="1_oilshader"]
 
 [sub_resource type="CylinderShape3D" id="CylinderShape3D_oil"]
-radius = 1.6
 height = 0.4
+radius = 1.6
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_oil"]
+render_priority = 0
 shader = ExtResource("1_oilshader")
+shader_parameter/puddle_tint = Color(0.035, 0.03, 0.02, 1)
+shader_parameter/puddle_radius = 0.78
+shader_parameter/edge_irregularity = 0.22
 
 [sub_resource type="PlaneMesh" id="PlaneMesh_oil"]
 material = SubResource("ShaderMaterial_oil")
 size = Vector2(4.4, 4.4)
 
-[node name="OilTrap" type="OilTrap"]
+[node name="OilTrap" type="OilTrap" unique_id=1558393466]
 effect_duration = 5.0
 consume_on_trigger = true
 
-[node name="Area3D" type="Area3D" parent="."]
+[node name="Area3D" type="Area3D" parent="." unique_id=497735700]
 collision_layer = 0
-collision_mask = 1
-monitoring = true
-monitorable = true
 
-[node name="CollisionShape3D" type="CollisionShape3D" parent="Area3D"]
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Area3D" unique_id=1843873842]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.2, 0)
 shape = SubResource("CylinderShape3D_oil")
 
-[node name="VisualContainer" type="Node3D" parent="."]
+[node name="VisualContainer" type="Node3D" parent="." unique_id=182305344]
 
-[node name="PuddleMesh" type="MeshInstance3D" parent="VisualContainer"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.02, 0)
+[node name="PuddleMesh" type="MeshInstance3D" parent="VisualContainer" unique_id=603157496]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.017157197, 0.01999988, 0.013327599)
 cast_shadow = 0
 mesh = SubResource("PlaneMesh_oil")

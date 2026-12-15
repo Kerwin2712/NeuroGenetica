@@ -44,8 +44,22 @@ func _test_vehicle_choices() -> void:
 	var selected_vehicle: Node3D = test_world.get("car") as Node3D
 	_check(selected_vehicle is VehicleBody3D, "Se puede cambiar a VehicleBody3D")
 	_check(camera.target_car == selected_vehicle, "La cámara sigue al VehicleBody3D")
-	_check(not test_world.get_node("CanvasLayer/HUD/HealthLabel").visible, "Salud se oculta en VehicleBody3D")
-	_check(not test_world.get_node("CanvasLayer/HUD/TurboLabel").visible, "Turbo se oculta en VehicleBody3D")
+	_check(test_world.get_node("CanvasLayer/HUD/HealthLabel").visible, "Salud se muestra en VehicleBody3D")
+	_check(test_world.get_node("CanvasLayer/HUD/TurboLabel").visible, "Turbo se muestra en VehicleBody3D")
+	var body_vehicle := selected_vehicle as VehicleBody3D
+	_check(body_vehicle != null, "El vehículo seleccionado es un VehicleBody3D válido")
+	if body_vehicle != null:
+		body_vehicle.turbo = 40.0
+		body_vehicle.take_damage(25.0)
+		test_world.call("_process", 0.0)
+		_check(
+			test_world.get_node("CanvasLayer/HUD/HealthLabel").text == "Salud: 75%",
+			"El HUD muestra el daño recibido por VehicleBody3D"
+		)
+		_check(
+			test_world.get_node("CanvasLayer/HUD/TurboLabel").text == "Turbo: 40%",
+			"El HUD muestra el turbo de VehicleBody3D"
+		)
 
 	selector.select(0)
 	test_world.call("_on_vehicle_selected", 0)
