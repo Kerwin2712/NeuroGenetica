@@ -206,9 +206,10 @@ func _physics_process(delta: float) -> void:
 
 	var factor_velocidad := clampf(linear_velocity.length() / 30.0, 0.0, 1.0)
 	var giro_maximo_actual := lerpf(giro_maximo, giro_maximo * 0.3, factor_velocidad)
-	var entrada_giro := steering_input
-	if oil_controls_inverted:
-		entrada_giro = -entrada_giro
+	# El aceite invierte la entrada de giro justo antes de aplicarla a las
+	# ruedas del VehicleBody3D. Se centraliza en un método para que jugador e
+	# IA compartan el mismo comportamiento y sea fácil de verificar.
+	var entrada_giro := _get_oil_adjusted_steering(steering_input)
 	steering = lerpf(steering, entrada_giro * giro_maximo_actual, velocidad_giro * delta)
 
 	var effective_drag := _get_effective_drag_multiplier()
@@ -482,6 +483,16 @@ func _update_speed_modifiers(delta: float) -> void:
 				expired_ids.append(source_id)
 	for source_id in expired_ids:
 		speed_modifiers.erase(source_id)
+
+
+## Devuelve la entrada de giro ya corregida por la trampa de aceite.
+## Mientras el efecto está activo se invierte la dirección; el valor se aplica
+## justo antes de mover las ruedas para que la inversión sea real en el
+## VehicleBody3D (no sólo un cambio de variable interna).
+func _get_oil_adjusted_steering(entrada: float) -> float:
+	if oil_controls_inverted:
+		return -entrada
+	return entrada
 
 
 func apply_oil_effect(duration: float) -> void:
