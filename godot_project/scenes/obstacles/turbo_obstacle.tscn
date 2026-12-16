@@ -1,10 +1,10 @@
-[gd_scene load_steps=6 format=3]
+[gd_scene format=3 uid="uid://dfvx03dj1dem4"]
 
-[ext_resource type="Script" path="res://scripts/obstacles/turbo_obstacle.gd" id="1_turbo"]
+[ext_resource type="Script" uid="uid://b6h48evpr87w7" path="res://scripts/obstacles/turbo_obstacle.gd" id="1_turbo"]
 [ext_resource type="PackedScene" uid="uid://8l1ton8igpn4" path="res://scenes/obstacles/caja_madera.tscn" id="2_caja"]
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_area"]
-size = Vector3(2.2, 1.6, 2.2)
+size = Vector3(1.0493835, 1.0068725, 1.0487274)
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_destroyed"]
 albedo_color = Color(0.35, 0.22, 0.12, 1)
@@ -14,26 +14,21 @@ roughness = 0.85
 material = SubResource("StandardMaterial3D_destroyed")
 size = Vector3(1.5, 0.4, 1.5)
 
-[node name="TurboObstacle" type="Node3D"]
+[node name="TurboObstacle" type="Node3D" unique_id=903506919]
 script = ExtResource("1_turbo")
-turbo_recharge_percent = 25.0
-destroy_disappear_delay = 3.0
 
-[node name="Area3D" type="Area3D" parent="."]
+[node name="Area3D" type="Area3D" parent="." unique_id=1947846056]
 collision_layer = 0
-collision_mask = 1
-monitoring = true
-monitorable = true
 
-[node name="CollisionShape3D" type="CollisionShape3D" parent="Area3D"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.8, 0)
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Area3D" unique_id=218574754]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.003, 0.505, -0.0006565789)
 shape = SubResource("BoxShape3D_area")
 
-[node name="VisualIntact" parent="." instance=ExtResource("2_caja")]
+[node name="VisualIntact" parent="." unique_id=1477698439 instance=ExtResource("2_caja")]
 
-[node name="VisualDestroyed" type="Node3D" parent="."]
+[node name="VisualDestroyed" type="Node3D" parent="." unique_id=926983510]
 visible = false
 
-[node name="MeshInstance3D" type="MeshInstance3D" parent="VisualDestroyed"]
+[node name="MeshInstance3D" type="MeshInstance3D" parent="VisualDestroyed" unique_id=1609454849]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.2, 0)
 mesh = SubResource("BoxMesh_destroyed")
