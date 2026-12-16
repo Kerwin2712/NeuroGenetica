@@ -3,7 +3,12 @@ class_name RaceVehicle3D
 
 var giro_maximo: float = 0.3
 var velocidad_giro: float = 10.0
-var potencia: float = 220.0
+# Fuerza de motor por rueda motriz. Con 220 el vehículo tardaba ~3.8 s en pasar
+# de 0 a 50 km/h; con 280 lo hace en ~2.85 s, dentro del límite de 3.2 s que
+# exige tests/test_vehicle_body_acceleration.gd. Se sube la potencia (y no se
+# baja la masa de 100 kg) para no alterar la respuesta a impactos ni la
+# estabilidad, que también dependen de la masa.
+var potencia: float = 280.0
 
 @export var car_id: int = 1
 @export var car_name: String = "Auto"
