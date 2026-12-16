@@ -9,14 +9,20 @@ namespace godot {
 /**
  * Trampa de aceite (charco en el suelo).
  *
- * Es un nodo de sólo detección: su Area3D usa las máscaras de los cuerpos de
- * los vehículos, de modo que el coche no frena ni choca contra el líquido.
- * Al entrar un vehículo se delega el efecto en el propio vehículo mediante el
- * método `apply_oil_effect(duration)`, manteniendo esta clase desacoplada de
- * Car3D y de la interfaz (la mancha en pantalla la gestiona el jugador).
+ * Es un nodo de sólo detección: su Area3D usa la capa física de los vehículos
+ * (capa 1, compartida por `VehicleBody3D` y el legado `Car3D`), de modo que el
+ * coche no frena ni choca contra el líquido. Al entrar un vehículo se delega el
+ * efecto en el propio vehículo mediante el método `apply_oil_effect(duration)`,
+ * manteniendo esta clase desacoplada del modelo concreto y de la interfaz (la
+ * mancha en pantalla la gestiona el propio jugador).
  *
- * El visual vive dentro de `VisualContainer`, por lo que se puede sustituir el
- * cilindro temporal por cualquier modelo .glb desde el editor sin tocar C++.
+ * La detección es tolerante al anidamiento: se busca el vehículo subiendo por
+ * los padres del cuerpo que entra y, si hiciera falta, por su propietario de
+ * escena. Así funciona tanto con el nuevo `VehicleBody3D` como con vehículos
+ * cuyos cuerpos físicos son nodos hijos.
+ *
+ * El visual vive dentro de `VisualContainer`, por lo que se puede sustituir la
+ * malla temporal por cualquier modelo .glb desde el editor sin tocar C++.
  */
 class OilTrap : public Node3D {
     GDCLASS(OilTrap, Node3D)

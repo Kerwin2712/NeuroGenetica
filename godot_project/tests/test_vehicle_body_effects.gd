@@ -19,6 +19,20 @@ func _finish() -> void:
 	quit(0 if all_ok else 1)
 
 
+## Simula una tecla física (el vehículo nuevo lee teclas físicas A/D/W/S,
+## no acciones del mapa de entrada). Devuelve void y actualiza el estado real
+## de Input, de modo que `LocalPlayerControls3D` reciba la entrada.
+func _press_physical_key(keycode: Key, pressed: bool) -> void:
+	var event := InputEventKey.new()
+	event.physical_keycode = keycode
+	event.keycode = keycode
+	event.pressed = pressed
+	Input.parse_input_event(event)
+	# Godot acumula los eventos de entrada hasta el final del frame; hay que
+	# forzar su aplicación para que `is_physical_key_pressed` los vea.
+	Input.flush_buffered_events()
+
+
 func _initialize() -> void:
 	print("VEHICLE_BODY_EFFECTS_BEGIN")
 	call_deferred("_test_effects")
@@ -80,9 +94,9 @@ func _test_speed_reducer() -> void:
 	_check(is_equal_approx(vehicle._get_effective_drag_multiplier(), reducer.drag_multiplier), "El reductor aumenta el arrastre")
 
 	vehicle.linear_velocity = Vector3(0.0, 0.0, 20.0)
-	Input.action_press("ui_up")
+	_press_physical_key(KEY_W, true)
 	vehicle._physics_process(1.0 / 60.0)
-	Input.action_release("ui_up")
+	_press_physical_key(KEY_W, false)
 	_check(vehicle.engine_force == 0.0, "El reductor corta el motor al superar su límite")
 	_check(vehicle.get_node("VehicleWheel3D").brake > 0.0, "El reductor frena si el vehículo supera su límite")
 
@@ -105,12 +119,25 @@ func _test_oil() -> void:
 	_check(vehicle.is_under_oil_effect(), "La trampa de aceite afecta a VehicleBody3D")
 	_check(vehicle.oil_controls_inverted, "El aceite invierte la dirección")
 	_check(overlay.call("is_smudge_visible"), "El aceite muestra la mancha al jugador")
+
+	# Referencia sin aceite: con la tecla A el giro sale en sentido positivo.
+	vehicle.clear_oil_effect()
 	vehicle.steering = 0.0
-	Input.action_press("ui_left")
+	_press_physical_key(KEY_A, true)
 	vehicle._physics_process(1.0 / 60.0)
-	var inverted_steering := vehicle.steering
-	Input.action_release("ui_left")
+	var normal_steering: float = vehicle.steering
+	_press_physical_key(KEY_A, false)
+	_check(normal_steering > 0.0, "Sin aceite el giro responde en el sentido normal")
+
+	# Con aceite, la misma entrada produce el giro contrario.
+	vehicle.apply_oil_effect(2.0)
+	vehicle.steering = 0.0
+	_press_physical_key(KEY_A, true)
+	vehicle._physics_process(1.0 / 60.0)
+	var inverted_steering: float = vehicle.steering
+	_press_physical_key(KEY_A, false)
 	_check(inverted_steering < 0.0, "El aceite invierte el giro durante la conducción")
+	_check(is_equal_approx(inverted_steering, -normal_steering), "La inversión del giro es simétrica")
 
 	vehicle._update_oil_effect(1.0)
 	_check(vehicle.is_under_oil_effect(), "El aceite permanece activo hasta agotar su tiempo")

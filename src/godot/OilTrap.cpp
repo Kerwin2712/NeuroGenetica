@@ -7,6 +7,11 @@
 
 using namespace godot;
 
+// Capa física de los vehículos. Tanto el nuevo `VehicleBody3D` como el legado
+// `Car3D` viven en la capa 1; la capa 2 se reserva para suelo, muros y
+// obstáculos sólidos. El Area3D del charco sólo debe ver la capa 1.
+static constexpr int VEHICLE_COLLISION_LAYER = 1;
+
 void OilTrap::_bind_methods() {
     ClassDB::bind_method(D_METHOD("set_effect_duration", "value"), &OilTrap::set_effect_duration);
     ClassDB::bind_method(D_METHOD("get_effect_duration"), &OilTrap::get_effect_duration);
@@ -32,10 +37,10 @@ void OilTrap::_notification(int p_what) {
     ERR_FAIL_NULL_MSG(area, "OilTrap requiere un nodo hijo Area3D.");
     ERR_FAIL_NULL_MSG(visual_container, "OilTrap requiere un nodo hijo VisualContainer.");
 
-    // Área sólo de detección (no frena físicamente al coche).
-    // Capa 1 = cuerpos de vehículos (RigidBody3D "Ball").
+    // Área sólo de detección (no frena físicamente al coche): capa 0 para no
+    // ser detectada por otros cuerpos y máscara de la capa física de vehículos.
     area->set_collision_layer(0);
-    area->set_collision_mask(1);
+    area->set_collision_mask(VEHICLE_COLLISION_LAYER);
     area->set_monitoring(true);
     area->set_monitorable(true);
     area->connect("body_entered", callable_mp(this, &OilTrap::_on_body_entered));
@@ -61,13 +66,25 @@ Node *OilTrap::find_car(Node3D *p_body) const {
     if (!p_body) {
         return nullptr;
     }
-    // Sin acoplarse a Car3D: se acepta cualquier nodo con apply_oil_effect.
+    // Sin acoplarse a un modelo concreto: se acepta cualquier nodo con
+    // apply_oil_effect. Se sube por los padres porque el cuerpo que entra en
+    // el Area3D puede ser un hijo del vehículo (p. ej. la "Ball" de Car3D).
     Node *node = p_body;
     while (node) {
         if (node->has_method("apply_oil_effect")) {
             return node;
         }
         node = node->get_parent();
+    }
+
+    // Respaldo: algunos modelos anidan el cuerpo físico dentro de una escena
+    // empaquetada y el vehículo se resuelve a través del propietario de escena.
+    Node *owner = p_body->get_owner();
+    while (owner) {
+        if (owner->has_method("apply_oil_effect")) {
+            return owner;
+        }
+        owner = owner->get_parent();
     }
     return nullptr;
 }
