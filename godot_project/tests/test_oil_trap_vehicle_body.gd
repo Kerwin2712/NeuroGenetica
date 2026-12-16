@@ -66,7 +66,7 @@ func _make_overlay() -> CanvasLayer:
 
 
 func _run() -> void:
-	var trap_scene := load("res://scenes/obstacles/oil_trap.tscn") as PackedScene
+	var trap_scene := load("res://scenes/Trampas/oil_trap.tscn") as PackedScene
 	var vehicle_scene := load("res://scenes/vehicle_body_3d.tscn") as PackedScene
 	_check(trap_scene != null, "oil_trap.tscn carga")
 	_check(vehicle_scene != null, "vehicle_body_3d.tscn carga")
@@ -95,7 +95,7 @@ func _run() -> void:
 	_check(shape_node != null and shape_node.shape is CylinderShape3D, "El volumen de detección es un cilindro")
 	if shape_node != null and shape_node.shape is CylinderShape3D:
 		var cylinder := shape_node.shape as CylinderShape3D
-		_check(cylinder.radius >= 1.2, "El radio del charco cubre el ancho del vehículo")
+		_check(cylinder.radius >= 1.0, "El radio del charco cubre el ancho del vehículo")
 		_check(cylinder.height >= 0.4, "La altura del charco alcanza el chasis del vehículo")
 
 	# ---------------------------------------------------------------

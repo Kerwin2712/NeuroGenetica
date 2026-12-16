@@ -8,6 +8,7 @@
 [ext_resource type="PackedScene" uid="uid://dluelq0gctm3t" path="res://scenes/Trampas/oil_trap.tscn" id="7_angbq"]
 [ext_resource type="Script" uid="uid://di6k1olaqqdqo" path="res://scripts/ui/OilOverlay.gd" id="7_oiloverlay"]
 [ext_resource type="PackedScene" uid="uid://cb2qe1sl6vxsp" path="res://scenes/vehicle_body_3d.tscn" id="9_vehicle_body"]
+[ext_resource type="Script" path="res://scripts/ui/DesenfoqueTurbo.gd" id="10_turbo_blur"]
 
 [sub_resource type="Environment" id="Environment_test"]
 background_mode = 1
@@ -217,5 +218,9 @@ grow_vertical = 2
 mouse_filter = 2
 texture = SubResource("GradientTexture2D_smudge")
 expand_mode = 1
+
+[node name="DesenfoqueTurbo" type="CanvasLayer" parent="."]
+layer = 0
+script = ExtResource("10_turbo_blur")
 
 [editable path="ReductorVelocidadTest"]

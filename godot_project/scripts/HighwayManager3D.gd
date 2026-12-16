@@ -24,7 +24,7 @@ const AI_CAR_COUNT: int = 6
 
 const SPEED_REDUCER_SCENE: PackedScene = preload("res://scenes/obstacles/reductor_velocidad.tscn")
 const TURBO_OBSTACLE_SCENE_PATH: String = "res://scenes/obstacles/turbo_obstacle.tscn"
-const OIL_TRAP_SCENE_PATH: String = "res://scenes/obstacles/oil_trap.tscn"
+const OIL_TRAP_SCENE_PATH: String = "res://scenes/Trampas/oil_trap.tscn"
 const SPLIT_SCREEN_SCRIPT: Script = preload("res://scripts/SplitScreenManager3D.gd")
 
 # La escena del obstáculo de turbo es GDScript (no depende de la clase C++),

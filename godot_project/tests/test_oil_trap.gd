@@ -53,7 +53,7 @@ func _initialize() -> void:
 	player_car.is_player = true
 	root.add_child(player_car)
 
-	var trap_packed: PackedScene = load("res://scenes/obstacles/oil_trap.tscn")
+	var trap_packed: PackedScene = load("res://scenes/Trampas/oil_trap.tscn")
 	_check(trap_packed != null, "oil_trap.tscn carga")
 	if trap_packed == null:
 		_finish()

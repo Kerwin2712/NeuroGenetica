@@ -58,8 +58,15 @@ var brain: GodotBrain
 @export_group("Turbo")
 @export var turbo_max: float = 100.0
 @export var turbo_boost_factor: float = 1.25
-@export var turbo_accel_boost_factor: float = 1.25
-@export var turbo_drain_rate: float = 30.0
+@export var turbo_accel_boost_factor: float = 1.5
+@export var turbo_drain_rate: float = 20.0
+## Empuje extra del turbo como proporción de `potencia`, aplicado directamente
+## al centro de masa. En VehicleBody3D escalar `engine_force` sólo aumenta el
+## par en las ruedas motrices y gran parte se pierde en patinaje y cabeceo del
+## chasis, por lo que el turbo apenas se notaba; este empuje complementario
+## (análogo a la fuerza central que ya usa Car3D) hace que el turbo acelere de
+## forma clara sin alterar los factores documentados de velocidad/aceleración.
+@export_range(0.0, 2.0, 0.05) var turbo_extra_force_factor: float = 2.0
 var turbo: float = 100.0
 var turbo_active: bool = false
 
@@ -113,6 +120,7 @@ var _sensor_inputs := PackedFloat32Array()
 
 
 func _ready() -> void:
+	add_to_group("conductores_turbo")
 	center_of_mass_mode = CENTER_OF_MASS_MODE_CUSTOM
 	center_of_mass = centro_masa_local
 	if is_instance_valid(centro_de_masa):
@@ -228,6 +236,10 @@ func _physics_process(delta: float) -> void:
 			engine_force = 0.0
 	_set_wheel_brakes(brake_force)
 	_apply_coasting_deceleration(delta, throttle_input)
+	# El turbo suma un empuje directo al centro de masa cuando el motor está
+	# entregando fuerza (no frena contra el límite ni empuja en vacío).
+	if turbo_active and engine_force > 0.0:
+		apply_central_force(forward * potencia * turbo_extra_force_factor)
 
 	var factor_velocidad := clampf(linear_velocity.length() / 30.0, 0.0, 1.0)
 	var giro_maximo_actual := lerpf(giro_maximo, giro_maximo * 0.3, factor_velocidad)

@@ -36,8 +36,8 @@ var effective_max_speed: float = 0.0  # Velocidad máxima efectiva actual (para 
 # Sistema de Turbo (recurso del jugador que se consume al usarlo)
 @export var turbo_max: float = 100.0                  # Capacidad máxima del tanque de turbo (%)
 @export var turbo_boost_factor: float = 1.25          # +25% de velocidad máxima al usar turbo
-@export var turbo_accel_boost_factor: float = 1.25     # +25% de fuerza de aceleración al usar turbo
-@export var turbo_drain_rate: float = 30.0            # % de turbo consumido por segundo en uso
+@export var turbo_accel_boost_factor: float = 1.5      # +50% de fuerza de aceleración al usar turbo
+@export var turbo_drain_rate: float = 20.0            # % de turbo consumido por segundo en uso
 var turbo: float = 100.0                              # Turbo restante (%)
 var turbo_active: bool = false                        # Verdadero mientras se aplica el impulso
 
@@ -92,6 +92,7 @@ var impact_cooldowns: Dictionary = {}
 @export_range(5.0, 60.0, 1.0) var steering_angle: float = 25.0
 
 func _ready():
+	add_to_group("conductores_turbo")
 	if brain == null:
 		brain = GodotBrain.new()
 	if impact_controller and impact_controller.has_method("initialize_controller"):
