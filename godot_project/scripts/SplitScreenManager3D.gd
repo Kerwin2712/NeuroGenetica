@@ -20,8 +20,10 @@ func configure(cars: Array, source_viewport: Viewport) -> void:
 
 	if _cars.size() < 2:
 		enabled = false
+		layer = 1
 		return
 
+	layer = -1
 	enabled = true
 	for i in range(2):
 		var container := SubViewportContainer.new()
@@ -74,6 +76,7 @@ func configure(cars: Array, source_viewport: Viewport) -> void:
 func disable() -> void:
 	_clear()
 	enabled = false
+	layer = 1
 	_set_primary_camera_visibility(true)
 
 

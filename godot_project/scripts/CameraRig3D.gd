@@ -14,6 +14,9 @@ enum CameraMode {
 @export var max_speed_fov: float = 84.0
 
 var target_car: Node3D = null
+var _tiempo_sacudida_turbo: float = 0.0
+var _intensidad_sacudida_turbo: float = 0.0
+var _desplazamiento_sacudida_turbo: Vector3 = Vector3.ZERO
 
 # Controles de la Vista Isométrica Libre
 var pan_target: Vector3 = Vector3(0, 0, 0)
@@ -47,6 +50,10 @@ func _unhandled_input(event: InputEvent):
 			pan_target += Vector3(move_x - move_z, 0, move_x + move_z)
 
 func _physics_process(delta: float):
+	if _desplazamiento_sacudida_turbo != Vector3.ZERO:
+		global_position -= _desplazamiento_sacudida_turbo
+		_desplazamiento_sacudida_turbo = Vector3.ZERO
+
 	# Sigue la actualización física de los vehículos para reducir vibraciones.
 	match current_mode:
 		CameraMode.OVERVIEW_ISOMETRIC:
@@ -65,6 +72,36 @@ func _physics_process(delta: float):
 		fov = lerpf(fov, target_fov, 1.0 - exp(-6.0 * delta))
 	else:
 		fov = lerpf(fov, base_fov, 1.0 - exp(-6.0 * delta))
+
+	_actualizar_sacudida_turbo(delta)
+
+
+func _actualizar_sacudida_turbo(delta: float) -> void:
+	var turbo_activo: bool = false
+	if is_player_driving and is_instance_valid(target_car):
+		turbo_activo = (
+			target_car.get("is_player") == true
+			and target_car.get("turbo_active") == true
+		)
+	var objetivo := 1.0 if turbo_activo else 0.0
+	var velocidad_fundido := 8.0 if turbo_activo else 4.0
+	_intensidad_sacudida_turbo = move_toward(
+		_intensidad_sacudida_turbo,
+		objetivo,
+		velocidad_fundido * delta
+	)
+	if _intensidad_sacudida_turbo <= 0.001:
+		return
+
+	_tiempo_sacudida_turbo += delta
+	var desplazamiento_local := Vector3(
+		sin(_tiempo_sacudida_turbo * 41.0) * 0.035,
+		sin(_tiempo_sacudida_turbo * 57.0 + 1.4) * 0.018,
+		0.0
+	)
+	_desplazamiento_sacudida_turbo = global_transform.basis * desplazamiento_local
+	_desplazamiento_sacudida_turbo *= _intensidad_sacudida_turbo
+	global_position += _desplazamiento_sacudida_turbo
 
 func update_overview_isometric(delta: float):
 	# Si no se está conduciendo activamente un auto, permitir desplazamiento con teclado

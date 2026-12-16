@@ -51,7 +51,7 @@ godot --headless --path godot_project --script tests/smoke_flow.gd
 godot --headless --path godot_project --script tests/smoke_highway.gd
 ```
 
-Archivos de prueba: `smoke_flow.gd`, `smoke_menu_ui.gd`, `smoke_race_lifecycle.gd`, `smoke_highway.gd`, `test_speed_reducer.gd`, `test_turbo_obstacle.gd`, `test_oil_trap.gd`, `test_oil_trap_vehicle_body.gd`, `test_vehicle_body_ai.gd`. Requieren `godot_project/bin/*.dll` recién compilado; sin él GDScript falla con `Could not find type "GodotBrain"`.
+Archivos de prueba: `smoke_flow.gd`, `smoke_menu_ui.gd`, `smoke_race_lifecycle.gd`, `smoke_highway.gd`, `test_speed_reducer.gd`, `test_turbo_obstacle.gd`, `test_oil_trap.gd`, `test_oil_trap_vehicle_body.gd`, `test_vehicle_body_turbo.gd`, `test_efecto_visual_turbo.gd`, `test_vehicle_body_ai.gd`. Requieren `godot_project/bin/*.dll` recién compilado; sin él GDScript falla con `Could not find type "GodotBrain"`.
 
 Los tests que simulan controles del jugador deben enviar **teclas físicas** (`InputEventKey` con `physical_keycode` + `Input.flush_buffered_events()`), no acciones `ui_*`: `LocalPlayerControls3D` lee `Input.is_physical_key_pressed` (A/D/W/S). Ignorar el flush deja la entrada acumulada y el vehículo no reacciona en headless.
 
@@ -103,13 +103,15 @@ El motor incluye un **turbo consumible** que se restablece al 100 % al inicio 
 - **Variables expositoras**:  
   - `turbo_max` (100 %)  
   - `turbo_boost_factor` (1.25 → +25 % de velocidad máxima)  
-  - `turbo_accel_boost_factor` (1.25 → +25 % de fuerza de aceleración)  
-  - `turbo_drain_rate` (30 %/s al usar turbo).  
+  - `turbo_accel_boost_factor` (1.5 → +50 % de fuerza de aceleración)
+  - `turbo_drain_rate` (20 %/s al usar turbo; una carga completa dura ~5 s).
+  - `turbo_extra_force_factor` (2.0, sólo `VehicleBody3D`): empuje adicional al centro de masa como proporción de `potencia` mientras el turbo está activo y el motor entrega fuerza; complementa el `engine_force` para que el turbo se note como en `Car3D`.
 - **Comportamiento**:  
   - Se activa con `Shift` mientras se acelera.  
-  - Se consume a 30 % por segundo; al agotarse el turbo se desactiva.  
+  - Se consume a 20 % por segundo; al agotarse el turbo se desactiva.
   - El método `recharge_turbo(percent)` permite a otros sistemas (p. ej. `TurboObstacle`) recargar el tanque sin pasarse de `turbo_max`.
-  - Durante la activación, el coche recibe `+25 %` de velocidad máxima efectiva y `+25 %` de fuerza de aceleración.  
+  - Durante la activación, el coche recibe `+25 %` de velocidad máxima efectiva y `+50 %` de fuerza de aceleración. En `VehicleBody3D` además recibe el empuje central de `turbo_extra_force_factor`; el tiempo 0-50 km/h se mide en `tests/test_vehicle_body_turbo.gd`.
+  - Mientras un jugador usa turbo, `scripts/ui/DesenfoqueTurbo.gd` aplica desenfoque radial suave debajo del HUD en `Race3D`, `Highway3D` y `TestWorld3D`; `CameraRig3D.gd` añade una sacudida sutil a la cámara que sigue al jugador. Ambos efectos se funden al activarse y desactivarse.
   - Los valores se muestran en el HUD de `Race3D`, `Highway3D` y `TestWorld3D`. `Car3D` y `VehicleBody3D` permiten recargar y consumir turbo.
   - Si el coche se congela o muere el turbo se desactiva.  
 - **Ventajas**:  

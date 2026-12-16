@@ -70,8 +70,8 @@ func _test_turbo() -> void:
 	_check(is_equal_approx(vehicle.turbo, 55.0), "El obstáculo recarga turbo en VehicleBody3D")
 
 	vehicle._update_turbo(0.5, 1.0, true)
-	_check(vehicle.turbo_active and is_equal_approx(vehicle.turbo, 40.0), "El turbo se activa y consume energía al acelerar")
-	_check(is_equal_approx(vehicle._get_effective_acceleration(), vehicle.potencia * 1.25), "El turbo aumenta la aceleración")
+	_check(vehicle.turbo_active and is_equal_approx(vehicle.turbo, 45.0), "El turbo consume 10 % en medio segundo al acelerar")
+	_check(is_equal_approx(vehicle._get_effective_acceleration(), vehicle.potencia * 1.5), "El turbo aumenta la aceleración un 50 %")
 	_check(is_equal_approx(vehicle._get_effective_max_speed(), vehicle.max_speed * 1.25), "El turbo aumenta la velocidad máxima")
 	vehicle._update_turbo(0.1, 0.0, true)
 	_check(not vehicle.turbo_active, "El turbo se desactiva al dejar de acelerar")
