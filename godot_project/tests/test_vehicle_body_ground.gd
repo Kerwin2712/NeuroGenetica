@@ -44,7 +44,9 @@ func _test_vehicle_stays_on_test_ground() -> void:
 			grounded_wheels += 1
 	_check(grounded_wheels >= 2, "Al menos dos ruedas detectan el suelo")
 
-	Input.action_press("ui_left")
+	# El vehículo nuevo lee teclas físicas (A/D/W/S), no acciones del mapa de
+	# entrada. Se simula la tecla física A para que la dirección responda.
+	_set_physical_key(KEY_A, true)
 	player.linear_velocity = Vector3.ZERO
 	player.steering = 0.0
 	player.call("_physics_process", 0.1)
@@ -54,7 +56,7 @@ func _test_vehicle_stays_on_test_ground() -> void:
 	player.steering = 0.0
 	player.call("_physics_process", 0.1)
 	var steering_at_high_speed: float = player.steering
-	Input.action_release("ui_left")
+	_set_physical_key(KEY_A, false)
 	_check(
 		absf(steering_at_high_speed) < absf(steering_at_low_speed),
 		"El ángulo de giro disminuye al aumentar la velocidad"
@@ -70,3 +72,14 @@ func _check(condition: bool, message: String) -> void:
 	else:
 		all_ok = false
 		push_error("  [FAIL] " + message)
+
+
+## Simula una tecla física y fuerza su aplicación (el vehículo nuevo lee
+## teclas físicas mediante `LocalPlayerControls3D`).
+func _set_physical_key(key: Key, pressed: bool) -> void:
+	var event := InputEventKey.new()
+	event.keycode = key
+	event.physical_keycode = key
+	event.pressed = pressed
+	Input.parse_input_event(event)
+	Input.flush_buffered_events()

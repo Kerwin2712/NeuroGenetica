@@ -36,7 +36,7 @@ func _test_vehicle_choices() -> void:
 
 	var selector := test_world.get_node("CanvasLayer/HUD/InfoPanel/VBox/VehicleSelector") as OptionButton
 	var camera := test_world.get_node("CameraRig3D") as CameraRig3D
-	_check(test_world.get("car") is Car3D, "Car3D está seleccionado al iniciar")
+	_check(test_world.get("car") is VehicleBody3D, "VehicleBody3D está seleccionado al iniciar")
 	_check(selector.item_count == 2, "Selector ofrece los dos vehículos")
 
 	selector.select(1)

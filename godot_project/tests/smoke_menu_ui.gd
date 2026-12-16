@@ -34,7 +34,7 @@ func _process(delta: float) -> bool:
 
 		mode_buttons[0].emit_signal("pressed")
 		_check(_count_type(menu, "OptionButton") == 3, "Copa: circuito + vehículo + escudería")
-		_check(_count_type(menu, "SpinBox") == 2, "Copa: vueltas + tiempo máximo")
+		_check(_count_type(menu, "SpinBox") == 3, "Copa: vueltas + tiempo máximo + jugadores")
 
 		var start := _find_button(menu, "INICIAR PARTIDA")
 		_check(start != null and not start.disabled, "Copa: botón iniciar habilitado")
@@ -61,7 +61,7 @@ func _process(delta: float) -> bool:
 		mode_buttons[1].emit_signal("pressed") # Espectador
 
 		_check(_count_type(menu, "OptionButton") == 2, "Espectador: circuito + escudería (sin vehículo)")
-		_check(_count_type(menu, "SpinBox") == 2, "Espectador: vueltas + tiempo máximo")
+		_check(_count_type(menu, "SpinBox") == 3, "Espectador: vueltas + tiempo máximo + jugadores")
 		_find_button(menu, "INICIAR PARTIDA").emit_signal("pressed")
 
 		_check(router.is_race_active(), "Espectador inicia desde el menú")
