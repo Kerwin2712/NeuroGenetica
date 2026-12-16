@@ -9,7 +9,7 @@ class_name ReductorVelocidad
 @export var affect_ai: bool = true             # Afecta a las IAs
 
 # Vehículos actualmente sobre el reductor
-var active_cars: Dictionary = {}  # car_instance_id -> Car3D
+var active_cars: Dictionary = {}
 
 func _ready() -> void:
 	# Configurar área solo para detección, sin bloqueo físico
@@ -48,20 +48,19 @@ func _exit_tree() -> void:
 	for car_id in active_cars.keys():
 		var car = active_cars[car_id]
 		if is_instance_valid(car):
-			car.remove_speed_modifier(self)
+			car.call("remove_speed_modifier", self)
 	active_cars.clear()
 
 func _on_body_entered(body: Node3D) -> void:
-	# El cuerpo que entra es el RigidBody3D "Ball" del coche
-	# Buscar el Car3D padre
-	var car = _find_car_from_body(body)
+	# El cuerpo puede ser el vehículo o un cuerpo físico hijo, como el Ball de Car3D.
+	var car = _find_vehicle_from_body(body)
 	if not car:
 		return
 	
 	# Verificar si debemos afectar a este tipo de vehículo
-	if car.is_player and not affect_player:
+	if bool(car.get("is_player")) and not affect_player:
 		return
-	if not car.is_player and not affect_ai:
+	if not bool(car.get("is_player")) and not affect_ai:
 		return
 	
 	# Registrar coche activo
@@ -77,10 +76,10 @@ func _on_body_entered(body: Node3D) -> void:
 		"drag_multiplier": drag_multiplier,
 		"recovery_time": recovery_time
 	}
-	car.add_speed_modifier(self, config)
+	car.call("add_speed_modifier", self, config)
 
 func _on_body_exited(body: Node3D) -> void:
-	var car = _find_car_from_body(body)
+	var car = _find_vehicle_from_body(body)
 	if not car:
 		return
 	
@@ -89,37 +88,35 @@ func _on_body_exited(body: Node3D) -> void:
 		return
 	
 	active_cars.erase(car_id)
-	car.remove_speed_modifier(self)
+	car.call("remove_speed_modifier", self)
 
 func _physics_process(delta: float) -> void:
 	# Limpieza de seguridad: verificar coches que ya no son válidos
 	var to_remove: Array[int] = []
 	for car_id in active_cars:
 		var car = active_cars[car_id]
-		if not is_instance_valid(car) or not car.is_alive:
+		if not is_instance_valid(car) or not bool(car.get("is_alive")):
 			to_remove.append(car_id)
 	
 	for car_id in to_remove:
 		var car = active_cars[car_id]
 		active_cars.erase(car_id)
 		if is_instance_valid(car):
-			car.remove_speed_modifier(self)
+			car.call("remove_speed_modifier", self)
 
-func _find_car_from_body(body: Node3D) -> Car3D:
-	"""Encuentra el Car3D a partir del cuerpo que colisiona (normalmente el RigidBody3D 'Ball')."""
+func _find_vehicle_from_body(body: Node3D) -> Node:
+	"""Encuentra un vehículo compatible a partir del cuerpo que entra en el área."""
 	if not body:
 		return null
-	
-	# El Ball es hijo directo del Car3D (CharacterBody3D raíz)
-	var parent = body.get_parent()
-	if parent and parent is Car3D:
-		return parent as Car3D
-	
-	# Fallback: buscar hacia arriba en la jerarquía
+
 	var current = body
 	while current:
-		if current is Car3D:
-			return current as Car3D
+		if (
+			current.has_method("add_speed_modifier")
+			and current.has_method("remove_speed_modifier")
+			and current.get("is_player") != null
+			and current.get("is_alive") != null
+		):
+			return current
 		current = current.get_parent()
-	
 	return null

@@ -120,7 +120,7 @@ func _count_type(node: Node, type_name: String) -> int:
 	return count
 
 func _count_cars(node: Node) -> int:
-	var count := 1 if node is Car3D else 0
+	var count := 1 if node is RaceVehicle3D else 0
 	for child in node.get_children():
 		count += _count_cars(child)
 	return count

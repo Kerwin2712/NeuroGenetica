@@ -25,7 +25,7 @@ func _ready() -> void:
 	_smudge.visible = false
 	_smudge.modulate = Color(smudge_color.r, smudge_color.g, smudge_color.b, 0.0)
 
-## Llamado por Car3D mientras el efecto esté activo.
+## Llamado por los vehículos mientras el efecto esté activo.
 ## `remaining` y `total` están en segundos; el alfa decae en los últimos
 ## `fade_out_time` segundos para que desaparezca suavemente.
 func set_oil_progress(remaining: float, total: float) -> void:

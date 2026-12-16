@@ -14,6 +14,7 @@ func _test_vehicle_stays_on_test_ground() -> void:
 
 	var player_scene: PackedScene = load("res://scenes/vehicle_body_3d.tscn")
 	var player := player_scene.instantiate() as VehicleBody3D
+	player.is_player = true
 	player.position = Vector3(-11.0, 1.0, -3.0)
 	world.add_child(player)
 

@@ -95,7 +95,7 @@ func _check(cond: bool, label: String) -> void:
 		all_ok = false
 
 func _count_cars(node: Node) -> int:
-	var count := 1 if node is Car3D else 0
+	var count := 1 if node is RaceVehicle3D else 0
 	for child in node.get_children():
 		count += _count_cars(child)
 	return count

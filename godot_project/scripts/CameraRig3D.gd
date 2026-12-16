@@ -47,7 +47,7 @@ func _unhandled_input(event: InputEvent):
 			pan_target += Vector3(move_x - move_z, 0, move_x + move_z)
 
 func _physics_process(delta: float):
-	# Sincronizado con _physics_process de Car3D para eliminar micro-vibraciones (camera stutter)
+	# Sigue la actualización física de los vehículos para reducir vibraciones.
 	match current_mode:
 		CameraMode.OVERVIEW_ISOMETRIC:
 			update_overview_isometric(delta)

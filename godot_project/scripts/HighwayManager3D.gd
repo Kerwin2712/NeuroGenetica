@@ -56,8 +56,8 @@ var state: State = State.COUNTDOWN
 var _exiting: bool = false
 
 var car_scene: PackedScene = null
-var player_car: Car3D = null
-var ai_cars: Array[Car3D] = []
+var player_car: RaceVehicle3D = null
+var ai_cars: Array[RaceVehicle3D] = []
 var ai_weights_pool: Array[PackedFloat32Array] = []
 
 # Segmentos reciclables de autopista y suelo físico
@@ -174,7 +174,7 @@ func _load_car_and_weights() -> void:
 	var vehicle_path := race_config.get_vehicle_scene()
 	car_scene = load(vehicle_path) as PackedScene
 	if car_scene == null:
-		car_scene = load("res://scenes/Car3D.tscn") as PackedScene
+		car_scene = load("res://scenes/vehicle_body_3d.tscn") as PackedScene
 
 	ai_weights_pool.clear()
 	var path := race_config.team_path
@@ -344,7 +344,11 @@ func _spawn_vehicles() -> void:
 	ai_cars.clear()
 
 	# Jugador en carril central derecho mirando hacia -Z
-	player_car = car_scene.instantiate() as Car3D
+	player_car = car_scene.instantiate() as RaceVehicle3D
+	if player_car == null:
+		push_error("No se pudo crear el vehículo de autopista configurado.")
+		return
+	player_car.remove_embedded_camera()
 	add_child(player_car)
 	player_car.track_ref = null
 	player_car.car_id = 1
@@ -356,7 +360,11 @@ func _spawn_vehicles() -> void:
 
 	# 6 rivales IA repartidos por delante del jugador
 	for i in range(AI_CAR_COUNT):
-		var ai := car_scene.instantiate() as Car3D
+		var ai := car_scene.instantiate() as RaceVehicle3D
+		if ai == null:
+			push_error("No se pudo crear un vehículo IA de autopista.")
+			return
+		ai.remove_embedded_camera()
 		add_child(ai)
 		ai.track_ref = null
 		ai.car_id = i + 2
@@ -370,21 +378,21 @@ func _spawn_vehicles() -> void:
 
 func _place_vehicles_for_start() -> void:
 	start_z = 0.0
-	var player_t := Transform3D(Basis.IDENTITY, Vector3(LANE_CENTERS[2], 0.25, 0.0))
+	var body_basis := Basis(Vector3.UP, PI)
+	var player_t := Transform3D(body_basis, Vector3(LANE_CENTERS[2], 0.25, 0.0))
 	player_car.max_speed = 44.0        # ~158 km/h iniciales -> sube hasta ~280 km/h
-	player_car.acceleration = 40.0
-	player_car.lateral_grip = 15.0     # Cambios de carril súper fluidos y precisos
-	player_car.steer_speed = 3.8
+	player_car.potencia = 220.0
+	player_car.velocidad_giro = 3.8
 	player_car.reset_car(player_t)
 	player_car.is_frozen = true
 
 	for i in range(ai_cars.size()):
 		var lane_x: float = LANE_CENTERS[i % LANE_CENTERS.size()]
 		var spawn_z: float = -35.0 - float(i) * 34.0
-		var ai_t := Transform3D(Basis.IDENTITY, Vector3(lane_x, 0.25, spawn_z))
+		var ai_t := Transform3D(body_basis, Vector3(lane_x, 0.25, spawn_z))
 		ai_cars[i].max_speed = 32.0 + float(i % 3) * 3.5
-		ai_cars[i].acceleration = 30.0
-		ai_cars[i].lateral_grip = 13.5
+		ai_cars[i].potencia = 165.0
+		ai_cars[i].velocidad_giro = 3.8
 		ai_cars[i].reset_car(ai_t)
 		ai_cars[i].is_frozen = true
 
@@ -405,7 +413,7 @@ func _update_ai_traffic() -> void:
 
 		# Mantener la velocidad máxima de las IAs escalando con el nivel actual
 		ai.max_speed = ai_base_speed + float(i % 3) * 3.2
-		ai.acceleration = 22.0 + float(speed_level - 1) * 1.8
+		ai.potencia = 121.0 + float(speed_level - 1) * 9.9
 
 		# Si la IA quedó atrás del jugador, se estrelló atrás o se alejó demasiado: reciclarla adelante
 		var behind := ai.global_position.z > pz + 45.0
@@ -418,7 +426,7 @@ func _update_ai_traffic() -> void:
 				cars_passed += 1
 			_respawn_ai_ahead(ai, i, pz)
 
-func _respawn_ai_ahead(ai: Car3D, idx: int, player_z: float) -> void:
+func _respawn_ai_ahead(ai: RaceVehicle3D, idx: int, player_z: float) -> void:
 	var spawn_z := player_z - randf_range(125.0, 220.0)
 	var chosen_lane := LANE_CENTERS[randi() % LANE_CENTERS.size()]
 
@@ -435,11 +443,11 @@ func _respawn_ai_ahead(ai: Car3D, idx: int, player_z: float) -> void:
 		chosen_lane = LANE_CENTERS[(randi() + idx) % LANE_CENTERS.size()]
 		spawn_z -= 18.0
 
-	var t := Transform3D(Basis.IDENTITY, Vector3(chosen_lane, 0.25, spawn_z))
+	var t := Transform3D(Basis(Vector3.UP, PI), Vector3(chosen_lane, 0.25, spawn_z))
 	ai.reset_car(t)
 	ai.is_frozen = false
 	# Incorporar el auto ya en marcha para un tráfico natural
-	ai.ball.linear_velocity = Vector3(0.0, 0.0, -(ai.max_speed * 0.65))
+	ai.linear_velocity = Vector3(0.0, 0.0, -(ai.max_speed * 0.65))
 	ai.set_debug_rays_visible(show_debug_rays)
 
 # ------------------------------------------------------------------------------
@@ -637,7 +645,7 @@ func _process(delta: float) -> void:
 
 	# Progresión continua de velocidad del jugador
 	player_car.max_speed = _get_player_target_max_speed()
-	player_car.acceleration = minf(60.0, 40.0 + float(speed_level - 1) * 3.0)
+	player_car.potencia = minf(330.0, 220.0 + float(speed_level - 1) * 16.5)
 
 	var new_level := 1 + int(elapsed_time / 15.0)
 	if new_level > speed_level:
@@ -678,7 +686,7 @@ func _process_countdown(delta: float) -> void:
 			player_car.is_frozen = false
 			for ai in ai_cars:
 				ai.is_frozen = false
-				ai.ball.linear_velocity = Vector3(0.0, 0.0, -18.0)
+				ai.linear_velocity = Vector3(0.0, 0.0, -18.0)
 			state = State.RUNNING
 			show_toast("🛣️ ¡AUTOPISTA ABIERTA! Esquiva obstáculos y rivales IA.")
 

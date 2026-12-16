@@ -33,7 +33,7 @@ var round_timer: float = 0.0
 var max_round_time: float = 90.0 # Segundos máximos antes de dar bandera a cuadros
 var laps_to_win: int = 2
 
-var cars: Array[Car3D] = []
+var cars: Array[RaceVehicle3D] = []
 var cup_points: Dictionary = {}
 var focused_car_idx: int = 0
 
@@ -141,7 +141,7 @@ func _apply_config():
 	car_scene = load(vehicle_path) as PackedScene
 	if car_scene == null:
 		push_error("RaceConfig: no se pudo cargar el vehículo " + vehicle_path)
-		car_scene = load("res://scenes/Car3D.tscn") as PackedScene
+		car_scene = load("res://scenes/vehicle_body_3d.tscn") as PackedScene
 
 func _instantiate_track():
 	var track_path := race_config.get_track_scene()
@@ -402,7 +402,7 @@ func advance_to_next_cup_round():
 	var grid_transforms = track.get_starting_grid_transforms(cars.size())
 	for i in range(cars.size()):
 		cars[i].brain = new_brains[i]
-		cars[i].reset_car(grid_transforms[i])
+		cars[i].reset_car(_body_spawn_transform(grid_transforms[i]))
 
 	start_race_countdown()
 	show_toast("🏆 ¡Avanzando a Ronda %d de la Copa! Rivales IA evolucionados con C++." % cup_round)
@@ -410,7 +410,7 @@ func advance_to_next_cup_round():
 func retry_current_race():
 	var grid_transforms = track.get_starting_grid_transforms(cars.size())
 	for i in range(cars.size()):
-		cars[i].reset_car(grid_transforms[i])
+		cars[i].reset_car(_body_spawn_transform(grid_transforms[i]))
 	start_race_countdown()
 
 # -------------------------------------------------------------
@@ -442,10 +442,10 @@ func apply_game_mode_to_cars():
 
 func freeze_all_cars(freeze: bool):
 	for car in cars:
-		car.is_frozen = freeze
 		if freeze:
 			car.speed = 0.0
 			car.velocity = Vector3.ZERO
+		car.is_frozen = freeze
 
 func apply_team_weights():
 	if race_config == null:
@@ -485,7 +485,7 @@ func apply_team_weights():
 
 	var grid_transforms = track.get_starting_grid_transforms(cars.size())
 	for i in range(cars.size()):
-		cars[i].reset_car(grid_transforms[i])
+		cars[i].reset_car(_body_spawn_transform(grid_transforms[i]))
 
 func spawn_race_grid(count: int):
 	for car in cars:
@@ -499,7 +499,11 @@ func spawn_race_grid(count: int):
 	var grid_transforms = track.get_starting_grid_transforms(count)
 
 	for i in range(count):
-		var car = car_scene.instantiate() as Car3D
+		var car = car_scene.instantiate() as RaceVehicle3D
+		if car == null:
+			push_error("No se pudo crear un RaceVehicle3D desde la escena configurada.")
+			return
+		car.remove_embedded_camera()
 		add_child(car)
 		car.track_ref = track
 		car.car_id = i + 1
@@ -509,7 +513,7 @@ func spawn_race_grid(count: int):
 		car.brain = GodotBrain.new()
 		car.brain.initialize_heuristic()
 
-		car.reset_car(grid_transforms[i])
+		car.reset_car(_body_spawn_transform(grid_transforms[i]))
 		car.set_debug_rays_visible(show_debug_overlays)
 		cars.append(car)
 		cup_points[car.car_id] = 0
@@ -517,15 +521,20 @@ func spawn_race_grid(count: int):
 	focused_car_idx = 0
 	update_camera_target()
 
-func get_player_car() -> Car3D:
+func get_player_car() -> RaceVehicle3D:
 	for c in cars:
 		if c.is_player: return c
 	return null
 
-func get_focused_car() -> Car3D:
+func get_focused_car() -> RaceVehicle3D:
 	if focused_car_idx >= 0 and focused_car_idx < cars.size():
 		return cars[focused_car_idx]
 	return null
+
+func _body_spawn_transform(car_transform: Transform3D) -> Transform3D:
+	var body_transform := car_transform
+	body_transform.basis = Basis(Vector3.UP, PI) * body_transform.basis
+	return body_transform
 
 func cycle_focused_car(direction: int):
 	if cars.is_empty(): return
@@ -594,7 +603,7 @@ func reset_entire_simulation():
 
 	var grid_transforms = track.get_starting_grid_transforms(cars.size())
 	for i in range(cars.size()):
-		cars[i].reset_car(grid_transforms[i])
+		cars[i].reset_car(_body_spawn_transform(grid_transforms[i]))
 		cup_points[cars[i].car_id] = 0
 
 	apply_team_weights()
