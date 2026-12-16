@@ -1,0 +1,21 @@
+[gd_scene format=3 uid="uid://dluelq0gctm3t"]
+
+[ext_resource type="PackedScene" uid="uid://d3fv0fqmwlc4l" path="res://textures/Trampas/Charco de Aceite/Charco_aceite.glb" id="1_0be3w"]
+
+[sub_resource type="CylinderShape3D" id="CylinderShape3D_oil"]
+height = 0.69990236
+radius = 1.1083984
+
+[node name="OilTrap" type="OilTrap" unique_id=1558393466]
+
+[node name="Area3D" type="Area3D" parent="." unique_id=497735700]
+collision_layer = 0
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Area3D" unique_id=1843873842]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.34995118, 0)
+shape = SubResource("CylinderShape3D_oil")
+
+[node name="VisualContainer" type="Node3D" parent="." unique_id=182305344]
+
+[node name="Charco_aceite" parent="VisualContainer" unique_id=465694976 instance=ExtResource("1_0be3w")]
+transform = Transform3D(1.8, 0, 0, 0, 1.8, 0, 0, 0, 1.8, 0, 0.08, 0)
