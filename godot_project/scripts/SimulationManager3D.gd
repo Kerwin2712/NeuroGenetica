@@ -8,6 +8,7 @@ class_name SimulationManager3D
 signal exited_to_menu
 
 const MaxHeap = preload("res://scripts/MaxHeap.gd")
+const SPLIT_SCREEN_SCRIPT: Script = preload("res://scripts/SplitScreenManager3D.gd")
 
 enum MatchState {
 	MENU,          # Reservado (la carrera ya no contiene menú)
@@ -40,6 +41,7 @@ var focused_car_idx: int = 0
 var track: Track3D = null
 var car_scene: PackedScene = null
 var _exiting: bool = false
+var split_screen: SplitScreenManager3D = null
 
 # Semáforo de salida
 var countdown_time: float = 3.6
@@ -196,6 +198,7 @@ func start_race_countdown():
 	# Cargar equipo de IA seleccionado y reiniciar en parrilla
 	apply_team_weights()
 	apply_game_mode_to_cars()
+	_configure_local_split_screen()
 
 	# Configurar semáforo y congelar autos
 	countdown_time = 3.6
@@ -263,7 +266,7 @@ func process_traffic_light(delta: float):
 			match_state = MatchState.RACING
 			show_toast("🚦 ¡¡BANDERAZO DE SALIDA!! ¡ACELERA!")
 
-	if countdown_time <= -1.2:
+	if countdown_time <= -2.0:
 		hud_traffic_light.visible = false
 
 func update_traffic_light_visuals(step: int):
@@ -306,9 +309,13 @@ func update_traffic_light_visuals(step: int):
 func check_race_finish_conditions():
 	# En Modo Copa, si el vehículo del jugador muere, la partida termina de inmediato
 	if current_game_mode == GameMode.CUP_PLAYER:
-		var player_car = get_player_car()
-		if player_car and not player_car.is_alive:
-			show_toast("💥 ¡Tu vehículo ha sido destruido! Fin de la partida.")
+		var local_players_alive := false
+		for car in cars:
+			if car.is_player and car.is_alive:
+				local_players_alive = true
+				break
+		if not local_players_alive:
+			show_toast("💥 ¡Todos los vehículos humanos han sido destruidos! Fin de la partida.")
 			show_race_results()
 			return
 
@@ -424,9 +431,17 @@ func apply_game_mode_to_cars():
 	if current_game_mode == GameMode.CUP_PLAYER:
 		cars[0].is_player = true
 		cars[0].car_name = "TÚ (Jugador 1)"
+		cars[0].manual_control_slot = 0
 		cars[0].set_car_color(Color(1.0, 0.85, 0.1)) # Dorado
 		cars[0]._sync_sensor_rays_enabled()
 		cars[0].update_label(true)
+		if race_config.local_player_count >= 2 and cars.size() > 1:
+			cars[1].is_player = true
+			cars[1].car_name = "TÚ (Jugador 2)"
+			cars[1].manual_control_slot = 1
+			cars[1].set_car_color(Color(0.25, 0.65, 1.0))
+			cars[1]._sync_sensor_rays_enabled()
+			cars[1].update_label(true)
 		focused_car_idx = 0
 		camera_rig.current_mode = CameraRig3D.CameraMode.CHASE_CAM
 		camera_rig.is_player_driving = true
@@ -439,6 +454,17 @@ func apply_game_mode_to_cars():
 		camera_rig.current_mode = CameraRig3D.CameraMode.OVERVIEW_ISOMETRIC
 		camera_rig.is_player_driving = false
 		camera_rig.focus_on_car(cars[focused_car_idx])
+
+func _configure_local_split_screen():
+	if current_game_mode != GameMode.CUP_PLAYER or race_config.local_player_count < 2:
+		if split_screen:
+			split_screen.disable()
+		return
+	if split_screen == null:
+		split_screen = SPLIT_SCREEN_SCRIPT.new()
+		split_screen.name = "SplitScreenManager3D"
+		add_child(split_screen)
+	split_screen.configure([cars[0], cars[1]], get_viewport())
 
 func freeze_all_cars(freeze: bool):
 	for car in cars:

@@ -19,6 +19,7 @@ extends Resource
 @export var laps_to_win: int = 2
 @export var max_round_time: float = 90.0
 @export var car_count: int = 10
+@export_range(1, 2, 1) var local_player_count: int = 1
 
 func get_track_scene() -> String:
 	return TrackCatalog.get_scene_path(circuit_id)
@@ -67,6 +68,8 @@ func validate() -> Array[String]:
 		errors.append("vueltas fuera de rango (1-20)")
 	if max_round_time < 30.0 or max_round_time > 600.0:
 		errors.append("tiempo máximo fuera de rango (30-600 s)")
+	if local_player_count < 1 or local_player_count > 2:
+		errors.append("cantidad de jugadores locales fuera de rango (1-2)")
 
 	return errors
 

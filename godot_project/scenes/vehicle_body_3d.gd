@@ -29,9 +29,12 @@ var health: float = 100.0
 var is_alive: bool = true
 var total_collisions: int = 0
 @export var is_player: bool = false
+@export_range(-1, 1, 1) var manual_control_slot: int = 0
 
 var brain: GodotBrain
 @export var max_speed: float = 42.0
+@export_range(0.0, 500.0, 10.0) var fuerza_estabilidad_balanceo: float = 350.0
+@export_range(0.0, 80.0, 1.0) var amortiguacion_balanceo: float = 40.0
 @export var turbo_max: float = 100.0
 @export var turbo_boost_factor: float = 1.25
 @export var turbo_accel_boost_factor: float = 1.25
@@ -120,6 +123,24 @@ func _ready() -> void:
 		body_entered.connect(_on_body_entered)
 
 
+func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
+		if is_frozen or not is_alive:
+			return
+
+		var body_basis := state.transform.basis.orthonormalized()
+		var angular_velocity_local := body_basis.inverse() * state.angular_velocity
+		var upright_error_global := body_basis.y.cross(Vector3.UP)
+		var restoring_torque_local := body_basis.inverse() * upright_error_global * fuerza_estabilidad_balanceo
+		restoring_torque_local.y = 0.0
+
+		var damping_torque_local := Vector3(
+			-angular_velocity_local.x * amortiguacion_balanceo,
+			0.0,
+			-angular_velocity_local.z * amortiguacion_balanceo
+		)
+		state.apply_torque(body_basis * (restoring_torque_local + damping_torque_local))
+
+
 func _physics_process(delta: float) -> void:
 	_update_oil_effect(delta)
 	_update_speed_modifiers(delta)
@@ -154,14 +175,17 @@ func _physics_process(delta: float) -> void:
 	var throttle_input := 0.0
 	var steering_input := 0.0
 	if is_player:
-		throttle_input = _get_control_axis("ui_down", "ui_up", KEY_S, KEY_W)
-		steering_input = _get_control_axis("ui_right", "ui_left", KEY_D, KEY_A)
+		var profile_slot := manual_control_slot if manual_control_slot >= 0 else LocalPlayerControls3D.PlayerSlot.JUGADOR_1
+		var control_input := LocalPlayerControls3D.get_move_input(profile_slot)
+		steering_input = control_input["steer"]
+		throttle_input = control_input["throttle"]
 	else:
 		var outputs := brain.predict(read_sensors())
 		if outputs.size() >= 2:
 			steering_input = clampf(outputs[0], -1.0, 1.0)
 			throttle_input = clampf(outputs[1], -1.0, 1.0)
-	_update_turbo(delta, throttle_input, is_player and Input.is_key_pressed(KEY_SHIFT))
+	var profile_slot := manual_control_slot if manual_control_slot >= 0 else LocalPlayerControls3D.PlayerSlot.JUGADOR_1
+	_update_turbo(delta, throttle_input, is_player and LocalPlayerControls3D.is_turbo_pressed(profile_slot))
 
 	var forward := global_transform.basis.z
 	forward.y = 0.0

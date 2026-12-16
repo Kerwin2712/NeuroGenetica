@@ -1,13 +1,13 @@
 [gd_scene format=3 uid="uid://testworld3d"]
 
 [ext_resource type="Script" uid="uid://b7w56p4ht46nr" path="res://scripts/TestWorld3D.gd" id="1_testworld"]
-[ext_resource type="PackedScene" uid="uid://c3dcarscene" path="res://scenes/Car3D.tscn" id="2_car"]
 [ext_resource type="Script" uid="uid://bak6y8phkqj67" path="res://scripts/CameraRig3D.gd" id="3_camera"]
 [ext_resource type="PackedScene" uid="uid://blmrxeb62n5y0" path="res://scenes/obstacles/reductor_velocidad.tscn" id="4_reductor"]
 [ext_resource type="PackedScene" uid="uid://mju4u4b0fy2a" path="res://scenes/obstacles/barrera_concreto.tscn" id="5_barrera"]
 [ext_resource type="PackedScene" path="res://scenes/obstacles/turbo_obstacle.tscn" id="6_turbo"]
 [ext_resource type="Script" uid="uid://di6k1olaqqdqo" path="res://scripts/ui/OilOverlay.gd" id="7_oiloverlay"]
 [ext_resource type="PackedScene" uid="uid://bfl1884berf1a" path="res://scenes/obstacles/oil_trap.tscn" id="8_oiltrap"]
+[ext_resource type="PackedScene" uid="uid://cb2qe1sl6vxsp" path="res://scenes/vehicle_body_3d.tscn" id="9_vehicle_body"]
 
 [sub_resource type="Environment" id="Environment_test"]
 background_mode = 1
@@ -67,14 +67,14 @@ shadow_enabled = true
 collision_layer = 2
 
 [node name="GroundMesh" type="MeshInstance3D" parent="Ground" unique_id=1080889087]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.05393982, -0.4999962, 0.07661247)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.015676498, -0.5, 0.027679443)
 mesh = SubResource("Mesh_ground")
 
 [node name="GroundCollision" type="CollisionShape3D" parent="Ground" unique_id=1365624835]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.5, 0)
 shape = SubResource("Shape_ground")
 
-[node name="Car3D" parent="." unique_id=867176345 instance=ExtResource("2_car")]
+[node name="Car3D" parent="." unique_id=867176345 instance=ExtResource("9_vehicle_body")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 8)
 car_name = "Auto de prueba"
 is_player = true
@@ -118,10 +118,13 @@ text = "Mundo de pruebas"
 
 [node name="Controls" type="Label" parent="CanvasLayer/HUD/InfoPanel/VBox" unique_id=1524420332]
 layout_mode = 2
-text = "Flechas: conducir | Vehículo: selector
-V: cambiar cámara | R: reiniciar"
+text = "J1: WASD + Shift | J2: Flechas + M
+Vehículo: selector | V: cámara | R: reiniciar"
 
 [node name="VehicleSelector" type="OptionButton" parent="CanvasLayer/HUD/InfoPanel/VBox" unique_id=2054462453]
+layout_mode = 2
+
+[node name="PlayerCountSelector" type="OptionButton" parent="CanvasLayer/HUD/InfoPanel/VBox" unique_id=2054462454]
 layout_mode = 2
 
 [node name="HealthLabel" type="Label" parent="CanvasLayer/HUD" unique_id=639620103]

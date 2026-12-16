@@ -25,6 +25,7 @@ const AI_CAR_COUNT: int = 6
 const SPEED_REDUCER_SCENE: PackedScene = preload("res://scenes/obstacles/reductor_velocidad.tscn")
 const TURBO_OBSTACLE_SCENE_PATH: String = "res://scenes/obstacles/turbo_obstacle.tscn"
 const OIL_TRAP_SCENE_PATH: String = "res://scenes/obstacles/oil_trap.tscn"
+const SPLIT_SCREEN_SCRIPT: Script = preload("res://scripts/SplitScreenManager3D.gd")
 
 # La escena del obstáculo de turbo es GDScript (no depende de la clase C++),
 # por lo que se puede cargar siempre sin riesgo de bloquear el modo Autopista.
@@ -57,8 +58,10 @@ var _exiting: bool = false
 
 var car_scene: PackedScene = null
 var player_car: RaceVehicle3D = null
+var second_player_car: RaceVehicle3D = null
 var ai_cars: Array[RaceVehicle3D] = []
 var ai_weights_pool: Array[PackedFloat32Array] = []
+var split_screen: SplitScreenManager3D = null
 
 # Segmentos reciclables de autopista y suelo físico
 var road_segments: Array[Node3D] = []
@@ -338,6 +341,9 @@ func _recycle_road_segments() -> void:
 func _spawn_vehicles() -> void:
 	if is_instance_valid(player_car):
 		player_car.queue_free()
+	if is_instance_valid(second_player_car):
+		second_player_car.queue_free()
+	second_player_car = null
 	for c in ai_cars:
 		if is_instance_valid(c):
 			c.queue_free()
@@ -354,9 +360,26 @@ func _spawn_vehicles() -> void:
 	player_car.car_id = 1
 	player_car.car_name = "TÚ (Autopista)"
 	player_car.is_player = true
+	player_car.manual_control_slot = 0
 	player_car.set_car_color(Color(1.0, 0.85, 0.1))
 	player_car.brain = GodotBrain.new()
 	player_car.set_debug_rays_visible(show_debug_rays)
+
+	if race_config.local_player_count >= 2:
+		second_player_car = car_scene.instantiate() as RaceVehicle3D
+		if second_player_car == null:
+			push_error("No se pudo crear el segundo vehículo de autopista.")
+		else:
+			second_player_car.remove_embedded_camera()
+			add_child(second_player_car)
+			second_player_car.track_ref = null
+			second_player_car.car_id = 2
+			second_player_car.car_name = "TÚ (Jugador 2)"
+			second_player_car.is_player = true
+			second_player_car.manual_control_slot = 1
+			second_player_car.set_car_color(Color(0.25, 0.65, 1.0))
+			second_player_car.brain = GodotBrain.new()
+			second_player_car.set_debug_rays_visible(show_debug_rays)
 
 	# 6 rivales IA repartidos por delante del jugador
 	for i in range(AI_CAR_COUNT):
@@ -386,6 +409,16 @@ func _place_vehicles_for_start() -> void:
 	player_car.reset_car(player_t)
 	player_car.is_frozen = true
 
+	if is_instance_valid(second_player_car):
+		var second_t := Transform3D(body_basis, Vector3(LANE_CENTERS[1], 0.25, 0.0))
+		second_player_car.max_speed = 44.0
+		second_player_car.potencia = 220.0
+		second_player_car.velocidad_giro = 3.8
+		second_player_car.reset_car(second_t)
+		second_player_car.is_frozen = true
+
+	_configure_local_split_screen()
+
 	for i in range(ai_cars.size()):
 		var lane_x: float = LANE_CENTERS[i % LANE_CENTERS.size()]
 		var spawn_z: float = -35.0 - float(i) * 34.0
@@ -399,6 +432,17 @@ func _place_vehicles_for_start() -> void:
 	camera_rig.current_mode = CameraRig3D.CameraMode.CHASE_CAM
 	camera_rig.is_player_driving = true
 	camera_rig.focus_on_car(player_car, true)
+
+func _configure_local_split_screen() -> void:
+	if race_config.local_player_count < 2 or not is_instance_valid(second_player_car):
+		if split_screen:
+			split_screen.disable()
+		return
+	if split_screen == null:
+		split_screen = SPLIT_SCREEN_SCRIPT.new()
+		split_screen.name = "SplitScreenManager3D"
+		add_child(split_screen)
+	split_screen.configure([player_car, second_player_car], get_viewport())
 
 func _update_ai_traffic() -> void:
 	if not is_instance_valid(player_car):
@@ -630,8 +674,11 @@ func _process(delta: float) -> void:
 
 	elapsed_time += delta
 
-	# Verificar fin de partida inmediato al morir el jugador
-	if not is_instance_valid(player_car) or not player_car.is_alive:
+	# Verificar fin inmediato cuando ya no queda ningún jugador local activo.
+	var any_local_player_alive := is_instance_valid(player_car) and player_car.is_alive
+	if is_instance_valid(second_player_car) and second_player_car.is_alive:
+		any_local_player_alive = true
+	if not any_local_player_alive:
 		_show_game_over()
 		return
 
@@ -684,13 +731,15 @@ func _process_countdown(delta: float) -> void:
 			traffic_step = 4
 			_update_traffic_light(4)
 			player_car.is_frozen = false
+			if is_instance_valid(second_player_car):
+				second_player_car.is_frozen = false
 			for ai in ai_cars:
 				ai.is_frozen = false
 				ai.linear_velocity = Vector3(0.0, 0.0, -18.0)
 			state = State.RUNNING
 			show_toast("🛣️ ¡AUTOPISTA ABIERTA! Esquiva obstáculos y rivales IA.")
 
-	if countdown_time <= -1.0:
+	if countdown_time <= -2.0:
 		hud_traffic_light.visible = false
 
 func _update_traffic_light(step: int) -> void:
@@ -755,6 +804,8 @@ func _show_game_over() -> void:
 	state = State.GAME_OVER
 	if is_instance_valid(player_car):
 		player_car.is_frozen = true
+	if is_instance_valid(second_player_car):
+		second_player_car.is_frozen = true
 	for ai in ai_cars:
 		if is_instance_valid(ai):
 			ai.is_frozen = true

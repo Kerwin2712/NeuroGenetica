@@ -20,6 +20,7 @@ var _selected_vehicle := "gt_standard"
 var _selected_team := 1
 var _laps := 2
 var _max_time := 90.0
+var _local_player_count := 1
 
 func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -230,6 +231,21 @@ func _show_config_screen(mode_id: String) -> void:
 		_add_option_row(box, "Escudería rival", team_opt)
 		box.add_child(_text_label("Equipos de fábrica y generaciones guardadas por el usuario (.json).", 11))
 
+	if "players" in steps:
+		var players_box := VBoxContainer.new()
+		players_box.custom_minimum_size = Vector2(180, 0)
+		players_box.add_theme_constant_override("separation", 4)
+		players_box.add_child(_text_label("Jugadores locales", 13, COLOR_TEXT))
+		var players_spin := SpinBox.new()
+		players_spin.custom_minimum_size = Vector2(140, 0)
+		players_spin.min_value = 1
+		players_spin.max_value = 2
+		players_spin.step = 1
+		players_spin.value = _local_player_count
+		players_spin.value_changed.connect(_on_local_player_count_changed)
+		players_box.add_child(players_spin)
+		box.add_child(players_box)
+
 	if "options" in steps:
 		var options_row := HBoxContainer.new()
 		options_row.add_theme_constant_override("separation", 28)
@@ -261,6 +277,20 @@ func _show_config_screen(mode_id: String) -> void:
 		time_spin.value_changed.connect(_on_time_changed)
 		time_box.add_child(time_spin)
 		options_row.add_child(time_box)
+
+		var players_box := VBoxContainer.new()
+		players_box.custom_minimum_size = Vector2(180, 0)
+		players_box.add_theme_constant_override("separation", 4)
+		players_box.add_child(_text_label("Jugadores locales", 13, COLOR_TEXT))
+		var players_spin := SpinBox.new()
+		players_spin.custom_minimum_size = Vector2(140, 0)
+		players_spin.min_value = 1
+		players_spin.max_value = 2
+		players_spin.step = 1
+		players_spin.value = _local_player_count
+		players_spin.value_changed.connect(_on_local_player_count_changed)
+		players_box.add_child(players_spin)
+		options_row.add_child(players_box)
 
 		box.add_child(options_row)
 
@@ -299,6 +329,9 @@ func _on_laps_changed(value: float) -> void:
 func _on_time_changed(value: float) -> void:
 	_max_time = float(value)
 
+func _on_local_player_count_changed(value: float) -> void:
+	_local_player_count = clampi(int(value), 1, 2)
+
 func _start_selected_race() -> void:
 	var teams := TeamCatalog.all()
 	if teams.is_empty():
@@ -319,6 +352,7 @@ func _start_selected_race() -> void:
 	config.laps_to_win = _laps
 	config.max_round_time = _max_time
 	config.car_count = 10
+	config.local_player_count = _local_player_count
 
 	var errors := config.validate()
 	if not errors.is_empty():
@@ -342,6 +376,7 @@ func _restore_session() -> void:
 	_selected_team = config.team_index
 	_laps = config.laps_to_win
 	_max_time = config.max_round_time
+	_local_player_count = clampi(config.local_player_count, 1, 2)
 
 func _index_by_id(items: Array, key: String, value: String) -> int:
 	for i in range(items.size()):

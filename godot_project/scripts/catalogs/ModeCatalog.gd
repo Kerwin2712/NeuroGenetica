@@ -24,7 +24,7 @@ const MODES := [
 		"name": "🛣️ Supervivencia Autopista",
 		"description": "Autopista infinita con obstáculos, reductores y tráfico controlado por redes neuronales. La velocidad sube progresivamente.",
 		"available": true,
-		"steps": ["vehicle", "team"]
+		"steps": ["vehicle", "team", "players"]
 	},
 	{
 		"id": "duel",

@@ -6,6 +6,7 @@ class_name Car3D
 @export var car_name: String = "Auto #1"
 @export var car_color: Color = Color(0.2, 0.65, 1.0)
 @export var is_player: bool = false
+@export_range(-1, 1, 1) var manual_control_slot: int = 0
 
 # Cerebro C++ (GDExtension)
 var brain: GodotBrain
@@ -345,20 +346,10 @@ func _physics_process(delta: float):
 	var throttle_input: float = 0.0
 
 	if is_player:
-		# Conducción manual con teclado: soporte universal Flechas y WASD
-		var steer: float = 0.0
-		if Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT):
-			steer += 1.0
-		if Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT):
-			steer -= 1.0
-		steer_input = steer
-
-		var throttle: float = 0.0
-		if Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP):
-			throttle += 1.0
-		if Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN):
-			throttle -= 1.0
-		throttle_input = throttle
+		var profile_slot := manual_control_slot if manual_control_slot >= 0 else LocalPlayerControls3D.PlayerSlot.JUGADOR_1
+		var control_input := LocalPlayerControls3D.get_move_input(profile_slot)
+		steer_input = control_input["steer"]
+		throttle_input = control_input["throttle"]
 	else:
 		# Conducción autónoma con Red Neuronal
 		var inputs = read_sensors()
@@ -372,7 +363,8 @@ func _physics_process(delta: float):
 		steer_input = -steer_input
 
 	# 1b. Actualizar el turbo del jugador (se consume conforme a su uso)
-	var turbo_pressed: bool = is_player and Input.is_key_pressed(KEY_SHIFT)
+	var profile_slot := manual_control_slot if manual_control_slot >= 0 else LocalPlayerControls3D.PlayerSlot.JUGADOR_1
+	var turbo_pressed: bool = is_player and LocalPlayerControls3D.is_turbo_pressed(profile_slot)
 	_update_turbo(delta, throttle_input, turbo_pressed)
 
 	# Calcular valores efectivos considerando modificadores y turbo
