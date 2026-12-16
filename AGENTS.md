@@ -51,7 +51,9 @@ godot --headless --path godot_project --script tests/smoke_flow.gd
 godot --headless --path godot_project --script tests/smoke_highway.gd
 ```
 
-Archivos de prueba: `smoke_flow.gd`, `smoke_menu_ui.gd`, `smoke_race_lifecycle.gd`, `smoke_highway.gd`, `test_speed_reducer.gd`, `test_turbo_obstacle.gd`, `test_oil_trap.gd`, `test_vehicle_body_ai.gd`. Requieren `godot_project/bin/*.dll` recién compilado; sin él GDScript falla con `Could not find type "GodotBrain"`.
+Archivos de prueba: `smoke_flow.gd`, `smoke_menu_ui.gd`, `smoke_race_lifecycle.gd`, `smoke_highway.gd`, `test_speed_reducer.gd`, `test_turbo_obstacle.gd`, `test_oil_trap.gd`, `test_oil_trap_vehicle_body.gd`, `test_vehicle_body_ai.gd`. Requieren `godot_project/bin/*.dll` recién compilado; sin él GDScript falla con `Could not find type "GodotBrain"`.
+
+Los tests que simulan controles del jugador deben enviar **teclas físicas** (`InputEventKey` con `physical_keycode` + `Input.flush_buffered_events()`), no acciones `ui_*`: `LocalPlayerControls3D` lee `Input.is_physical_key_pressed` (A/D/W/S). Ignorar el flush deja la entrada acumulada y el vehículo no reacciona en headless.
 
 ## Modalidades de juego (ModeCatalog)
 
@@ -135,12 +137,15 @@ El motor incluye un **turbo consumible** que se restablece al 100 % al inicio 
 
 - Implementación **C++ GDExtension**: `src/godot/OilTrap.{hpp,cpp}` (hereda de `Node3D`), registrada en `register_types.cpp` y en `SConstruct`. La escena `scenes/obstacles/oil_trap.tscn` usa directamente la clase nativa (`type="OilTrap"`), por lo que requiere el DLL recompilado.
 - Escena base `scenes/obstacles/oil_trap.tscn`:
-  - `Area3D` + `CollisionShape3D`: sólo detección, capa 0 / máscara 1 (cuerpos de vehículos). No frena físicamente al coche.
+  - `Area3D` + `CollisionShape3D`: sólo detección, capa 0 / máscara 1 (cuerpos de vehículos). No frena físicamente al coche. `OilTrap.cpp` fija esos valores en `NOTIFICATION_READY` con la constante `VEHICLE_COLLISION_LAYER = 1`, así que la escena y el binario no pueden desincronizarse.
+  - El volumen de detección es un `CylinderShape3D` de radio 1.6 y altura 0.6 centrado en `Y = 0.3`: cubre el ancho del `VehicleBody3D` y llega hasta su chasis sin asomar por encima del coche.
   - `VisualContainer` (`Node3D`): contiene un `MeshInstance3D` (`PuddleMesh`) con un `PlaneMesh` horizontal y `ShaderMaterial` (`resources/shaders/oil_puddle.gdshader`): charco oscuro procedural con borde irregular y brillo húmedo en `Y≈0`. Se puede sustituir por cualquier modelo `.glb` desde el editor sin tocar C++ ni el shader.
   - **Importante de formato**: en los `.tscn` los `[sub_resource]` deben ir siempre antes de los `[node]`; si no, Godot falla al cargar con `Parse Error: Unknown tag 'sub_resource'`.
-- Al recibir `body_entered`, `OilTrap` busca un nodo con `apply_oil_effect` (sin acoplarse a `Car3D`) y lo invoca con `effect_duration`. Si `consume_on_trigger` es `true`, oculta el visual, desactiva la detección y hace `queue_free()`.
+- Al recibir `body_entered`, `OilTrap` resuelve el vehículo con `find_car()`: acepta cualquier nodo con `apply_oil_effect`, subiendo primero por los padres del cuerpo que entró (necesario si el cuerpo físico es hijo del vehículo, como la `Ball` de `Car3D`) y después por la cadena de `owner` de escena. Con `VehicleBody3D` el propio cuerpo raíz ya tiene el método, así que la detección es directa. Después invoca `apply_oil_effect(effect_duration)`. Si `consume_on_trigger` es `true`, oculta el visual, desactiva `monitoring`/`monitorable` de forma diferida y hace `queue_free()`; el flag `triggered` evita una doble activación durante el mismo frame.
+- Cualquier cuerpo de la capa 1 sin `apply_oil_effect` (por ejemplo un `StaticBody3D` de prueba) entra en el área sin romper nada: simplemente no consume el charco.
 - Efecto en `Car3D.gd` y `scenes/vehicle_body_3d.gd`:
   - Mientras `oil_effect_remaining > 0`, se invierte el giro. Pisar otro charco sólo reinicia el temporizador, sin volver a invertir.
+  - En `vehicle_body_3d.gd` la inversión pasa por `_get_oil_adjusted_steering()`, que se aplica justo antes del `lerpf` que mueve la dirección de las ruedas: así la entrada invertida llega de verdad al `VehicleBody3D` y no sólo a una variable interna.
   - El temporizador se actualiza al principio de `_physics_process`, incluso si el vehículo está congelado o destruido, para que la mancha no se quede atascada.
   - Si el vehículo afectado es el jugador humano (`is_player`), se actualiza la mancha en pantalla; los autos IA no la muestran.
   - `clear_oil_effect()` cancela el efecto de inmediato (se llama en `reset_car` y en `die()`, y `_exit_tree` retira la mancha al abandonar la escena).
@@ -150,7 +155,7 @@ El motor incluye un **turbo consumible** que se restablece al 100 % al inicio 
   - `consume_on_trigger` (bool, `true` por defecto): si el charco desaparece al pisarlo o permanece para otros corredores.
   - En `OilOverlay`: `max_alpha` (0.5), `fade_out_time` (0.6 s) y `smudge_color` (tinte de la mancha).
 - Instanciado de ejemplo en `scenes/TestWorld3D.tscn` como nodo `OilTrapTest` (posición (-8.5, 0, -5.76)) con `consume_on_trigger = false` para poder repetir la prueba manual sin reiniciar la escena.
-- Test headless: `tests/test_oil_trap.gd` (marcador `OIL_TRAP_RESULT=`).
+- Test headless: `tests/test_oil_trap.gd` (marcador `OIL_TRAP_RESULT=`), que valida propiedades, doble activación, efecto en `Car3D`/IA y mancha en pantalla, y `tests/test_oil_trap_vehicle_body.gd` (marcador `OIL_TRAP_VEHICLE_BODY_RESULT=`), que comprueba la detección **real** por `Area3D` con `VehicleBody3D`: máscara de la capa de vehículos, geometría del cilindro, `body_entered` sin llamadas manuales, liberación del charco consumible, que el charco no frena al coche y que un cuerpo ajeno de la capa 1 no lo consume.
 
 ## Flujo Git
 
