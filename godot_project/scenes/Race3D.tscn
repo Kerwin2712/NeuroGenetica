@@ -1,15 +1,20 @@
-[gd_scene load_steps=15 format=3]
+[gd_scene format=3 uid="uid://dkvswdcsgtktf"]
 
-[ext_resource type="Script" path="res://scripts/SimulationManager3D.gd" id="1_sim3d"]
-[ext_resource type="Script" path="res://scripts/CameraRig3D.gd" id="3_camrig3d"]
-[ext_resource type="Script" path="res://scripts/ui/OilOverlay.gd" id="4_oiloverlay"]
+[ext_resource type="Script" uid="uid://bhvdgswysq5re" path="res://scripts/SimulationManager3D.gd" id="1_sim3d"]
+[ext_resource type="Script" uid="uid://bak6y8phkqj67" path="res://scripts/CameraRig3D.gd" id="3_camrig3d"]
+[ext_resource type="Script" uid="uid://di6k1olaqqdqo" path="res://scripts/ui/OilOverlay.gd" id="4_oiloverlay"]
 
-[sub_resource type="Environment" id="Environment_main"]
-background_mode = 1
-background_color = Color(0.15, 0.18, 0.22, 1)
-ambient_light_source = 2
-ambient_light_color = Color(0.45, 0.48, 0.52, 1)
-tonemap_mode = 2
+[sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_wn0sm"]
+sky_top_color = Color(0.255024, 0.37992713, 0.9267342, 1)
+sky_horizon_color = Color(0.43402058, 0.66141826, 0.9772461, 1)
+
+[sub_resource type="Sky" id="Sky_mb3s2"]
+sky_material = SubResource("ProceduralSkyMaterial_wn0sm")
+
+[sub_resource type="Environment" id="Environment_28pc3"]
+background_mode = 2
+sky = SubResource("Sky_mb3s2")
+sky_custom_fov = 96.7
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_grass"]
 albedo_color = Color(0.09, 0.32, 0.14, 1)
@@ -20,15 +25,31 @@ material = SubResource("StandardMaterial3D_grass")
 size = Vector2(1600, 1400)
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_hud"]
+content_margin_left = 12.0
+content_margin_top = 10.0
+content_margin_right = 12.0
+content_margin_bottom = 10.0
 bg_color = Color(0.06, 0.08, 0.12, 0.88)
 corner_radius_top_left = 8
 corner_radius_top_right = 8
 corner_radius_bottom_right = 8
 corner_radius_bottom_left = 8
-content_margin_left = 12.0
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_traffic"]
+content_margin_left = 20.0
 content_margin_top = 10.0
-content_margin_right = 12.0
-content_margin_bottom = 10.0
+content_margin_right = 20.0
+content_margin_bottom = 12.0
+bg_color = Color(0.08, 0.09, 0.13, 0.95)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.3, 0.4, 0.5, 0.7)
+corner_radius_top_left = 12
+corner_radius_top_right = 12
+corner_radius_bottom_right = 12
+corner_radius_bottom_left = 12
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_hp"]
 bg_color = Color(0.1, 0.75, 0.25, 1)
@@ -45,6 +66,10 @@ corner_radius_bottom_right = 4
 corner_radius_bottom_left = 4
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_menu"]
+content_margin_left = 26.0
+content_margin_top = 22.0
+content_margin_right = 26.0
+content_margin_bottom = 22.0
 bg_color = Color(0.05, 0.07, 0.11, 0.96)
 border_width_left = 2
 border_width_top = 2
@@ -55,26 +80,6 @@ corner_radius_top_left = 14
 corner_radius_top_right = 14
 corner_radius_bottom_right = 14
 corner_radius_bottom_left = 14
-content_margin_left = 26.0
-content_margin_top = 22.0
-content_margin_right = 26.0
-content_margin_bottom = 22.0
-
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_traffic"]
-bg_color = Color(0.08, 0.09, 0.13, 0.95)
-border_width_left = 2
-border_width_top = 2
-border_width_right = 2
-border_width_bottom = 2
-border_color = Color(0.3, 0.4, 0.5, 0.7)
-corner_radius_top_left = 12
-corner_radius_top_right = 12
-corner_radius_bottom_right = 12
-corner_radius_bottom_left = 12
-content_margin_left = 20.0
-content_margin_top = 10.0
-content_margin_right = 20.0
-content_margin_bottom = 12.0
 
 [sub_resource type="Gradient" id="Gradient_smudge"]
 offsets = PackedFloat32Array(0, 0.45, 0.78, 1)
@@ -88,13 +93,13 @@ fill = 1
 fill_from = Vector2(0.5, 0.5)
 fill_to = Vector2(1, 0.5)
 
-[node name="Race3D" type="Node3D"]
+[node name="Race3D" type="Node3D" unique_id=1265271045]
 script = ExtResource("1_sim3d")
 
-[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
-environment = SubResource("Environment_main")
+[node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=1974161982]
+environment = SubResource("Environment_28pc3")
 
-[node name="DirectionalLight3D" type="DirectionalLight3D" parent="."]
+[node name="DirectionalLight3D" type="DirectionalLight3D" parent="." unique_id=1217118752]
 transform = Transform3D(0.707107, -0.45452, 0.541675, 0, 0.766044, 0.642788, -0.707107, -0.45452, 0.541675, 0, 40, 0)
 light_color = Color(1, 0.97, 0.9, 1)
 light_energy = 1.2
@@ -102,22 +107,22 @@ shadow_enabled = true
 directional_shadow_mode = 0
 directional_shadow_max_distance = 110.0
 
-[node name="Ground" type="MeshInstance3D" parent="."]
+[node name="Ground" type="MeshInstance3D" parent="." unique_id=1103009148]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.01, 0)
 cast_shadow = 0
 mesh = SubResource("PlaneMesh_ground")
 
-[node name="TrackSlot" type="Node3D" parent="."]
+[node name="TrackSlot" type="Node3D" parent="." unique_id=115780435]
 
-[node name="CameraRig3D" type="Camera3D" parent="."]
+[node name="CameraRig3D" type="Camera3D" parent="." unique_id=2035223852]
 transform = Transform3D(1, 0, 0, 0, 0.258819, 0.965926, 0, -0.965926, 0.258819, 0, 26, 0)
 current = true
 fov = 65.0
 script = ExtResource("3_camrig3d")
 
-[node name="CanvasLayer" type="CanvasLayer" parent="."]
+[node name="CanvasLayer" type="CanvasLayer" parent="." unique_id=739359624]
 
-[node name="HUD" type="Control" parent="CanvasLayer"]
+[node name="HUD" type="Control" parent="CanvasLayer" unique_id=1545864223]
 layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
@@ -126,7 +131,7 @@ grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
 
-[node name="TopModeBanner" type="PanelContainer" parent="CanvasLayer/HUD"]
+[node name="TopModeBanner" type="PanelContainer" parent="CanvasLayer/HUD" unique_id=1927007484]
 layout_mode = 1
 anchors_preset = 5
 anchor_left = 0.5
@@ -138,14 +143,14 @@ offset_bottom = 48.0
 grow_horizontal = 2
 theme_override_styles/panel = SubResource("StyleBoxFlat_hud")
 
-[node name="ModeLabel" type="Label" parent="CanvasLayer/HUD/TopModeBanner"]
+[node name="ModeLabel" type="Label" parent="CanvasLayer/HUD/TopModeBanner" unique_id=1241140950]
 layout_mode = 2
 theme_override_font_sizes/font_size = 13
+text = "ðŸ† MODO COPA: TÃº vs IAs (WASD para conducir) | [ESC]: MenÃº Principal"
 horizontal_alignment = 1
 vertical_alignment = 1
-text = "ðŸ† MODO COPA: TÃº vs IAs (WASD para conducir) | [ESC]: MenÃº Principal"
 
-[node name="TrafficLightPanel" type="PanelContainer" parent="CanvasLayer/HUD"]
+[node name="TrafficLightPanel" type="PanelContainer" parent="CanvasLayer/HUD" unique_id=1499945676]
 visible = false
 layout_mode = 1
 anchors_preset = 5
@@ -158,37 +163,37 @@ offset_bottom = 150.0
 grow_horizontal = 2
 theme_override_styles/panel = SubResource("StyleBoxFlat_traffic")
 
-[node name="VBox" type="VBoxContainer" parent="CanvasLayer/HUD/TrafficLightPanel"]
+[node name="VBox" type="VBoxContainer" parent="CanvasLayer/HUD/TrafficLightPanel" unique_id=1124763327]
 layout_mode = 2
 theme_override_constants/separation = 6
 
-[node name="LightsHBox" type="HBoxContainer" parent="CanvasLayer/HUD/TrafficLightPanel/VBox"]
+[node name="LightsHBox" type="HBoxContainer" parent="CanvasLayer/HUD/TrafficLightPanel/VBox" unique_id=833765671]
 layout_mode = 2
-alignment = 1
 theme_override_constants/separation = 16
+alignment = 1
 
-[node name="Light1" type="ColorRect" parent="CanvasLayer/HUD/TrafficLightPanel/VBox/LightsHBox"]
+[node name="Light1" type="ColorRect" parent="CanvasLayer/HUD/TrafficLightPanel/VBox/LightsHBox" unique_id=1382996096]
 custom_minimum_size = Vector2(34, 34)
 layout_mode = 2
 color = Color(0.15, 0.15, 0.15, 1)
 
-[node name="Light2" type="ColorRect" parent="CanvasLayer/HUD/TrafficLightPanel/VBox/LightsHBox"]
+[node name="Light2" type="ColorRect" parent="CanvasLayer/HUD/TrafficLightPanel/VBox/LightsHBox" unique_id=719937890]
 custom_minimum_size = Vector2(34, 34)
 layout_mode = 2
 color = Color(0.15, 0.15, 0.15, 1)
 
-[node name="Light3" type="ColorRect" parent="CanvasLayer/HUD/TrafficLightPanel/VBox/LightsHBox"]
+[node name="Light3" type="ColorRect" parent="CanvasLayer/HUD/TrafficLightPanel/VBox/LightsHBox" unique_id=966964710]
 custom_minimum_size = Vector2(34, 34)
 layout_mode = 2
 color = Color(0.15, 0.15, 0.15, 1)
 
-[node name="CountdownLabel" type="Label" parent="CanvasLayer/HUD/TrafficLightPanel/VBox"]
+[node name="CountdownLabel" type="Label" parent="CanvasLayer/HUD/TrafficLightPanel/VBox" unique_id=726223556]
 layout_mode = 2
 theme_override_font_sizes/font_size = 20
-horizontal_alignment = 1
 text = "Â¡PREPARADOS!"
+horizontal_alignment = 1
 
-[node name="LeftPanel" type="PanelContainer" parent="CanvasLayer/HUD"]
+[node name="LeftPanel" type="PanelContainer" parent="CanvasLayer/HUD" unique_id=1212390203]
 layout_mode = 0
 offset_left = 16.0
 offset_top = 16.0
@@ -196,33 +201,33 @@ offset_right = 290.0
 offset_bottom = 125.0
 theme_override_styles/panel = SubResource("StyleBoxFlat_hud")
 
-[node name="VBox" type="VBoxContainer" parent="CanvasLayer/HUD/LeftPanel"]
+[node name="VBox" type="VBoxContainer" parent="CanvasLayer/HUD/LeftPanel" unique_id=1810894906]
 layout_mode = 2
 theme_override_constants/separation = 4
 
-[node name="RoundLabel" type="Label" parent="CanvasLayer/HUD/LeftPanel/VBox"]
+[node name="RoundLabel" type="Label" parent="CanvasLayer/HUD/LeftPanel/VBox" unique_id=3600627]
 layout_mode = 2
 theme_override_font_sizes/font_size = 15
 text = "ðŸ† Modo Copa - Ronda 1"
 
-[node name="AliveLabel" type="Label" parent="CanvasLayer/HUD/LeftPanel/VBox"]
+[node name="AliveLabel" type="Label" parent="CanvasLayer/HUD/LeftPanel/VBox" unique_id=817872246]
 layout_mode = 2
 theme_override_font_sizes/font_size = 14
 text = "ðŸŽï¸ Autos en Pista: 10 / 10"
 
-[node name="SpeedLabel" type="Label" parent="CanvasLayer/HUD/LeftPanel/VBox"]
+[node name="SpeedLabel" type="Label" parent="CanvasLayer/HUD/LeftPanel/VBox" unique_id=834579124]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.9, 0.85, 0.2, 1)
 theme_override_font_sizes/font_size = 13
 text = "âš¡ SimulaciÃ³n: 1x [Espacio]"
 
-[node name="TeamLabel" type="Label" parent="CanvasLayer/HUD/LeftPanel/VBox"]
+[node name="TeamLabel" type="Label" parent="CanvasLayer/HUD/LeftPanel/VBox" unique_id=1618400006]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.4, 0.85, 1, 1)
 theme_override_font_sizes/font_size = 12
 text = "ðŸ¤– Rival: EscuderÃ­a GT Pro"
 
-[node name="RightPanel" type="PanelContainer" parent="CanvasLayer/HUD"]
+[node name="RightPanel" type="PanelContainer" parent="CanvasLayer/HUD" unique_id=107544570]
 layout_mode = 1
 anchors_preset = 1
 anchor_left = 1.0
@@ -234,54 +239,54 @@ offset_bottom = 212.0
 grow_horizontal = 0
 theme_override_styles/panel = SubResource("StyleBoxFlat_hud")
 
-[node name="VBox" type="VBoxContainer" parent="CanvasLayer/HUD/RightPanel"]
+[node name="VBox" type="VBoxContainer" parent="CanvasLayer/HUD/RightPanel" unique_id=1344741109]
 layout_mode = 2
 theme_override_constants/separation = 5
 
-[node name="CarNameLabel" type="Label" parent="CanvasLayer/HUD/RightPanel/VBox"]
+[node name="CarNameLabel" type="Label" parent="CanvasLayer/HUD/RightPanel/VBox" unique_id=1322336806]
 layout_mode = 2
 theme_override_font_sizes/font_size = 16
 text = "ðŸŽ¯ Auto: TÃš (Jugador 1)"
 
-[node name="CarModeLabel" type="Label" parent="CanvasLayer/HUD/RightPanel/VBox"]
+[node name="CarModeLabel" type="Label" parent="CanvasLayer/HUD/RightPanel/VBox" unique_id=629429406]
 layout_mode = 2
 theme_override_font_sizes/font_size = 13
 text = "ðŸŽ® [TÃš: WASD o Flechas]"
 
-[node name="HpLabel" type="Label" parent="CanvasLayer/HUD/RightPanel/VBox"]
+[node name="HpLabel" type="Label" parent="CanvasLayer/HUD/RightPanel/VBox" unique_id=1874652028]
 layout_mode = 2
 theme_override_font_sizes/font_size = 12
 text = "EnergÃ­a / Resistencia:"
 
-[node name="HpBar" type="ProgressBar" parent="CanvasLayer/HUD/RightPanel/VBox"]
+[node name="HpBar" type="ProgressBar" parent="CanvasLayer/HUD/RightPanel/VBox" unique_id=34144576]
 custom_minimum_size = Vector2(0, 16)
 layout_mode = 2
 theme_override_styles/fill = SubResource("StyleBoxFlat_hp")
 value = 100.0
 
-[node name="TurboLabel" type="Label" parent="CanvasLayer/HUD/RightPanel/VBox"]
+[node name="TurboLabel" type="Label" parent="CanvasLayer/HUD/RightPanel/VBox" unique_id=303014703]
 layout_mode = 2
 theme_override_font_sizes/font_size = 12
 text = "Turbo [Shift]: 100%"
 
-[node name="TurboBar" type="ProgressBar" parent="CanvasLayer/HUD/RightPanel/VBox"]
+[node name="TurboBar" type="ProgressBar" parent="CanvasLayer/HUD/RightPanel/VBox" unique_id=822815530]
 custom_minimum_size = Vector2(0, 16)
 layout_mode = 2
 theme_override_styles/fill = SubResource("StyleBoxFlat_turbo")
 value = 100.0
 
-[node name="SpeedLabel" type="Label" parent="CanvasLayer/HUD/RightPanel/VBox"]
+[node name="SpeedLabel" type="Label" parent="CanvasLayer/HUD/RightPanel/VBox" unique_id=1173638918]
 layout_mode = 2
 theme_override_font_sizes/font_size = 13
 text = "Velocidad: 0 km/h | Vuelta: 0/2"
 
-[node name="CamModeLabel" type="Label" parent="CanvasLayer/HUD/RightPanel/VBox"]
+[node name="CamModeLabel" type="Label" parent="CanvasLayer/HUD/RightPanel/VBox" unique_id=1498704948]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.4, 0.8, 1, 1)
 theme_override_font_sizes/font_size = 13
 text = "ðŸŽï¸ Vista Tercera Persona (Chase) [Tecla V]"
 
-[node name="BottomPanel" type="PanelContainer" parent="CanvasLayer/HUD"]
+[node name="BottomPanel" type="PanelContainer" parent="CanvasLayer/HUD" unique_id=1481265360]
 layout_mode = 1
 anchors_preset = 2
 anchor_top = 1.0
@@ -293,7 +298,7 @@ offset_bottom = -16.0
 grow_vertical = 0
 theme_override_styles/panel = SubResource("StyleBoxFlat_hud")
 
-[node name="LeaderboardLabel" type="Label" parent="CanvasLayer/HUD/BottomPanel"]
+[node name="LeaderboardLabel" type="Label" parent="CanvasLayer/HUD/BottomPanel" unique_id=1188906364]
 layout_mode = 2
 theme_override_font_sizes/font_size = 12
 text = "ðŸ POSICIONES EN VIVO:
@@ -301,7 +306,7 @@ text = "ðŸ POSICIONES EN VIVO:
 2Âº Auto #2 (100% HP)
 3Âº Auto #3 (100% HP)"
 
-[node name="HelpPanel" type="PanelContainer" parent="CanvasLayer/HUD"]
+[node name="HelpPanel" type="PanelContainer" parent="CanvasLayer/HUD" unique_id=1345177331]
 layout_mode = 1
 anchors_preset = 3
 anchor_left = 1.0
@@ -316,14 +321,14 @@ grow_horizontal = 0
 grow_vertical = 0
 theme_override_styles/panel = SubResource("StyleBoxFlat_hud")
 
-[node name="HelpLabel" type="Label" parent="CanvasLayer/HUD/HelpPanel"]
+[node name="HelpLabel" type="Label" parent="CanvasLayer/HUD/HelpPanel" unique_id=1181363784]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.85, 0.88, 0.92, 0.9)
 theme_override_font_sizes/font_size = 11
 text = "ðŸŽ® [WASD]: Conducir  |  [Shift]: Turbo  |  [TAB]: Modo Espectador  |  [ESC]: MenÃº
 ðŸ’¾ [G]: Guardar  |  [I]: TelemetrÃ­a  |  [Q]: Ãrbol 3D / Sensores  |  [F11]: Pantalla"
 
-[node name="ToastBanner" type="PanelContainer" parent="CanvasLayer/HUD"]
+[node name="ToastBanner" type="PanelContainer" parent="CanvasLayer/HUD" unique_id=689977510]
 visible = false
 layout_mode = 1
 anchors_preset = 7
@@ -339,15 +344,15 @@ grow_horizontal = 2
 grow_vertical = 0
 theme_override_styles/panel = SubResource("StyleBoxFlat_hud")
 
-[node name="ToastLabel" type="Label" parent="CanvasLayer/HUD/ToastBanner"]
+[node name="ToastLabel" type="Label" parent="CanvasLayer/HUD/ToastBanner" unique_id=171892375]
 layout_mode = 2
 theme_override_colors/font_color = Color(1, 0.9, 0.3, 1)
 theme_override_font_sizes/font_size = 13
+text = "Aviso del sistema"
 horizontal_alignment = 1
 vertical_alignment = 1
-text = "Aviso del sistema"
 
-[node name="TelemetryWindow" type="PanelContainer" parent="CanvasLayer/HUD"]
+[node name="TelemetryWindow" type="PanelContainer" parent="CanvasLayer/HUD" unique_id=790207879]
 visible = false
 layout_mode = 1
 anchors_preset = 8
@@ -363,21 +368,21 @@ grow_horizontal = 2
 grow_vertical = 2
 theme_override_styles/panel = SubResource("StyleBoxFlat_hud")
 
-[node name="VBox" type="VBoxContainer" parent="CanvasLayer/HUD/TelemetryWindow"]
+[node name="VBox" type="VBoxContainer" parent="CanvasLayer/HUD/TelemetryWindow" unique_id=1265539697]
 layout_mode = 2
 
-[node name="Scroll" type="ScrollContainer" parent="CanvasLayer/HUD/TelemetryWindow/VBox"]
+[node name="Scroll" type="ScrollContainer" parent="CanvasLayer/HUD/TelemetryWindow/VBox" unique_id=224449366]
 layout_mode = 2
 size_flags_vertical = 3
 
-[node name="Text" type="RichTextLabel" parent="CanvasLayer/HUD/TelemetryWindow/VBox/Scroll"]
+[node name="Text" type="RichTextLabel" parent="CanvasLayer/HUD/TelemetryWindow/VBox/Scroll" unique_id=1647807315]
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 3
 bbcode_enabled = true
 text = "TelemetrÃ­a..."
 
-[node name="ResultsPanel" type="PanelContainer" parent="CanvasLayer/HUD"]
+[node name="ResultsPanel" type="PanelContainer" parent="CanvasLayer/HUD" unique_id=409324601]
 visible = false
 layout_mode = 1
 anchors_preset = 8
@@ -393,68 +398,68 @@ grow_horizontal = 2
 grow_vertical = 2
 theme_override_styles/panel = SubResource("StyleBoxFlat_menu")
 
-[node name="VBox" type="VBoxContainer" parent="CanvasLayer/HUD/ResultsPanel"]
+[node name="VBox" type="VBoxContainer" parent="CanvasLayer/HUD/ResultsPanel" unique_id=427156253]
 layout_mode = 2
 theme_override_constants/separation = 10
 
-[node name="TitleLabel" type="Label" parent="CanvasLayer/HUD/ResultsPanel/VBox"]
+[node name="TitleLabel" type="Label" parent="CanvasLayer/HUD/ResultsPanel/VBox" unique_id=1183695849]
 layout_mode = 2
 theme_override_colors/font_color = Color(1, 0.85, 0.2, 1)
 theme_override_font_sizes/font_size = 24
-horizontal_alignment = 1
 text = "ðŸ† Â¡Â¡VICTORIA Ã‰PICA!!"
+horizontal_alignment = 1
 
-[node name="SubtitleLabel" type="Label" parent="CanvasLayer/HUD/ResultsPanel/VBox"]
+[node name="SubtitleLabel" type="Label" parent="CanvasLayer/HUD/ResultsPanel/VBox" unique_id=1715656720]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.8, 0.85, 0.9, 1)
 theme_override_font_sizes/font_size = 14
-horizontal_alignment = 1
 text = "Resultados oficiales de la Ronda 1"
+horizontal_alignment = 1
 
-[node name="HSeparator" type="HSeparator" parent="CanvasLayer/HUD/ResultsPanel/VBox"]
+[node name="HSeparator" type="HSeparator" parent="CanvasLayer/HUD/ResultsPanel/VBox" unique_id=383559276]
 layout_mode = 2
 
-[node name="Scroll" type="ScrollContainer" parent="CanvasLayer/HUD/ResultsPanel/VBox"]
+[node name="Scroll" type="ScrollContainer" parent="CanvasLayer/HUD/ResultsPanel/VBox" unique_id=837923727]
 layout_mode = 2
 size_flags_vertical = 3
 
-[node name="TableText" type="RichTextLabel" parent="CanvasLayer/HUD/ResultsPanel/VBox/Scroll"]
+[node name="TableText" type="RichTextLabel" parent="CanvasLayer/HUD/ResultsPanel/VBox/Scroll" unique_id=1657684176]
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 3
 bbcode_enabled = true
 text = "Resultados..."
 
-[node name="ButtonsHBox" type="HBoxContainer" parent="CanvasLayer/HUD/ResultsPanel/VBox"]
+[node name="ButtonsHBox" type="HBoxContainer" parent="CanvasLayer/HUD/ResultsPanel/VBox" unique_id=761348048]
 layout_mode = 2
 theme_override_constants/separation = 12
 
-[node name="BtnNextRound" type="Button" parent="CanvasLayer/HUD/ResultsPanel/VBox/ButtonsHBox"]
+[node name="BtnNextRound" type="Button" parent="CanvasLayer/HUD/ResultsPanel/VBox/ButtonsHBox" unique_id=586466938]
 custom_minimum_size = Vector2(0, 42)
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 14
 text = "ðŸ† Siguiente Ronda"
 
-[node name="BtnRetryRace" type="Button" parent="CanvasLayer/HUD/ResultsPanel/VBox/ButtonsHBox"]
+[node name="BtnRetryRace" type="Button" parent="CanvasLayer/HUD/ResultsPanel/VBox/ButtonsHBox" unique_id=1960246151]
 custom_minimum_size = Vector2(0, 42)
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 14
 text = "ðŸ”„ Reintentar"
 
-[node name="BtnReturnMenu" type="Button" parent="CanvasLayer/HUD/ResultsPanel/VBox/ButtonsHBox"]
+[node name="BtnReturnMenu" type="Button" parent="CanvasLayer/HUD/ResultsPanel/VBox/ButtonsHBox" unique_id=177264017]
 custom_minimum_size = Vector2(0, 42)
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 14
 text = "ðŸ  MenÃº Principal"
 
-[node name="OilOverlay" type="CanvasLayer" parent="." groups=["oil_overlay"]]
+[node name="OilOverlay" type="CanvasLayer" parent="." unique_id=1499813371 groups=["oil_overlay"]]
 layer = 0
 script = ExtResource("4_oiloverlay")
 
-[node name="Smudge" type="TextureRect" parent="OilOverlay"]
+[node name="Smudge" type="TextureRect" parent="OilOverlay" unique_id=1362061296]
 visible = false
 modulate = Color(1, 1, 1, 0)
 anchors_preset = 15
@@ -465,4 +470,3 @@ grow_vertical = 2
 mouse_filter = 2
 texture = SubResource("GradientTexture2D_smudge")
 expand_mode = 1
-stretch_mode = 0
