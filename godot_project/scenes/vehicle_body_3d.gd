@@ -38,8 +38,24 @@ var total_collisions: int = 0
 
 var brain: GodotBrain
 @export var max_speed: float = 42.0
-@export_range(0.0, 500.0, 10.0) var fuerza_estabilidad_balanceo: float = 350.0
-@export_range(0.0, 80.0, 1.0) var amortiguacion_balanceo: float = 40.0
+@export_group("Estabilidad y centro de masa")
+## Centro de masa en coordenadas locales del chasis. Se aplica siempre con
+## CENTER_OF_MASS_MODE_CUSTOM. Bajarlo reduce el par de vuelco ante impactos
+## laterales en las esquinas inferiores.
+@export var centro_masa_local: Vector3 = Vector3(0.0, 0.1, 0.05)
+## Par restaurador suave que endereza el chasis (ejes de cabeceo y balanceo).
+@export_range(0.0, 800.0, 10.0) var fuerza_estabilidad_balanceo: float = 480.0
+## Amortiguación del balanceo y cabeceo para frenar inclinaciones bruscas tras
+## un choque lateral sin volver rígido el giro.
+@export_range(0.0, 80.0, 1.0) var amortiguacion_balanceo: float = 55.0
+@export_group("Resistencia al soltar el acelerador")
+## Desaceleración horizontal (m/s²) aplicada cuando no se acelera ni se frena.
+## Simula freno motor y resistencia a la rodadura para detener el coche poco a poco.
+@export_range(0.0, 20.0, 0.1) var coasting_deceleration: float = 3.0
+## Velocidad horizontal (m/s) por debajo de la cual el coche deja de deslizarse
+## cuando no hay entrada de aceleración.
+@export_range(0.01, 1.0, 0.01) var coasting_stop_threshold: float = 0.1
+@export_group("Turbo")
 @export var turbo_max: float = 100.0
 @export var turbo_boost_factor: float = 1.25
 @export var turbo_accel_boost_factor: float = 1.25
@@ -97,7 +113,10 @@ var _sensor_inputs := PackedFloat32Array()
 
 
 func _ready() -> void:
-	center_of_mass = centro_de_masa.position
+	center_of_mass_mode = CENTER_OF_MASS_MODE_CUSTOM
+	center_of_mass = centro_masa_local
+	if is_instance_valid(centro_de_masa):
+		centro_de_masa.position = centro_masa_local
 	if brain == null:
 		brain = GodotBrain.new()
 		brain.initialize_heuristic()
@@ -129,21 +148,21 @@ func _ready() -> void:
 
 
 func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
-		if is_frozen or not is_alive:
-			return
+	if is_frozen or not is_alive:
+		return
 
-		var body_basis := state.transform.basis.orthonormalized()
-		var angular_velocity_local := body_basis.inverse() * state.angular_velocity
-		var upright_error_global := body_basis.y.cross(Vector3.UP)
-		var restoring_torque_local := body_basis.inverse() * upright_error_global * fuerza_estabilidad_balanceo
-		restoring_torque_local.y = 0.0
+	var body_basis := state.transform.basis.orthonormalized()
+	var angular_velocity_local := body_basis.inverse() * state.angular_velocity
+	var upright_error_global := body_basis.y.cross(Vector3.UP)
+	var restoring_torque_local := body_basis.inverse() * upright_error_global * fuerza_estabilidad_balanceo
+	restoring_torque_local.y = 0.0
 
-		var damping_torque_local := Vector3(
-			-angular_velocity_local.x * amortiguacion_balanceo,
-			0.0,
-			-angular_velocity_local.z * amortiguacion_balanceo
-		)
-		state.apply_torque(body_basis * (restoring_torque_local + damping_torque_local))
+	var damping_torque_local := Vector3(
+		-angular_velocity_local.x * amortiguacion_balanceo,
+		0.0,
+		-angular_velocity_local.z * amortiguacion_balanceo
+	)
+	state.apply_torque(body_basis * (restoring_torque_local + damping_torque_local))
 
 
 func _physics_process(delta: float) -> void:
@@ -208,6 +227,7 @@ func _physics_process(delta: float) -> void:
 		if throttle_input > 0.0:
 			engine_force = 0.0
 	_set_wheel_brakes(brake_force)
+	_apply_coasting_deceleration(delta, throttle_input)
 
 	var factor_velocidad := clampf(linear_velocity.length() / 30.0, 0.0, 1.0)
 	var giro_maximo_actual := lerpf(giro_maximo, giro_maximo * 0.3, factor_velocidad)
@@ -565,6 +585,32 @@ func _set_wheel_brakes(force: float) -> void:
 	for child in get_children():
 		if child is VehicleWheel3D:
 			child.brake = force
+
+
+## Freno motor / resistencia a la rodadura cuando no hay entrada de aceleración.
+## Se aplica igual al jugador y a la IA sin tocar sensores ni la salida neuronal;
+## una entrada negativa (freno/reversa) o positiva desactiva la resistencia.
+func _apply_coasting_deceleration(_delta: float, throttle_input: float) -> void:
+	if not is_zero_approx(throttle_input):
+		return
+
+	var horizontal_velocity := Vector3(linear_velocity.x, 0.0, linear_velocity.z)
+	var horizontal_speed := horizontal_velocity.length()
+	if horizontal_speed <= 0.0:
+		return
+
+	if horizontal_speed < coasting_stop_threshold:
+		# Cancelar sólo la velocidad horizontal deja el coche detenido sin
+		# alterar la componente vertical. Se usa un impulso (no una asignación
+		# directa de linear_velocity) para no interferir con la suspensión.
+		apply_central_impulse(Vector3(-horizontal_velocity.x, 0.0, -horizontal_velocity.z) * mass)
+		return
+
+	var deceleration := maxf(coasting_deceleration, 0.0) * _get_effective_drag_multiplier()
+	if deceleration <= 0.0:
+		return
+
+	apply_central_force(-horizontal_velocity.normalized() * deceleration * mass)
 
 
 func _on_body_entered(body: Node) -> void:
