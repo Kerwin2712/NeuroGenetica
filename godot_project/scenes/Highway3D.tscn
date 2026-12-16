@@ -3,6 +3,7 @@
 [ext_resource type="Script" uid="uid://ddr4r7mjs45bm" path="res://scripts/HighwayManager3D.gd" id="1_hwmgr"]
 [ext_resource type="Script" uid="uid://bak6y8phkqj67" path="res://scripts/CameraRig3D.gd" id="2_camrig"]
 [ext_resource type="Script" uid="uid://di6k1olaqqdqo" path="res://scripts/ui/OilOverlay.gd" id="3_oiloverlay"]
+[ext_resource type="Script" path="res://scripts/ui/DesenfoqueTurbo.gd" id="4_turbo_blur"]
 
 [sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_1jmae"]
 sky_top_color = Color(0.255024, 0.37992713, 0.9267342, 1)
@@ -396,3 +397,7 @@ grow_vertical = 2
 mouse_filter = 2
 texture = SubResource("GradientTexture2D_smudge")
 expand_mode = 1
+
+[node name="DesenfoqueTurbo" type="CanvasLayer" parent="."]
+layer = 0
+script = ExtResource("4_turbo_blur")
