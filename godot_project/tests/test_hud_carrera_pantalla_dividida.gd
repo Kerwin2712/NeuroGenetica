@@ -127,8 +127,12 @@ func _process(delta: float) -> bool:
 	_verificar(hud_jugador_2.barra_energia.value == 82.0, "Vida del Jugador 2")
 	_verificar(hud_jugador_1.barra_turbo.value == 51.0, "Turbo del Jugador 1")
 	_verificar(hud_jugador_2.barra_turbo.value == 23.0, "Turbo del Jugador 2")
-	_verificar(hud_jugador_1.etiqueta_turbo.text == "Turbo: 51% (ACTIVO)", "Etiqueta de turbo sin Shift")
-	_verificar(hud_jugador_2.etiqueta_turbo.text == "Turbo: 23%", "Etiqueta de turbo del segundo jugador")
+	_verificar(hud_jugador_1.etiqueta_energia.text == "Vida/Resistencia:", "Título de vida sin porcentaje")
+	_verificar(hud_jugador_2.etiqueta_energia.text == "Vida/Resistencia:", "Título de vida del segundo jugador")
+	_verificar(hud_jugador_1.etiqueta_turbo.text == "Turbo:", "Título de turbo sin porcentaje")
+	_verificar(hud_jugador_2.etiqueta_turbo.text == "Turbo:", "Título de turbo del segundo jugador")
+	_verificar(hud_jugador_1.barra_energia.show_percentage, "El porcentaje sigue visible dentro de la barra de vida")
+	_verificar(hud_jugador_1.barra_turbo.show_percentage, "El porcentaje sigue visible dentro de la barra de turbo")
 	_verificar(hud_jugador_1._filas_izquierda.size() == 5, "Primera columna muestra cinco autos")
 	_verificar(hud_jugador_1._filas_derecha.size() == 5, "Segunda columna muestra cinco autos")
 
@@ -143,27 +147,49 @@ func _process(delta: float) -> bool:
 		"Los paneles superiores no se solapan en la vista del Jugador 1"
 	)
 
-	carrera.show_toast("¡Avanzando a la Ronda 2 de la Copa!", true)
+	carrera.mostrar_banner_inferior("¡Avanzando a la Ronda 2 de la Copa!")
 	_verificar(
 		carrera.hud_toast_label.text == "¡Avanzando a la Ronda 2 de la Copa!",
-		"El banner usa el mensaje corto y el número de ronda"
+		"El banner unificado usa el mensaje corto y el número de ronda"
 	)
 	var ancho_hueco := hud_jugador_2.panel_estado.get_global_rect().position.x \
 		- hud_jugador_1.panel_estado.get_global_rect().end.x
 	var ancho_banner := carrera.hud_toast_banner.offset_right - carrera.hud_toast_banner.offset_left
 	_verificar(
-		ancho_banner <= ancho_hueco - 16.0,
-		"El banner de ronda cabe en el espacio libre de pantalla dividida"
+		ancho_banner <= ancho_hueco - 32.0,
+		"El banner de ronda deja margen a ambos paneles en pantalla dividida"
+	)
+
+	var aviso_largo := "💥 ¡Todos los vehículos humanos han sido destruidos! Fin de la partida."
+	carrera.mostrar_banner_inferior(aviso_largo)
+	var rect_banner_2p := carrera.hud_toast_banner.get_global_rect()
+	_verificar(
+		rect_banner_2p.position.x >= hud_jugador_1.panel_estado.get_global_rect().end.x + 15.0
+			and rect_banner_2p.end.x <= hud_jugador_2.panel_estado.get_global_rect().position.x - 15.0,
+		"El aviso largo conserva el margen de seguridad en pantalla dividida"
+	)
+	var aviso_extenso := "Aviso de prueba para comprobar el ajuste automático del texto. ".repeat(24)
+	carrera.mostrar_banner_inferior(aviso_extenso)
+	var rect_banner_extenso := carrera.hud_toast_banner.get_global_rect()
+	_verificar(
+		carrera.hud_toast_label.autowrap_mode == TextServer.AUTOWRAP_WORD_SMART
+			and carrera.hud_toast_label.custom_minimum_size.x > 0.0,
+		"El aviso extenso se envuelve al alcanzar el ancho seguro"
+	)
+	_verificar(
+		rect_banner_extenso.position.x >= hud_jugador_1.panel_estado.get_global_rect().end.x + 15.0
+			and rect_banner_extenso.end.x <= hud_jugador_2.panel_estado.get_global_rect().position.x - 15.0,
+		"El aviso envuelto respeta el espacio entre ambos paneles"
 	)
 
 	carrera.race_config.local_player_count = 1
 	carrera._configure_local_split_screen()
-	carrera.show_toast("¡Avanzando a la Ronda 2 de la Copa!", true)
+	carrera.mostrar_banner_inferior(aviso_largo)
 	_verificar(
 		not carrera.hud_toast_banner.get_global_rect().intersects(
 			carrera.hud_carrera.panel_estado.get_global_rect()
 		),
-		"El banner de ronda no se solapa con el turbo en vista individual"
+		"El aviso largo no se solapa con el panel de estado en vista individual"
 	)
 
 	_finalizar()

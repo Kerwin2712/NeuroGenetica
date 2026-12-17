@@ -224,7 +224,7 @@ mouse_filter = 2
 [node name="EnergiaLabel" type="Label" parent="PanelEstado/Contenido"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 10
-text = "Energía / Resistencia: 100%"
+text = "Vida/Resistencia:"
 mouse_filter = 2
 
 [node name="EnergiaBar" type="ProgressBar" parent="PanelEstado/Contenido"]
@@ -232,12 +232,13 @@ custom_minimum_size = Vector2(0, 12)
 layout_mode = 2
 theme_override_styles/fill = SubResource("StyleBoxFlat_barra_energia")
 value = 100.0
+show_percentage = true
 mouse_filter = 2
 
 [node name="TurboLabel" type="Label" parent="PanelEstado/Contenido"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 10
-text = "Turbo: 100%"
+text = "Turbo:"
 mouse_filter = 2
 
 [node name="TurboBar" type="ProgressBar" parent="PanelEstado/Contenido"]
@@ -245,4 +246,5 @@ custom_minimum_size = Vector2(0, 12)
 layout_mode = 2
 theme_override_styles/fill = SubResource("StyleBoxFlat_barra_turbo")
 value = 100.0
+show_percentage = true
 mouse_filter = 2

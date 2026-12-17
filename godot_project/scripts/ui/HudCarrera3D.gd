@@ -44,13 +44,10 @@ func actualizar_datos(
 	etiqueta_equipo.text = "Rival: %s" % nombre_equipo
 	etiqueta_vueltas.text = "Vuelta: %d/%d" % [auto.current_lap, vueltas_totales]
 	etiqueta_velocidad.text = "Velocidad: %.0f km/h" % absf(auto.speed * 3.6)
-	etiqueta_energia.text = "Energía / Resistencia: %.0f%%" % auto.health
+	etiqueta_energia.text = "Vida/Resistencia:"
 	barra_energia.value = auto.health
 	barra_turbo.value = auto.turbo
-	etiqueta_turbo.text = "Turbo: %.0f%%%s" % [
-		auto.turbo,
-		" (ACTIVO)" if auto.turbo_active else "",
-	]
+	etiqueta_turbo.text = "Turbo:"
 	etiqueta_turbo.modulate = Color(0.35, 0.85, 1.0) if auto.turbo_active else Color.WHITE
 	_actualizar_clasificacion(clasificacion)
 
