@@ -1,0 +1,119 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/PanelResultadosPantallaDividida.gd" id="1_resultados"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_resultados_2p"]
+content_margin_left = 14.0
+content_margin_top = 7.0
+content_margin_right = 14.0
+content_margin_bottom = 7.0
+bg_color = Color(0.035, 0.05, 0.08, 0.96)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.25, 0.39, 0.52, 0.92)
+corner_radius_top_left = 8
+corner_radius_top_right = 8
+corner_radius_bottom_right = 8
+corner_radius_bottom_left = 8
+
+[node name="PanelResultadosPantallaDividida" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("1_resultados")
+
+[node name="Panel" type="PanelContainer" parent="."]
+layout_mode = 1
+theme_override_styles/panel = SubResource("StyleBoxFlat_resultados_2p")
+mouse_filter = 0
+
+[node name="Contenido" type="VBoxContainer" parent="Panel"]
+layout_mode = 2
+theme_override_constants/separation = 4
+mouse_filter = 0
+
+[node name="Cabecera" type="HBoxContainer" parent="Panel/Contenido"]
+layout_mode = 2
+theme_override_constants/separation = 8
+mouse_filter = 2
+
+[node name="Titulo" type="Label" parent="Panel/Contenido/Cabecera"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(1, 0.85, 0.2, 1)
+theme_override_font_sizes/font_size = 16
+text = "Resultados"
+vertical_alignment = 1
+autowrap_mode = 0
+mouse_filter = 2
+
+[node name="Subtitulo" type="Label" parent="Panel/Contenido/Cabecera"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.8, 0.85, 0.9, 1)
+theme_override_font_sizes/font_size = 12
+text = "Fin de carrera"
+vertical_alignment = 1
+autowrap_mode = 0
+mouse_filter = 2
+
+[node name="SeparadorCabecera" type="HSeparator" parent="Panel/Contenido"]
+layout_mode = 2
+
+[node name="Tablas" type="HBoxContainer" parent="Panel/Contenido"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/separation = 8
+alignment = 1
+mouse_filter = 2
+
+[node name="TablaIzquierda" type="GridContainer" parent="Panel/Contenido/Tablas"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/h_separation = 3
+theme_override_constants/v_separation = 1
+mouse_filter = 2
+columns = 6
+
+[node name="DivisorTablas" type="VSeparator" parent="Panel/Contenido/Tablas"]
+custom_minimum_size = Vector2(4, 0)
+layout_mode = 2
+mouse_filter = 2
+
+[node name="TablaDerecha" type="GridContainer" parent="Panel/Contenido/Tablas"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/h_separation = 3
+theme_override_constants/v_separation = 1
+mouse_filter = 2
+columns = 6
+
+[node name="Botones" type="HBoxContainer" parent="Panel/Contenido"]
+layout_mode = 2
+theme_override_constants/separation = 10
+alignment = 1
+mouse_filter = 2
+
+[node name="BotonSiguienteRonda" type="Button" parent="Panel/Contenido/Botones"]
+custom_minimum_size = Vector2(145, 30)
+layout_mode = 2
+theme_override_font_sizes/font_size = 12
+text = "Siguiente Ronda"
+
+[node name="BotonReintentar" type="Button" parent="Panel/Contenido/Botones"]
+custom_minimum_size = Vector2(125, 30)
+layout_mode = 2
+theme_override_font_sizes/font_size = 12
+text = "Reintentar"
+
+[node name="BotonMenu" type="Button" parent="Panel/Contenido/Botones"]
+custom_minimum_size = Vector2(145, 30)
+layout_mode = 2
+theme_override_font_sizes/font_size = 12
+text = "Menú Principal"

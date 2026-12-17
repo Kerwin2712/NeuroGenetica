@@ -1,0 +1,250 @@
+[gd_scene load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/HudCarrera3D.gd" id="1_hud"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_hud_carrera"]
+content_margin_left = 6.0
+content_margin_top = 6.0
+content_margin_right = 6.0
+content_margin_bottom = 6.0
+bg_color = Color(0.06, 0.08, 0.12, 0.88)
+corner_radius_top_left = 8
+corner_radius_top_right = 8
+corner_radius_bottom_right = 8
+corner_radius_bottom_left = 8
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_barra_energia"]
+bg_color = Color(0.1, 0.75, 0.25, 1)
+corner_radius_top_left = 4
+corner_radius_top_right = 4
+corner_radius_bottom_right = 4
+corner_radius_bottom_left = 4
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_barra_turbo"]
+bg_color = Color(0.15, 0.65, 1, 1)
+corner_radius_top_left = 4
+corner_radius_top_right = 4
+corner_radius_bottom_right = 4
+corner_radius_bottom_left = 4
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_divisor"]
+bg_color = Color(0.5, 0.65, 0.8, 0.9)
+
+[node name="HudCarrera" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("1_hud")
+
+[node name="PanelClasificacion" type="PanelContainer" parent="."]
+layout_mode = 1
+anchors_preset = 0
+theme_override_styles/panel = SubResource("StyleBoxFlat_hud_carrera")
+mouse_filter = 2
+
+[node name="Contenido" type="VBoxContainer" parent="PanelClasificacion"]
+layout_mode = 2
+theme_override_constants/separation = 2
+mouse_filter = 2
+
+[node name="Cabecera" type="HBoxContainer" parent="PanelClasificacion/Contenido"]
+layout_mode = 2
+theme_override_constants/separation = 3
+mouse_filter = 2
+
+[node name="EquipoLabel" type="Label" parent="PanelClasificacion/Contenido/Cabecera"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.4, 0.85, 1, 1)
+theme_override_font_sizes/font_size = 10
+text = "Rival: Escudería GT Pro"
+mouse_filter = 2
+
+[node name="SeparadorCabecera" type="Label" parent="PanelClasificacion/Contenido/Cabecera"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 10
+text = "|"
+mouse_filter = 2
+
+[node name="VueltasLabel" type="Label" parent="PanelClasificacion/Contenido/Cabecera"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 10
+text = "Vuelta: 0/2"
+mouse_filter = 2
+
+[node name="TituloClasificacion" type="Label" parent="PanelClasificacion/Contenido"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 10
+text = "POSICIONES EN VIVO:"
+mouse_filter = 2
+
+[node name="Columnas" type="HBoxContainer" parent="PanelClasificacion/Contenido"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/separation = 3
+mouse_filter = 2
+
+[node name="ColumnaIzquierda" type="VBoxContainer" parent="PanelClasificacion/Contenido/Columnas"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 0
+mouse_filter = 2
+
+[node name="DivisorClasificacion" type="VSeparator" parent="PanelClasificacion/Contenido/Columnas"]
+custom_minimum_size = Vector2(1, 0)
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_styles/separator = SubResource("StyleBoxFlat_divisor")
+mouse_filter = 2
+
+[node name="ColumnaDerecha" type="VBoxContainer" parent="PanelClasificacion/Contenido/Columnas"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 0
+mouse_filter = 2
+
+[node name="PanelAtajos" type="PanelContainer" parent="."]
+layout_mode = 1
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+grow_horizontal = 0
+theme_override_styles/panel = SubResource("StyleBoxFlat_hud_carrera")
+mouse_filter = 2
+
+[node name="ContenidoAtajos" type="VBoxContainer" parent="PanelAtajos"]
+layout_mode = 2
+theme_override_constants/separation = 4
+mouse_filter = 2
+
+[node name="PanelExpandido" type="VBoxContainer" parent="PanelAtajos/ContenidoAtajos"]
+layout_mode = 2
+theme_override_constants/separation = 4
+mouse_filter = 2
+
+[node name="TituloLeyenda" type="Label" parent="PanelAtajos/ContenidoAtajos/PanelExpandido"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 12
+text = "Leyenda de los controles:"
+mouse_filter = 2
+
+[node name="Atajos" type="GridContainer" parent="PanelAtajos/ContenidoAtajos/PanelExpandido"]
+layout_mode = 2
+size_flags_horizontal = 3
+columns = 2
+theme_override_constants/h_separation = 8
+theme_override_constants/v_separation = 3
+mouse_filter = 2
+
+[node name="ConducirLabel" type="Label" parent="PanelAtajos/ContenidoAtajos/PanelExpandido/Atajos"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 10
+text = "[WASD]: Conducir"
+mouse_filter = 2
+
+[node name="TurboLabel" type="Label" parent="PanelAtajos/ContenidoAtajos/PanelExpandido/Atajos"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 10
+text = "[Shift]: Turbo"
+mouse_filter = 2
+
+[node name="EspectadorLabel" type="Label" parent="PanelAtajos/ContenidoAtajos/PanelExpandido/Atajos"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 10
+text = "[TAB]: Modo Espectador"
+mouse_filter = 2
+
+[node name="MenuLabel" type="Label" parent="PanelAtajos/ContenidoAtajos/PanelExpandido/Atajos"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 10
+text = "[ESC]: Menú"
+mouse_filter = 2
+
+[node name="GuardarLabel" type="Label" parent="PanelAtajos/ContenidoAtajos/PanelExpandido/Atajos"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 10
+text = "[G]: Guardar"
+mouse_filter = 2
+
+[node name="TelemetriaLabel" type="Label" parent="PanelAtajos/ContenidoAtajos/PanelExpandido/Atajos"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 10
+text = "[I]: Telemetría"
+mouse_filter = 2
+
+[node name="SensoresLabel" type="Label" parent="PanelAtajos/ContenidoAtajos/PanelExpandido/Atajos"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 10
+text = "[Q]: Árbol 3D / Sensores"
+mouse_filter = 2
+
+[node name="PantallaLabel" type="Label" parent="PanelAtajos/ContenidoAtajos/PanelExpandido/Atajos"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 10
+text = "[F11]: Pantalla"
+mouse_filter = 2
+
+[node name="OcultarLabel" type="Label" parent="PanelAtajos/ContenidoAtajos/PanelExpandido/Atajos"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 10
+text = "[H]: Ocultar leyenda"
+mouse_filter = 2
+
+[node name="IndicadorContraido" type="Label" parent="PanelAtajos/ContenidoAtajos"]
+visible = false
+layout_mode = 2
+theme_override_font_sizes/font_size = 10
+text = "[H]: Controles"
+horizontal_alignment = 1
+mouse_filter = 2
+[node name="PanelEstado" type="PanelContainer" parent="."]
+layout_mode = 1
+anchors_preset = 2
+anchor_top = 1.0
+anchor_bottom = 1.0
+grow_vertical = 0
+theme_override_styles/panel = SubResource("StyleBoxFlat_hud_carrera")
+mouse_filter = 2
+
+[node name="Contenido" type="VBoxContainer" parent="PanelEstado"]
+layout_mode = 2
+theme_override_constants/separation = 3
+mouse_filter = 2
+
+[node name="VelocidadLabel" type="Label" parent="PanelEstado/Contenido"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.9, 0.85, 0.2, 1)
+theme_override_font_sizes/font_size = 12
+text = "Velocidad: 0 km/h"
+mouse_filter = 2
+
+[node name="EnergiaLabel" type="Label" parent="PanelEstado/Contenido"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 10
+text = "Vida/Resistencia:"
+mouse_filter = 2
+
+[node name="EnergiaBar" type="ProgressBar" parent="PanelEstado/Contenido"]
+custom_minimum_size = Vector2(0, 12)
+layout_mode = 2
+theme_override_styles/fill = SubResource("StyleBoxFlat_barra_energia")
+value = 100.0
+show_percentage = true
+mouse_filter = 2
+
+[node name="TurboLabel" type="Label" parent="PanelEstado/Contenido"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 10
+text = "Turbo:"
+mouse_filter = 2
+
+[node name="TurboBar" type="ProgressBar" parent="PanelEstado/Contenido"]
+custom_minimum_size = Vector2(0, 12)
+layout_mode = 2
+theme_override_styles/fill = SubResource("StyleBoxFlat_barra_turbo")
+value = 100.0
+show_percentage = true
+mouse_filter = 2

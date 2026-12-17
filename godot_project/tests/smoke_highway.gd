@@ -40,6 +40,12 @@ func _process(delta: float) -> bool:
 		stage = 2
 		var hw: Node = app.get_node("RaceLayer").get_child(0)
 		_check(hw.state == hw.State.RUNNING, "Autopista en estado RUNNING tras semáforo")
+		hw.mostrar_banner_inferior("Aviso de prueba suficientemente largo para ajustar el ancho del recuadro")
+		_check(hw.hud_toast_banner.visible, "Autopista reutiliza el banner inferior compartido")
+		_check(
+			hw.hud_toast_banner.size.x <= hw.get_viewport().get_visible_rect().size.x - 32.0,
+			"El banner de Autopista respeta los márgenes de pantalla"
+		)
 		_check(hw.player_car.max_speed > initial_max_speed, "Velocidad máxima aumenta progresivamente (%.2f -> %.2f)" % [initial_max_speed, hw.player_car.max_speed])
 		var moving_ai := 0
 		for ai in hw.ai_cars:
@@ -58,6 +64,12 @@ func _process(delta: float) -> bool:
 		var invalid_transforms := _find_invalid_transforms(hw)
 		_check(invalid_transforms.is_empty(), "Transformaciones finitas tras la muerte (inválidas=%s)" % [str(invalid_transforms)])
 		_check(hw.hud_results_panel.visible, "Panel de resultados visible tras morir")
+		_check(not hw.results_title.visible, "El título final usa el aviso inferior compartido")
+		_check(hw.hud_toast_banner.visible, "El aviso final permanece visible")
+		_check(
+			hw.hud_toast_label.text == hw.results_title.text,
+			"El título final aparece en el banner unificado"
+		)
 		hw.request_exit_to_menu()
 
 	elif stage == 3 and t > 5.9:

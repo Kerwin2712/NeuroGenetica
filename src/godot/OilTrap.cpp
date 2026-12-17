@@ -3,7 +3,10 @@
 #include <godot_cpp/classes/node.hpp>
 #include <godot_cpp/core/error_macros.hpp>
 #include <godot_cpp/core/math.hpp>
+#include <godot_cpp/core/memory.hpp>
 #include <godot_cpp/variant/callable_method_pointer.hpp>
+
+#include <algorithm>
 
 using namespace godot;
 
@@ -17,11 +20,16 @@ void OilTrap::_bind_methods() {
     ClassDB::bind_method(D_METHOD("get_effect_duration"), &OilTrap::get_effect_duration);
     ClassDB::bind_method(D_METHOD("set_consume_on_trigger", "value"), &OilTrap::set_consume_on_trigger);
     ClassDB::bind_method(D_METHOD("get_consume_on_trigger"), &OilTrap::get_consume_on_trigger);
+    ClassDB::bind_method(D_METHOD("set_disappear_delay", "value"), &OilTrap::set_disappear_delay);
+    ClassDB::bind_method(D_METHOD("get_disappear_delay"), &OilTrap::get_disappear_delay);
 
     ClassDB::bind_method(D_METHOD("_on_body_entered", "body"), &OilTrap::_on_body_entered);
+    ClassDB::bind_method(D_METHOD("_on_body_exited", "body"), &OilTrap::_on_body_exited);
+    ClassDB::bind_method(D_METHOD("_on_disappear_timeout"), &OilTrap::_on_disappear_timeout);
 
     ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "effect_duration", PROPERTY_HINT_RANGE, "0.1,20,0.1"), "set_effect_duration", "get_effect_duration");
     ADD_PROPERTY(PropertyInfo(Variant::BOOL, "consume_on_trigger"), "set_consume_on_trigger", "get_consume_on_trigger");
+    ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "disappear_delay", PROPERTY_HINT_RANGE, "0,10,0.1"), "set_disappear_delay", "get_disappear_delay");
 }
 
 OilTrap::OilTrap() = default;
@@ -44,6 +52,16 @@ void OilTrap::_notification(int p_what) {
     area->set_monitoring(true);
     area->set_monitorable(true);
     area->connect("body_entered", callable_mp(this, &OilTrap::_on_body_entered));
+    area->connect("body_exited", callable_mp(this, &OilTrap::_on_body_exited));
+
+    // Temporizador interno de permanencia tras el primer impacto. El efecto de
+    // cada vehículo tiene su propio temporizador dentro del vehículo, así que
+    // liberar este nodo al agotarse el margen no cancela efectos en curso.
+    disappear_timer = memnew(Timer);
+    disappear_timer->set_one_shot(true);
+    disappear_timer->set_wait_time(MAX(disappear_delay, 0.01f));
+    add_child(disappear_timer);
+    disappear_timer->connect("timeout", callable_mp(this, &OilTrap::_on_disappear_timeout));
 }
 
 void OilTrap::set_effect_duration(float p_value) {
@@ -60,6 +78,34 @@ void OilTrap::set_consume_on_trigger(bool p_value) {
 
 bool OilTrap::get_consume_on_trigger() const {
     return consume_on_trigger;
+}
+
+void OilTrap::set_disappear_delay(float p_value) {
+    disappear_delay = MAX(p_value, 0.0f);
+    if (disappear_timer && !disappear_started) {
+        disappear_timer->set_wait_time(MAX(disappear_delay, 0.01f));
+    }
+}
+
+float OilTrap::get_disappear_delay() const {
+    return disappear_delay;
+}
+
+bool OilTrap::is_vehicle_affected(uint64_t p_instance_id) const {
+    return std::find(affected_vehicles.begin(), affected_vehicles.end(), p_instance_id) != affected_vehicles.end();
+}
+
+void OilTrap::remember_vehicle(uint64_t p_instance_id) {
+    if (!is_vehicle_affected(p_instance_id)) {
+        affected_vehicles.push_back(p_instance_id);
+    }
+}
+
+void OilTrap::forget_vehicle(uint64_t p_instance_id) {
+    affected_vehicles.erase(
+        std::remove(affected_vehicles.begin(), affected_vehicles.end(), p_instance_id),
+        affected_vehicles.end()
+    );
 }
 
 Node *OilTrap::find_car(Node3D *p_body) const {
@@ -90,8 +136,7 @@ Node *OilTrap::find_car(Node3D *p_body) const {
 }
 
 void OilTrap::_on_body_entered(Node3D *p_body) {
-    // Si el charco se consume y ya se activó, no volver a aplicarlo.
-    if (triggered && consume_on_trigger) {
+    if (released) {
         return;
     }
 
@@ -100,20 +145,56 @@ void OilTrap::_on_body_entered(Node3D *p_body) {
         return;
     }
 
-    // El vehículo gestiona la inversión de controles, el temporizador y la
-    // mancha en pantalla (sólo si es el jugador humano).
+    // Un mismo vehículo puede entrar con varias ruedas/cuerpos o rebotar: se
+    // registra su ID para aplicar el efecto una sola vez por esta instancia.
+    const uint64_t car_id = car->get_instance_id();
+    if (is_vehicle_affected(car_id)) {
+        return;
+    }
+    remember_vehicle(car_id);
+
+    // El vehículo gestiona la inversión de controles, su propio temporizador y
+    // la mancha en pantalla (sólo si es el jugador humano correspondiente).
     car->call("apply_oil_effect", effect_duration);
 
-    if (consume_on_trigger) {
-        triggered = true;
+    if (consume_on_trigger && !disappear_started) {
+        disappear_started = true;
 
-        // Desactivar la detección de forma diferida: este callback corre
-        // durante el flush de señales de física.
+        const float delay = MAX(disappear_delay, 0.0f);
+        if (delay <= 0.0f) {
+            _on_disappear_timeout();
+            return;
+        }
+        if (disappear_timer) {
+            disappear_timer->set_wait_time(delay);
+            disappear_timer->start();
+        }
+    }
+}
+
+void OilTrap::_on_body_exited(Node3D *p_body) {
+    // En charcos persistentes el vehículo puede volver a pisarlo en otra vuelta.
+    if (consume_on_trigger) {
+        return;
+    }
+    Node *car = find_car(p_body);
+    if (!car) {
+        return;
+    }
+    forget_vehicle(car->get_instance_id());
+}
+
+void OilTrap::_on_disappear_timeout() {
+    if (released) {
+        return;
+    }
+    released = true;
+
+    // Desactivar la detección de forma diferida y liberar el charco. El efecto
+    // de cada vehículo afectado sigue corriendo en su propio temporizador.
+    if (area) {
         area->set_deferred("monitoring", false);
         area->set_deferred("monitorable", false);
-
-        // Ocultar el visual y liberar el charco al final del frame.
-        visual_container->set_visible(false);
-        queue_free();
     }
+    queue_free();
 }

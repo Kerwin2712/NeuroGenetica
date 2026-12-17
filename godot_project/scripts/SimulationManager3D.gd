@@ -9,6 +9,8 @@ signal exited_to_menu
 
 const MaxHeap = preload("res://scripts/MaxHeap.gd")
 const SPLIT_SCREEN_SCRIPT: Script = preload("res://scripts/SplitScreenManager3D.gd")
+const DISTRIBUCION_BANNER_INFERIOR: Script = preload("res://scripts/ui/DistribucionBannerInferior.gd")
+const GO_START_SPEED_THRESHOLD: float = 1.0
 
 enum MatchState {
 	MENU,          # Reservado (la carrera ya no contiene menú)
@@ -46,6 +48,8 @@ var split_screen: SplitScreenManager3D = null
 # Semáforo de salida
 var countdown_time: float = 3.6
 var traffic_light_step: int = -1
+var go_hide_timer_started: bool = false
+var go_hide_timer: float = 0.0
 
 # Equipo rival (resuelto desde RaceConfig)
 var current_team_name: String = "Escudería GT Pro"
@@ -85,25 +89,8 @@ var car_colors = [
 @onready var results_subtitle: Label = $CanvasLayer/HUD/ResultsPanel/VBox/SubtitleLabel
 @onready var results_table: RichTextLabel = $CanvasLayer/HUD/ResultsPanel/VBox/Scroll/TableText
 
-@onready var hud_left_panel: PanelContainer = $CanvasLayer/HUD/LeftPanel
-@onready var hud_right_panel: PanelContainer = $CanvasLayer/HUD/RightPanel
-@onready var hud_bottom_panel: PanelContainer = $CanvasLayer/HUD/BottomPanel
-@onready var hud_help_panel: PanelContainer = $CanvasLayer/HUD/HelpPanel
-@onready var hud_mode_banner: Label = $CanvasLayer/HUD/TopModeBanner/ModeLabel
-
-@onready var hud_round_label: Label = $CanvasLayer/HUD/LeftPanel/VBox/RoundLabel
-@onready var hud_alive_label: Label = $CanvasLayer/HUD/LeftPanel/VBox/AliveLabel
-@onready var hud_speed_label: Label = $CanvasLayer/HUD/LeftPanel/VBox/SpeedLabel
-@onready var hud_team_label: Label = $CanvasLayer/HUD/LeftPanel/VBox/TeamLabel
-
-@onready var hud_car_name: Label = $CanvasLayer/HUD/RightPanel/VBox/CarNameLabel
-@onready var hud_car_mode: Label = $CanvasLayer/HUD/RightPanel/VBox/CarModeLabel
-@onready var hud_car_hp_bar: ProgressBar = $CanvasLayer/HUD/RightPanel/VBox/HpBar
-@onready var hud_car_turbo_label: Label = $CanvasLayer/HUD/RightPanel/VBox/TurboLabel
-@onready var hud_car_turbo_bar: ProgressBar = $CanvasLayer/HUD/RightPanel/VBox/TurboBar
-@onready var hud_car_speed: Label = $CanvasLayer/HUD/RightPanel/VBox/SpeedLabel
-@onready var hud_cam_mode: Label = $CanvasLayer/HUD/RightPanel/VBox/CamModeLabel
-@onready var hud_leaderboard: Label = $CanvasLayer/HUD/BottomPanel/LeaderboardLabel
+@onready var hud_carrera: HudCarrera3D = $CanvasLayer/HUD/HudCarrera
+@onready var hud_toast_banner: PanelContainer = $CanvasLayer/HUD/ToastBanner
 @onready var hud_toast_label: Label = $CanvasLayer/HUD/ToastBanner/ToastLabel
 
 @onready var hud_telemetry_window: PanelContainer = $CanvasLayer/HUD/TelemetryWindow
@@ -127,6 +114,9 @@ func _ready():
 	spawn_race_grid(current_car_count)
 	_connect_hud_buttons()
 	start_race_countdown()
+	var vista := get_viewport()
+	if not vista.size_changed.is_connected(_al_redimensionar_vista_banner):
+		vista.size_changed.connect(_al_redimensionar_vista_banner)
 
 func _exit_tree():
 	# Nunca dejar el reloj acelerado al salir de la carrera.
@@ -162,14 +152,36 @@ func _connect_hud_buttons():
 	if btn_menu_return and not btn_menu_return.pressed.is_connected(request_exit_to_menu):
 		btn_menu_return.pressed.connect(request_exit_to_menu)
 
+
+func _connect_split_screen_result_buttons() -> void:
+	if not _hay_pantalla_dividida() or not is_instance_valid(split_screen.resultados):
+		return
+	var panel_2p := split_screen.resultados
+	if (
+		is_instance_valid(panel_2p.boton_siguiente_ronda)
+		and not panel_2p.boton_siguiente_ronda.pressed.is_connected(advance_to_next_cup_round)
+	):
+		panel_2p.boton_siguiente_ronda.pressed.connect(advance_to_next_cup_round)
+	if (
+		is_instance_valid(panel_2p.boton_reintentar)
+		and not panel_2p.boton_reintentar.pressed.is_connected(retry_current_race)
+	):
+		panel_2p.boton_reintentar.pressed.connect(retry_current_race)
+	if (
+		is_instance_valid(panel_2p.boton_menu)
+		and not panel_2p.boton_menu.pressed.is_connected(request_exit_to_menu)
+	):
+		panel_2p.boton_menu.pressed.connect(request_exit_to_menu)
+
+
 func toggle_fullscreen():
 	var mode = DisplayServer.window_get_mode()
 	if mode == DisplayServer.WINDOW_MODE_FULLSCREEN or mode == DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN:
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
-		show_toast("🪟 Modo Ventana activado [F11 para pantalla completa]")
+		mostrar_banner_inferior("🪟 Modo Ventana activado [F11 para pantalla completa]")
 	else:
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
-		show_toast("🖥️ Pantalla Completa activada [F11 para ventana]")
+		mostrar_banner_inferior("🖥️ Pantalla Completa activada [F11 para ventana]")
 
 # -------------------------------------------------------------
 # Transiciones de Estados de Carrera
@@ -186,14 +198,16 @@ func request_exit_to_menu():
 func start_race_countdown():
 	match_state = MatchState.COUNTDOWN
 	hud_results_panel.visible = false
+	if _hay_pantalla_dividida():
+		split_screen.ocultar_resultados()
+	results_title.visible = true
+	hud_toast_banner.visible = false
+	toast_timer = 0.0
+	go_hide_timer_started = false
+	go_hide_timer = 0.0
 
 	# Mostrar HUD de carrera y Semáforo
 	hud_traffic_light.visible = true
-	hud_left_panel.visible = true
-	hud_right_panel.visible = true
-	hud_bottom_panel.visible = true
-	hud_help_panel.visible = true
-	hud_mode_banner.get_parent().visible = true
 
 	# Cargar equipo de IA seleccionado y reiniciar en parrilla
 	apply_team_weights()
@@ -222,6 +236,10 @@ func _process(delta: float):
 
 	# Carrera activa
 	if match_state == MatchState.RACING:
+		if _hay_pantalla_dividida():
+			split_screen.observar_arranque_contador(_algun_jugador_humano_arranco())
+		else:
+			_update_go_panel_auto_hide(delta)
 		round_timer += delta
 
 		# Comprobar fin de carrera (vueltas o destrucción del jugador)
@@ -237,7 +255,7 @@ func _process(delta: float):
 		_hud_update_timer += delta
 		if _hud_update_timer >= 0.10:
 			_hud_update_timer = 0.0
-			update_hud(alive_count)
+			update_hud()
 
 		if alive_count == 0 or round_timer >= max_round_time:
 			show_race_results()
@@ -264,12 +282,32 @@ func process_traffic_light(delta: float):
 			# ¡¡SALIDA / GO!! Descongelar vehículos
 			freeze_all_cars(false)
 			match_state = MatchState.RACING
-			show_toast("🚦 ¡¡BANDERAZO DE SALIDA!! ¡ACELERA!")
+			mostrar_banner_inferior("🚦 ¡¡BANDERAZO DE SALIDA!! ¡ACELERA!")
 
-	if countdown_time <= -2.0:
-		hud_traffic_light.visible = false
+func _update_go_panel_auto_hide(delta: float) -> void:
+	if traffic_light_step != 4 or match_state != MatchState.RACING or not hud_traffic_light.visible:
+		return
+
+	if not go_hide_timer_started:
+		for auto in cars:
+			if (
+				auto.is_player
+				and auto.is_alive
+				and absf(auto.speed) > GO_START_SPEED_THRESHOLD
+			):
+				go_hide_timer_started = true
+				break
+
+	if go_hide_timer_started:
+		go_hide_timer += delta
+		if go_hide_timer >= 3.0:
+			hud_traffic_light.visible = false
 
 func update_traffic_light_visuals(step: int):
+	if _hay_pantalla_dividida():
+		split_screen.actualizar_contador_salida(step)
+		return
+
 	var dark_color = Color(0.15, 0.15, 0.15)
 	var red_color = Color(1.0, 0.1, 0.1)
 	var green_color = Color(0.1, 1.0, 0.2)
@@ -315,7 +353,7 @@ func check_race_finish_conditions():
 				local_players_alive = true
 				break
 		if not local_players_alive:
-			show_toast("💥 ¡Todos los vehículos humanos han sido destruidos! Fin de la partida.")
+			mostrar_banner_inferior("💥 ¡Todos los vehículos humanos han sido destruidos! Fin de la partida.")
 			show_race_results()
 			return
 
@@ -327,7 +365,7 @@ func check_race_finish_conditions():
 func show_race_results():
 	match_state = MatchState.RESULTS
 	freeze_all_cars(true)
-	hud_results_panel.visible = true
+	hud_results_panel.visible = not _hay_pantalla_dividida()
 
 	# Clasificar autos mediante Max-Heap (Cola de Prioridad O(k log N))
 	var rank_heap = MaxHeap.new()
@@ -382,6 +420,22 @@ func show_race_results():
 	table_text += "[/table]"
 	results_table.text = table_text
 
+	var titulo_resultados := results_title.text
+	if current_game_mode == GameMode.CUP_PLAYER and player_car and not player_car.is_alive:
+		titulo_resultados += " — ¡Todos los vehículos humanos han sido destruidos! Fin de la partida."
+	results_title.visible = false
+	mostrar_banner_inferior(titulo_resultados)
+	toast_timer = 0.0
+	if _hay_pantalla_dividida():
+		split_screen.presentar_resultados(
+			results_title.text,
+			results_subtitle.text,
+			results_title.modulate,
+			sorted_cars,
+			laps_to_win,
+			cup_points
+		)
+
 func advance_to_next_cup_round():
 	cup_round += 1
 	generation += 1
@@ -412,7 +466,7 @@ func advance_to_next_cup_round():
 		cars[i].reset_car(_body_spawn_transform(grid_transforms[i]))
 
 	start_race_countdown()
-	show_toast("🏆 ¡Avanzando a Ronda %d de la Copa! Rivales IA evolucionados con C++." % cup_round)
+	mostrar_banner_inferior("¡Avanzando a la Ronda %d de la Copa!" % cup_round)
 
 func retry_current_race():
 	var grid_transforms = track.get_starting_grid_transforms(cars.size())
@@ -457,14 +511,40 @@ func apply_game_mode_to_cars():
 
 func _configure_local_split_screen():
 	if current_game_mode != GameMode.CUP_PLAYER or race_config.local_player_count < 2:
-		if split_screen:
+		if is_instance_valid(split_screen):
 			split_screen.disable()
+		hud_carrera.visible = true
+		hud_traffic_light.visible = true
+		update_hud()
 		return
 	if split_screen == null:
 		split_screen = SPLIT_SCREEN_SCRIPT.new()
 		split_screen.name = "SplitScreenManager3D"
 		add_child(split_screen)
 	split_screen.configure([cars[0], cars[1]], get_viewport())
+	_connect_split_screen_result_buttons()
+	hud_carrera.visible = false
+	hud_traffic_light.visible = false
+	hud_toast_banner.visible = false
+	split_screen.ocultar_resultados()
+	update_hud()
+
+
+func _hay_pantalla_dividida() -> bool:
+	return is_instance_valid(split_screen) and split_screen.enabled
+
+
+func _algun_jugador_humano_arranco() -> bool:
+	for auto in cars:
+		if (
+			is_instance_valid(auto)
+			and auto.is_player
+			and auto.is_alive
+			and absf(auto.speed) > GO_START_SPEED_THRESHOLD
+		):
+			return true
+	return false
+
 
 func freeze_all_cars(freeze: bool):
 	for car in cars:
@@ -617,9 +697,9 @@ func save_current_generation():
 		file.store_string(json_text)
 		file.close()
 		# El menú relee el catálogo al recrearse, así que el equipo aparecerá allí.
-		show_toast("💾 ¡Generación guardada con éxito!: %s" % filename)
+		mostrar_banner_inferior("💾 ¡Generación guardada con éxito!: %s" % filename)
 	else:
-		show_toast("❌ Error al guardar el archivo.")
+		mostrar_banner_inferior("❌ Error al guardar el archivo.")
 
 func reset_entire_simulation():
 	round_timer = 0.0
@@ -635,7 +715,7 @@ func reset_entire_simulation():
 	apply_team_weights()
 	apply_game_mode_to_cars()
 	start_race_countdown()
-	show_toast("🔄 ¡SIMULACIÓN REINICIADA! (Ronda 1, Gen 1, Puntos a 0)")
+	mostrar_banner_inferior("🔄 ¡SIMULACIÓN REINICIADA! (Ronda 1, Gen 1, Puntos a 0)")
 
 # -------------------------------------------------------------
 # HUD y Atajos de Teclado
@@ -646,6 +726,15 @@ func _unhandled_input(event: InputEvent):
 		return
 
 	var key = (event as InputEventKey).keycode
+	if key == KEY_H:
+		var control_enfocado := get_viewport().gui_get_focus_owner()
+		if control_enfocado is LineEdit or control_enfocado is TextEdit:
+			return
+		if split_screen and split_screen.enabled:
+			split_screen.alternar_leyendas()
+		elif hud_carrera:
+			hud_carrera.alternar_leyenda()
+		return
 
 	# Escape: Abandonar la carrera y volver al menú
 	if key == KEY_ESCAPE:
@@ -662,7 +751,7 @@ func _unhandled_input(event: InputEvent):
 			show_debug_overlays = track.toggle_spatial_tree_debug()
 			for car in cars:
 				car.set_debug_rays_visible(show_debug_overlays)
-			show_toast("🔲 Divisiones 3D y Sensores: " + ("ACTIVADOS (Cuadrantes + Rayos de sensores)" if show_debug_overlays else "DESACTIVADAS") + " [Tecla Q]")
+			mostrar_banner_inferior("🔲 Divisiones 3D y Sensores: " + ("ACTIVADOS (Cuadrantes + Rayos de sensores)" if show_debug_overlays else "DESACTIVADAS") + " [Tecla Q]")
 
 	# TAB: Alternar entre MODO JUGADOR y ESPECTADOR
 	if key == KEY_TAB:
@@ -753,78 +842,72 @@ func update_telemetry_panel():
 	text += "\n[color=gray]Pulsa [I] para cerrar.[/color]"
 	hud_telemetry_text.text = text
 
-func show_toast(msg: String):
-	toast_message = msg
+func mostrar_banner_inferior(mensaje: String) -> void:
+	if _hay_pantalla_dividida():
+		split_screen.mostrar_anuncio_global(mensaje, match_state == MatchState.RESULTS)
+		return
+
+	toast_message = mensaje
 	toast_timer = 4.0
-	if hud_toast_label:
-		hud_toast_label.text = msg
-		hud_toast_label.get_parent().visible = true
+	if not is_instance_valid(hud_toast_banner) or not is_instance_valid(hud_toast_label):
+		push_error("No se pudo mostrar el aviso inferior: faltan nodos del HUD.")
+		return
 
-func update_hud(alive_count: int = -1):
-	if alive_count == -1:
-		alive_count = 0
-		for c in cars:
-			if c.is_alive: alive_count += 1
+	_distribuir_banner_inferior()
 
-	if hud_mode_banner:
-		if current_game_mode == GameMode.CUP_PLAYER:
-			hud_mode_banner.text = "🏆 MODO COPA: Tú vs IAs (WASD para conducir · Shift: Turbo)  |  [ESC]: Menú Principal"
-			hud_mode_banner.modulate = Color(1.0, 0.9, 0.2)
-		else:
-			hud_mode_banner.text = "👁️ MODO ESPECTADOR: Isométrica Libre (Arrastra ratón / Scroll)  |  [TAB]: Conducir"
-			hud_mode_banner.modulate = Color(0.4, 0.85, 1.0)
 
-	if hud_round_label:
-		hud_round_label.text = "🏆 Copa - Ronda %d | Gen %d" % [cup_round, generation]
-	if hud_alive_label:
-		hud_alive_label.text = "🏎️ En Pista: %d / %d" % [alive_count, cars.size()]
-	if hud_speed_label:
-		hud_speed_label.text = "⚡ Velocidad: %.0fx [Espacio]" % Engine.time_scale
-	if hud_team_label:
-		hud_team_label.text = "🤖 Rival: %s" % current_team_name
+func _distribuir_banner_inferior() -> void:
+	if not is_instance_valid(hud_toast_banner) or not is_instance_valid(hud_toast_label):
+		return
 
-	var focused = get_focused_car()
-	if focused:
-		if hud_car_name:
-			hud_car_name.text = "🎯 %s" % focused.car_name
-			hud_car_name.modulate = focused.car_color
-		if hud_car_mode:
-			if focused.is_player:
-				hud_car_mode.text = "🎮 [TÚ: WASD/Flechas · Shift: Turbo]"
-				hud_car_mode.modulate = Color(0.3, 1.0, 0.4)
-			else:
-				hud_car_mode.text = "🧠 [RED NEURONAL C++]"
-				hud_car_mode.modulate = Color(0.4, 0.7, 1.0)
-		if hud_car_hp_bar:
-			hud_car_hp_bar.value = focused.health
-			if focused.is_in_grass:
-				hud_car_speed.text = "⚠️ ¡FUERA DE PISTA! Daño continuo en pasto..."
-			else:
-				hud_car_speed.text = "Velocidad: %.0f km/h | Vuelta: %d/%d" % [abs(focused.speed * 3.6), focused.current_lap, laps_to_win]
-		if hud_car_turbo_bar:
-			hud_car_turbo_bar.value = focused.turbo
-		if hud_car_turbo_label:
-			if focused.turbo_active:
-				hud_car_turbo_label.text = "Turbo [Shift]: %.0f%% 🔥 ACTIVO" % focused.turbo
-				hud_car_turbo_label.modulate = Color(0.35, 0.85, 1.0)
-			else:
-				hud_car_turbo_label.text = "Turbo [Shift]: %.0f%%" % focused.turbo
-				hud_car_turbo_label.modulate = Color.WHITE
-		if hud_cam_mode:
-			hud_cam_mode.text = "%s [Tecla V]" % camera_rig.get_mode_name()
+	var ancho_pantalla := get_viewport().get_visible_rect().size.x
+	var borde_izquierdo := 16.0
+	var borde_derecho := ancho_pantalla - 16.0
+	var centro_x := ancho_pantalla * 0.5
 
-	if hud_leaderboard:
-		var lb_heap = MaxHeap.new()
-		for c in cars:
-			lb_heap.push(c, c.fitness)
-		var sorted_cars: Array = lb_heap.get_top_k(mini(5, cars.size()))
-		var text = "🏁 POSICIONES EN VIVO:\n"
-		for i in range(min(5, sorted_cars.size())):
-			var c = sorted_cars[i]
-			var status = "%.0f%% HP" % c.health if c.is_alive else "DEAD"
-			var tag = " (TÚ)" if c.is_player else ""
-			text += "%dº %s%s (V.%d, %d pts)\n" % [i + 1, c.car_name, tag, c.current_lap, cup_points.get(c.car_id, 0)]
-		hud_leaderboard.text = text
+	if split_screen and split_screen.enabled and split_screen._huds.size() >= 2:
+		var hud_izquierdo := split_screen._huds[0]
+		var hud_derecho := split_screen._huds[1]
+		if is_instance_valid(hud_izquierdo) and is_instance_valid(hud_derecho):
+			borde_izquierdo = hud_izquierdo.panel_estado.get_global_rect().end.x + 16.0
+			borde_derecho = hud_derecho.panel_estado.get_global_rect().position.x - 16.0
+			centro_x = (borde_izquierdo + borde_derecho) * 0.5
+	elif is_instance_valid(hud_carrera) and is_instance_valid(hud_carrera.panel_estado):
+		borde_izquierdo = hud_carrera.panel_estado.get_global_rect().end.x + 16.0
+
+	DISTRIBUCION_BANNER_INFERIOR.configurar(
+		hud_toast_banner,
+		hud_toast_label,
+		toast_message,
+		borde_izquierdo,
+		borde_derecho,
+		centro_x
+	)
+
+
+func _al_redimensionar_vista_banner() -> void:
+	if is_instance_valid(hud_toast_banner) and hud_toast_banner.visible:
+		call_deferred("_distribuir_banner_inferior")
+
+func update_hud():
+	var autos_ordenados: Array[String] = []
+	var heap_clasificacion := MaxHeap.new()
+	for auto in cars:
+		heap_clasificacion.push(auto, auto.fitness)
+	var autos_clasificados: Array = heap_clasificacion.get_top_k(cars.size())
+	for indice in range(autos_clasificados.size()):
+		var auto: RaceVehicle3D = autos_clasificados[indice]
+		autos_ordenados.append("%dº Auto #%d (%.0f%% HP)" % [
+			indice + 1,
+			auto.car_id,
+			auto.health,
+		])
+
+	var auto_enfocado := get_focused_car()
+	if hud_carrera and auto_enfocado:
+		hud_carrera.actualizar_datos(auto_enfocado, laps_to_win, current_team_name, autos_ordenados)
+	if split_screen and split_screen.enabled:
+		split_screen.actualizar_huds(laps_to_win, current_team_name, autos_ordenados)
 
 	if show_telemetry_panel:
 		update_telemetry_panel()

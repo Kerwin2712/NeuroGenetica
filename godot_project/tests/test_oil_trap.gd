@@ -68,9 +68,12 @@ func _initialize() -> void:
 
 	_check(is_equal_approx(float(trap_consume.get("effect_duration")), 5.0), "effect_duration por defecto 5.0")
 	_check(bool(trap_consume.get("consume_on_trigger")) == true, "consume_on_trigger por defecto true")
+	_check(is_equal_approx(float(trap_consume.get("disappear_delay")), 1.5), "disappear_delay por defecto 1.5")
 
 	trap_consume.set("effect_duration", 0.8)
 	_check(is_equal_approx(float(trap_consume.get("effect_duration")), 0.8), "effect_duration editable")
+	trap_consume.set("disappear_delay", 1.5)
+	_check(is_equal_approx(float(trap_consume.get("disappear_delay")), 1.5), "disappear_delay editable")
 
 	var trap_visual = trap_consume.get_node_or_null("VisualContainer")
 	_check(trap_visual != null, "VisualContainer presente para poder sustituir el modelo")
@@ -99,11 +102,15 @@ func _process(delta: float) -> bool:
 
 	elif stage == 1 and t > 0.45:
 		stage = 2
-		_check(not is_instance_valid(trap_consume), "El charco con consume_on_trigger=true desaparece")
+		var consume_area := trap_consume.get_node_or_null("Area3D") as Area3D
+		_check(is_instance_valid(trap_consume), "El charco sigue existiendo durante disappear_delay")
+		_check(consume_area != null and consume_area.monitoring, "El Area3D del charco sigue activo durante disappear_delay")
+		_check(bool(trap_consume.get_node("VisualContainer").visible), "El visual del charco sigue visible durante disappear_delay")
 		_check(player_car.is_under_oil_effect(), "El efecto sigue activo durante su duración")
 
 	elif stage == 2 and t > 1.45:
 		stage = 3
+		_check(is_instance_valid(trap_consume), "El charco aún no ha desaparecido justo antes de 1.5 s")
 		_check(not player_car.is_under_oil_effect(), "El efecto termina al agotarse el tiempo")
 		_check(not player_car.oil_controls_inverted, "Los controles vuelven a la normalidad")
 		_check(not overlay.call("is_smudge_visible"), "La mancha desaparece al terminar")
@@ -114,14 +121,15 @@ func _process(delta: float) -> bool:
 		root.add_child(ai_car)
 		ai_car.ball.global_position = Vector3(40, 0.381, 0)
 
-	elif stage == 3 and t > 1.55:
+	elif stage == 3 and t > 1.8:
 		stage = 4
+		_check(not is_instance_valid(trap_consume), "El charco con consume_on_trigger=true se libera a los 1.5 s")
 		trap_persistent.call("_on_body_entered", ai_car.ball)
 		_check(ai_car.is_under_oil_effect(), "Un auto IA también sufre el aceite")
 		_check(ai_car.oil_controls_inverted, "Al auto IA se le invierten los controles")
 		_check(not overlay.call("is_smudge_visible"), "El aceite de la IA NO mancha la pantalla del jugador")
 
-	elif stage == 4 and t > 1.7:
+	elif stage == 4 and t > 1.95:
 		stage = 5
 		_check(is_instance_valid(trap_persistent), "El charco con consume_on_trigger=false permanece")
 
@@ -132,7 +140,7 @@ func _process(delta: float) -> bool:
 		_check(not player_car.is_under_oil_effect(), "Morir cancela el efecto de aceite")
 		_check(not overlay.call("is_smudge_visible"), "Morir retira la mancha de la pantalla")
 
-	elif stage == 5 and t > 1.85:
+	elif stage == 5 and t > 2.1:
 		stage = 6
 		_check(not overlay.call("is_smudge_visible"), "La mancha sigue oculta tras morir")
 		_finish()

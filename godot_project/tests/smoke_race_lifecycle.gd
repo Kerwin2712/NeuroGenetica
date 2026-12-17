@@ -31,8 +31,26 @@ func _process(delta: float) -> bool:
 		race.show_race_results()
 		_check(race.match_state == race.MatchState.RESULTS, "Resultados mostrados")
 		_check(race.hud_results_panel.visible, "Panel de resultados visible")
+		_check(not race.results_title.visible, "El título de resultado usa el aviso inferior compartido")
+		_check(race.hud_toast_banner.visible, "El aviso del resultado permanece visible")
+		_check(
+			race.hud_toast_label.text == race.results_title.text,
+			"El título de resultado aparece en el banner unificado"
+		)
 		_check(race.results_table.text.length() > 50, "Tabla de resultados generada")
 		_check(race.results_title.text.length() > 0, "Título de resultados generado")
+
+		var jugador: RaceVehicle3D = race.get_player_car() as RaceVehicle3D
+		if is_instance_valid(jugador):
+			var estaba_vivo: bool = jugador.is_alive
+			jugador.is_alive = false
+			race.show_race_results()
+			_check(
+				race.hud_toast_label.text.contains("VEHÍCULO DESTRUIDO")
+					and race.hud_toast_label.text.contains("Todos los vehículos humanos"),
+				"El mensaje de vehículo destruido también usa el banner unificado"
+			)
+			jugador.is_alive = estaba_vivo
 
 		race.advance_to_next_cup_round()
 		_check(race.cup_round == 2, "Siguiente ronda: copa = 2")

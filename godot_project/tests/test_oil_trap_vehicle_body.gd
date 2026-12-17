@@ -124,14 +124,14 @@ func _run() -> void:
 		_check(vehicle.oil_controls_inverted, "El aceite invierte los controles del vehículo nuevo")
 		_check(bool(overlay.call("is_smudge_visible")), "La mancha aparece para el jugador humano")
 
-	# El charco consumible debe liberarse solo tras activarse.
+	# El charco consumible permanece 1.5 s y después se libera solo.
 	var freed := false
-	for _frame in range(60):
+	for _frame in range(180):
 		await physics_frame
 		if not is_instance_valid(trap):
 			freed = true
 			break
-	_check(freed, "El charco con consume_on_trigger=true se libera tras activarse")
+	_check(freed, "El charco con consume_on_trigger=true se libera tras disappear_delay")
 
 	# ---------------------------------------------------------------
 	# 3) El charco no frena al vehículo (sólo detección).

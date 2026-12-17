@@ -4,6 +4,8 @@
 [ext_resource type="Script" uid="uid://bak6y8phkqj67" path="res://scripts/CameraRig3D.gd" id="2_camrig"]
 [ext_resource type="Script" uid="uid://di6k1olaqqdqo" path="res://scripts/ui/OilOverlay.gd" id="3_oiloverlay"]
 [ext_resource type="Script" path="res://scripts/ui/DesenfoqueTurbo.gd" id="4_turbo_blur"]
+[ext_resource type="PackedScene" path="res://scenes/ui/oil_splatter_overlay.tscn" id="5_splatter_scene"]
+[ext_resource type="StyleBox" path="res://resources/styles/banner_inferior.tres" id="6_estilo_banner_inferior"]
 
 [sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_1jmae"]
 sky_top_color = Color(0.255024, 0.37992713, 0.9267342, 1)
@@ -74,18 +76,6 @@ corner_radius_top_right = 14
 corner_radius_bottom_right = 14
 corner_radius_bottom_left = 14
 
-[sub_resource type="Gradient" id="Gradient_smudge"]
-offsets = PackedFloat32Array(0, 0.45, 0.78, 1)
-colors = PackedColorArray(1, 1, 1, 1, 1, 1, 1, 0.85, 1, 1, 1, 0.35, 1, 1, 1, 0)
-
-[sub_resource type="GradientTexture2D" id="GradientTexture2D_smudge"]
-gradient = SubResource("Gradient_smudge")
-width = 512
-height = 512
-fill = 1
-fill_from = Vector2(0.5, 0.5)
-fill_to = Vector2(1, 0.5)
-
 [node name="Highway3D" type="Node3D" unique_id=1560135366]
 script = ExtResource("1_hwmgr")
 
@@ -134,7 +124,7 @@ theme_override_styles/panel = SubResource("StyleBoxFlat_hud")
 layout_mode = 2
 theme_override_colors/font_color = Color(1, 0.86, 0.25, 1)
 theme_override_font_sizes/font_size = 13
-text = "ðŸ›£ï¸ SUPERVIVENCIA AUTOPISTA â€” Velocidad progresiva + ObstÃ¡culos + TrÃ¡fico IA"
+text = "SUPERVIVENCIA AUTOPISTA — Velocidad progresiva + Obstáculos + Tráfico IA"
 horizontal_alignment = 1
 vertical_alignment = 1
 
@@ -178,7 +168,7 @@ color = Color(0.15, 0.15, 0.15, 1)
 [node name="CountdownLabel" type="Label" parent="CanvasLayer/HUD/TrafficLightPanel/VBox" unique_id=1190602073]
 layout_mode = 2
 theme_override_font_sizes/font_size = 20
-text = "Â¡AUTOPISTA!"
+text = "¡AUTOPISTA!"
 horizontal_alignment = 1
 
 [node name="LeftPanel" type="PanelContainer" parent="CanvasLayer/HUD" unique_id=1245592684]
@@ -196,24 +186,24 @@ theme_override_constants/separation = 4
 [node name="DistLabel" type="Label" parent="CanvasLayer/HUD/LeftPanel/VBox" unique_id=563836555]
 layout_mode = 2
 theme_override_font_sizes/font_size = 15
-text = "ðŸ›£ï¸ Distancia: 0 m  |  â±ï¸ 0.0s"
+text = "Distancia: 0 m  |  Tiempo: 0.0 s"
 
 [node name="LevelLabel" type="Label" parent="CanvasLayer/HUD/LeftPanel/VBox" unique_id=501264993]
 layout_mode = 2
 theme_override_colors/font_color = Color(1, 0.85, 0.25, 1)
 theme_override_font_sizes/font_size = 13
-text = "âš¡ Nivel 1 (Tope: 130 km/h)"
+text = "Nivel 1 (Tope: 130 km/h)"
 
 [node name="ScoreLabel" type="Label" parent="CanvasLayer/HUD/LeftPanel/VBox" unique_id=1511626929]
 layout_mode = 2
 theme_override_font_sizes/font_size = 13
-text = "ðŸ† Puntaje: 0"
+text = "Puntaje: 0"
 
 [node name="TeamLabel" type="Label" parent="CanvasLayer/HUD/LeftPanel/VBox" unique_id=325304624]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.45, 0.85, 1, 1)
 theme_override_font_sizes/font_size = 12
-text = "ðŸ¤– TrÃ¡fico IA: EscuderÃ­a GT Pro"
+text = "Tráfico IA: Escudería GT Pro"
 
 [node name="RightPanel" type="PanelContainer" parent="CanvasLayer/HUD" unique_id=1178242374]
 layout_mode = 1
@@ -234,7 +224,7 @@ theme_override_constants/separation = 5
 [node name="HpLabel" type="Label" parent="CanvasLayer/HUD/RightPanel/VBox" unique_id=516805978]
 layout_mode = 2
 theme_override_font_sizes/font_size = 12
-text = "EnergÃ­a / Resistencia:"
+text = "Energía / Resistencia:"
 
 [node name="HpBar" type="ProgressBar" parent="CanvasLayer/HUD/RightPanel/VBox" unique_id=1778117996]
 custom_minimum_size = Vector2(0, 16)
@@ -256,19 +246,19 @@ value = 100.0
 [node name="SpeedLabel" type="Label" parent="CanvasLayer/HUD/RightPanel/VBox" unique_id=723086563]
 layout_mode = 2
 theme_override_font_sizes/font_size = 13
-text = "Velocidad: 0 km/h  |  MÃ¡x: 0 km/h"
+text = "Velocidad: 0 km/h  |  Máx: 0 km/h"
 
 [node name="StatusLabel" type="Label" parent="CanvasLayer/HUD/RightPanel/VBox" unique_id=1132373009]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.35, 1, 0.45, 1)
 theme_override_font_sizes/font_size = 12
-text = "ðŸŽ® [WASD / Flechas] Esquiva trÃ¡fico y barreras"
+text = "[WASD / Flechas] Esquiva tráfico y barreras"
 
 [node name="CamModeLabel" type="Label" parent="CanvasLayer/HUD/RightPanel/VBox" unique_id=631222256]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.4, 0.8, 1, 1)
 theme_override_font_sizes/font_size = 12
-text = "ðŸŽï¸ Vista Tercera Persona (Chase) [Tecla V]"
+text = "Vista Tercera Persona (Chase) [Tecla V]"
 
 [node name="HelpPanel" type="PanelContainer" parent="CanvasLayer/HUD" unique_id=1729112040]
 layout_mode = 1
@@ -289,8 +279,8 @@ theme_override_styles/panel = SubResource("StyleBoxFlat_hud")
 layout_mode = 2
 theme_override_colors/font_color = Color(0.85, 0.88, 0.92, 0.9)
 theme_override_font_sizes/font_size = 11
-text = "ðŸŽ® [WASD]: Conducir  |  [Shift]: Turbo  |  [V]: CÃ¡mara  |  [Q]: Sensores IA
-ðŸ”„ [R]: Reintentar  |  [F11]: Pantalla Completa  |  [ESC]: MenÃº"
+text = "[WASD]: Conducir  |  [Shift]: Turbo  |  [V]: Cámara  |  [Q]: Sensores IA
+[R]: Reintentar  |  [F11]: Pantalla Completa  |  [ESC]: Menú"
 
 [node name="ToastBanner" type="PanelContainer" parent="CanvasLayer/HUD" unique_id=718124096]
 visible = false
@@ -300,18 +290,18 @@ anchor_left = 0.5
 anchor_top = 1.0
 anchor_right = 0.5
 anchor_bottom = 1.0
-offset_left = -330.0
+offset_left = 0.0
 offset_top = -65.0
-offset_right = 330.0
+offset_right = 0.0
 offset_bottom = -22.0
 grow_horizontal = 2
 grow_vertical = 0
-theme_override_styles/panel = SubResource("StyleBoxFlat_hud")
+theme_override_styles/panel = ExtResource("6_estilo_banner_inferior")
 
 [node name="ToastLabel" type="Label" parent="CanvasLayer/HUD/ToastBanner" unique_id=867589611]
 layout_mode = 2
 theme_override_colors/font_color = Color(1, 0.9, 0.3, 1)
-theme_override_font_sizes/font_size = 13
+theme_override_font_sizes/font_size = 14
 text = "Aviso del sistema"
 horizontal_alignment = 1
 vertical_alignment = 1
@@ -340,7 +330,7 @@ theme_override_constants/separation = 10
 layout_mode = 2
 theme_override_colors/font_color = Color(1, 0.35, 0.3, 1)
 theme_override_font_sizes/font_size = 24
-text = "ðŸ’¥ FIN DE SUPERVIVENCIA"
+text = "FIN DE SUPERVIVENCIA"
 horizontal_alignment = 1
 
 [node name="SubtitleLabel" type="Label" parent="CanvasLayer/HUD/ResultsPanel/VBox" unique_id=559494704]
@@ -373,30 +363,20 @@ custom_minimum_size = Vector2(0, 42)
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 14
-text = "ðŸ”„ Reintentar"
+text = "Reintentar"
 
 [node name="BtnReturnMenu" type="Button" parent="CanvasLayer/HUD/ResultsPanel/VBox/ButtonsHBox" unique_id=98093556]
 custom_minimum_size = Vector2(0, 42)
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 14
-text = "ðŸ  MenÃº Principal"
+text = "Menú Principal"
 
 [node name="OilOverlay" type="CanvasLayer" parent="." unique_id=1706246882 groups=["oil_overlay"]]
 layer = 0
 script = ExtResource("3_oiloverlay")
 
-[node name="Smudge" type="TextureRect" parent="OilOverlay" unique_id=1778678807]
-visible = false
-modulate = Color(1, 1, 1, 0)
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-grow_horizontal = 2
-grow_vertical = 2
-mouse_filter = 2
-texture = SubResource("GradientTexture2D_smudge")
-expand_mode = 1
+[node name="Smudge" parent="OilOverlay" instance=ExtResource("5_splatter_scene")]
 
 [node name="DesenfoqueTurbo" type="CanvasLayer" parent="."]
 layer = 0

@@ -1,0 +1,70 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/ContadorSalidaPantallaDividida.gd" id="1_contador"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_contador_2p"]
+content_margin_left = 20.0
+content_margin_top = 10.0
+content_margin_right = 20.0
+content_margin_bottom = 12.0
+bg_color = Color(0.08, 0.09, 0.13, 0.95)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.3, 0.4, 0.5, 0.7)
+corner_radius_top_left = 12
+corner_radius_top_right = 12
+corner_radius_bottom_right = 12
+corner_radius_bottom_left = 12
+
+[node name="ContadorSalidaPantallaDividida" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("1_contador")
+
+[node name="Panel" type="PanelContainer" parent="."]
+layout_mode = 1
+theme_override_styles/panel = SubResource("StyleBoxFlat_contador_2p")
+mouse_filter = 2
+
+[node name="Contenido" type="VBoxContainer" parent="Panel"]
+layout_mode = 2
+theme_override_constants/separation = 6
+mouse_filter = 2
+
+[node name="Luces" type="HBoxContainer" parent="Panel/Contenido"]
+layout_mode = 2
+theme_override_constants/separation = 16
+alignment = 1
+mouse_filter = 2
+
+[node name="Luz1" type="ColorRect" parent="Panel/Contenido/Luces"]
+custom_minimum_size = Vector2(34, 34)
+layout_mode = 2
+color = Color(0.15, 0.15, 0.15, 1)
+mouse_filter = 2
+
+[node name="Luz2" type="ColorRect" parent="Panel/Contenido/Luces"]
+custom_minimum_size = Vector2(34, 34)
+layout_mode = 2
+color = Color(0.15, 0.15, 0.15, 1)
+mouse_filter = 2
+
+[node name="Luz3" type="ColorRect" parent="Panel/Contenido/Luces"]
+custom_minimum_size = Vector2(34, 34)
+layout_mode = 2
+color = Color(0.15, 0.15, 0.15, 1)
+mouse_filter = 2
+
+[node name="Estado" type="Label" parent="Panel/Contenido"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+text = "¡PREPARADOS!"
+horizontal_alignment = 1
+mouse_filter = 2
