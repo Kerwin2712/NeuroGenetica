@@ -201,6 +201,10 @@ func generate_barriers_and_collisions():
 	var curb_mat = StandardMaterial3D.new()
 	curb_mat.albedo_color = Color(0.85, 0.2, 0.2)
 	curb_mat.roughness = 0.5
+	# Las barreras se recorren desde ambos lados de la pista. Godot descarta
+	# por defecto la cara trasera según el sentido de los triángulos, por lo que
+	# puede hacer desaparecer la cara interior cuando cambia el punto de vista.
+	curb_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 
 	# Muros interiores y exteriores
 	for is_outer in [false, true]:

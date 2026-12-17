@@ -644,14 +644,14 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 9.536743e-07, -0.05334282, -0
 collision_mask = 3
 mass = 100.0
 center_of_mass_mode = 1
-center_of_mass = Vector3(0, 0.1, 0.05)
-angular_damp = 10.0
+center_of_mass = Vector3(0, 0.05, 0.05)
+angular_damp = 12.0
 script = ExtResource("1_2pdkd")
 
 [node name="VehicleWheel3D" type="VehicleWheel3D" parent="." unique_id=325656312]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.7299999, 0.31, 1.292201)
 use_as_steering = true
-wheel_roll_influence = 0.02
+wheel_roll_influence = 0.0
 wheel_radius = 0.32
 wheel_friction_slip = 5.0
 suspension_stiffness = 40.0
@@ -663,7 +663,7 @@ skeleton = NodePath("")
 [node name="VehicleWheel3D2" type="VehicleWheel3D" parent="." unique_id=991455477]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.73000014, 0.31, 1.292201)
 use_as_steering = true
-wheel_roll_influence = 0.02
+wheel_roll_influence = 0.0
 wheel_radius = 0.32
 wheel_friction_slip = 5.0
 suspension_stiffness = 40.0
@@ -675,7 +675,7 @@ skeleton = NodePath("")
 [node name="VehicleWheel3D3" type="VehicleWheel3D" parent="." unique_id=113467061]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.73, 0.31, -1.2277989)
 use_as_traction = true
-wheel_roll_influence = 0.02
+wheel_roll_influence = 0.0
 wheel_radius = 0.32
 wheel_friction_slip = 3.0
 suspension_stiffness = 40.0
@@ -687,7 +687,7 @@ skeleton = NodePath("")
 [node name="VehicleWheel3D4" type="VehicleWheel3D" parent="." unique_id=1550241350]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.73, 0.31, -1.2277989)
 use_as_traction = true
-wheel_roll_influence = 0.02
+wheel_roll_influence = 0.0
 wheel_radius = 0.32
 wheel_friction_slip = 4.0
 suspension_stiffness = 40.0
@@ -730,7 +730,7 @@ script = ExtResource("2_2pdkd")
 metadata/_custom_type_script = "uid://bak6y8phkqj67"
 
 [node name="centro de masa" type="Node3D" parent="." unique_id=1729030841]
-transform = Transform3D(0.9659258, 0, 0.25881904, 0, 1, 0, -0.25881904, 0, 0.9659258, 0, 0.1, 0.05)
+transform = Transform3D(0.9659258, 0, 0.25881904, 0, 1, 0, -0.25881904, 0, 0.9659258, 0, 0.05, 0.05)
 
 [node name="1980s-sports-car" type="Node3D" parent="." unique_id=393016723]
 metadata/extras = {
