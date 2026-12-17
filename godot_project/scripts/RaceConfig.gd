@@ -21,6 +21,20 @@ extends Resource
 @export var car_count: int = 10
 @export_range(1, 2, 1) var local_player_count: int = 1
 
+# Colores elegidos por los jugadores en el menú. El valor por defecto es el
+# Rojo del catálogo para el jugador 1 y el Azul para el jugador 2.
+@export var player1_color: Color = ColorCatalog.default_player_color()
+@export var player2_color: Color = ColorCatalog.default_player_2_color()
+
+func get_player_color(slot: int) -> Color:
+	return player1_color if slot <= 0 else player2_color
+
+func set_player_color(slot: int, color: Color) -> void:
+	if slot <= 0:
+		player1_color = color
+	else:
+		player2_color = color
+
 func get_track_scene() -> String:
 	return TrackCatalog.get_scene_path(circuit_id)
 

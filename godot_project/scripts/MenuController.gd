@@ -21,10 +21,17 @@ var _selected_team := 1
 var _laps := 2
 var _max_time := 90.0
 var _local_player_count := 1
+var _player1_color_index := 0
+var _player2_color_index := 1
+var _player_color_options: Array[OptionButton] = []
+var _player_color_previews: Array[ColorRect] = []
+var _player2_color_row: HBoxContainer = null
 
 func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
+	_player1_color_index = ColorCatalog.default_player_index()
+	_player2_color_index = ColorCatalog.default_player_2_index()
 	_build_background()
 
 	_screen_root = Control.new()
@@ -138,6 +145,64 @@ func _make_option(items: Array, default_index: int = 0) -> OptionButton:
 	option.selected = clampi(default_index, 0, max(0, items.size() - 1))
 	return option
 
+func _add_player_colors_section(box: VBoxContainer) -> void:
+	var section := VBoxContainer.new()
+	section.name = "PlayerColorsSection"
+	section.add_theme_constant_override("separation", 6)
+	section.add_child(_text_label("Color de los jugadores", 13, COLOR_TEXT))
+	section.add_child(_make_player_color_row(0))
+	section.add_child(_make_player_color_row(1))
+	box.add_child(section)
+	_update_player_color_visibility()
+
+func _make_player_color_row(slot: int) -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.name = "Player%dColorRow" % (slot + 1)
+	row.add_theme_constant_override("separation", 12)
+
+	var label := _text_label("Color Jugador %d" % (slot + 1), 14, COLOR_TEXT)
+	label.custom_minimum_size = Vector2(170, 0)
+	row.add_child(label)
+
+	var colors := ColorCatalog.all_player_colors()
+	var option := OptionButton.new()
+	option.name = "Player%dColorSelector" % (slot + 1)
+	option.custom_minimum_size = Vector2(0, 36)
+	option.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	for i in range(colors.size()):
+		option.add_item(String(colors[i]["name"]), i)
+	var selected := _player1_color_index if slot == 0 else _player2_color_index
+	option.selected = clampi(selected, 0, maxi(0, colors.size() - 1))
+	option.item_selected.connect(_on_player_color_selected.bind(slot))
+	row.add_child(option)
+
+	var preview := ColorRect.new()
+	preview.name = "Player%dColorPreview" % (slot + 1)
+	preview.custom_minimum_size = Vector2(34, 34)
+	preview.color = ColorCatalog.player_color_at(option.selected)
+	preview.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(preview)
+
+	_player_color_options.append(option)
+	_player_color_previews.append(preview)
+	if slot == 1:
+		_player2_color_row = row
+	return row
+
+func _on_player_color_selected(index: int, slot: int) -> void:
+	if slot == 0:
+		_player1_color_index = index
+	else:
+		_player2_color_index = index
+	if slot >= 0 and slot < _player_color_previews.size():
+		var preview := _player_color_previews[slot]
+		if is_instance_valid(preview):
+			preview.color = ColorCatalog.player_color_at(index)
+
+func _update_player_color_visibility() -> void:
+	if is_instance_valid(_player2_color_row):
+		_player2_color_row.visible = _local_player_count >= 2
+
 # -------------------------------------------------------------
 # Pantallas
 # -------------------------------------------------------------
@@ -201,6 +266,9 @@ func _show_mode_screen() -> void:
 func _show_config_screen(mode_id: String) -> void:
 	_current_screen = "config"
 	_selected_mode_id = mode_id
+	_player_color_options.clear()
+	_player_color_previews.clear()
+	_player2_color_row = null
 	var mode := ModeCatalog.find_mode(mode_id)
 	var steps: Array = mode.get("steps", [])
 
@@ -294,6 +362,9 @@ func _show_config_screen(mode_id: String) -> void:
 
 		box.add_child(options_row)
 
+	if bool(mode.get("player_colors", false)):
+		_add_player_colors_section(box)
+
 	_error_label = _text_label("", 12, COLOR_ERROR)
 	box.add_child(_error_label)
 
@@ -331,6 +402,7 @@ func _on_time_changed(value: float) -> void:
 
 func _on_local_player_count_changed(value: float) -> void:
 	_local_player_count = clampi(int(value), 1, 2)
+	_update_player_color_visibility()
 
 func _start_selected_race() -> void:
 	var teams := TeamCatalog.all()
@@ -353,6 +425,8 @@ func _start_selected_race() -> void:
 	config.max_round_time = _max_time
 	config.car_count = 10
 	config.local_player_count = _local_player_count
+	config.player1_color = ColorCatalog.player_color_at(_player1_color_index)
+	config.player2_color = ColorCatalog.player_color_at(_player2_color_index)
 
 	var errors := config.validate()
 	if not errors.is_empty():
@@ -377,6 +451,12 @@ func _restore_session() -> void:
 	_laps = config.laps_to_win
 	_max_time = config.max_round_time
 	_local_player_count = clampi(config.local_player_count, 1, 2)
+	_player1_color_index = _color_index_or_default(config.player1_color, ColorCatalog.default_player_index())
+	_player2_color_index = _color_index_or_default(config.player2_color, ColorCatalog.default_player_2_index())
+
+func _color_index_or_default(color: Color, fallback: int) -> int:
+	var index := ColorCatalog.index_of_player_color(color)
+	return index if index >= 0 else fallback
 
 func _index_by_id(items: Array, key: String, value: String) -> int:
 	for i in range(items.size()):

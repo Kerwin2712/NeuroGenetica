@@ -51,7 +51,7 @@ godot --headless --path godot_project --script tests/smoke_flow.gd
 godot --headless --path godot_project --script tests/smoke_highway.gd
 ```
 
-Archivos de prueba: `smoke_flow.gd`, `smoke_menu_ui.gd`, `smoke_race_lifecycle.gd`, `smoke_highway.gd`, `test_speed_reducer.gd`, `test_turbo_obstacle.gd`, `test_oil_trap.gd`, `test_oil_trap_vehicle_body.gd`, `test_vehicle_body_turbo.gd`, `test_efecto_visual_turbo.gd`, `test_vehicle_body_ai.gd`, `test_audio_vehiculos.gd`, `test_race_positions.gd`. Requieren `godot_project/bin/*.dll` recién compilado; sin él GDScript falla con `Could not find type "GodotBrain"`.
+Archivos de prueba: `smoke_flow.gd`, `smoke_menu_ui.gd`, `smoke_race_lifecycle.gd`, `smoke_highway.gd`, `test_speed_reducer.gd`, `test_turbo_obstacle.gd`, `test_oil_trap.gd`, `test_oil_trap_vehicle_body.gd`, `test_vehicle_body_turbo.gd`, `test_efecto_visual_turbo.gd`, `test_vehicle_body_ai.gd`, `test_audio_vehiculos.gd`, `test_race_positions.gd`, `test_color_personalizacion.gd`. Requieren `godot_project/bin/*.dll` recién compilado; sin él GDScript falla con `Could not find type "GodotBrain"`.
 
 Los tests que simulan controles del jugador deben enviar **teclas físicas** (`InputEventKey` con `physical_keycode` + `Input.flush_buffered_events()`), no acciones `ui_*`: `LocalPlayerControls3D` lee `Input.is_physical_key_pressed` (A/D/W/S). Ignorar el flush deja la entrada acumulada y el vehículo no reacciona en headless.
 
@@ -67,6 +67,14 @@ Los tests que simulan controles del jugador deben enviar **teclas físicas** (`I
 - **Copa**: jugador humano vs 9 IAs, puntos por ronda, evolución entre rondas con MaxHeap elitista.
 - **Espectador**: 10 IAs, cámara libre isométrica.
 - **Autopista (endless)**: 4 carriles infinitos, 6 segmentos reciclables, obstáculos (reductores/barreras), 6 autos IA con `GodotBrain`, velocidad y densidad progresivas, fin al morir jugador (HP=0).
+
+## Personalización de color
+
+- **Catálogo editable** `scripts/catalogs/ColorCatalog.gd` (`class_name ColorCatalog`): `PLAYER_COLORS` (Rojo por defecto) alimenta los selectores del menú; `AI_COLORS` es la paleta exclusiva de las IAs. `ai_palette(reserved_colors)`/`shuffled_ai_palette(...)` excluyen los colores reservados por jugadores y nunca entregan colores de jugador a los rivales.
+- `RaceConfig` transporta `player1_color` y `player2_color` (por defecto Rojo y Azul del catálogo) con `get_player_color(slot)`/`set_player_color(slot, color)`; `GameSession.store_config()` los copia.
+- `MenuController.gd` añade la sección `PlayerColorsSection` debajo de la cantidad de jugadores cuando la modalidad define `"player_colors": true` (Copa, Autopista y Partida Rápida). El selector de P2 (`Player2ColorRow`) se muestra automáticamente sólo al elegir 2 jugadores; las vistas previas `Player*ColorPreview` reflejan el color elegido.
+- `SimulationManager3D` y `HighwayManager3D` aplican los colores humanos con `set_car_color()` después de la asignación automática; los coches IA reciben exclusivamente colores de `ColorCatalog.AI_COLORS`.
+- Test headless: `tests/test_color_personalizacion.gd` (marcador `COLOR_PERSONALIZACION_RESULT=`), que cubre catálogo, configuración, UI de Copa/Autopista, visibilidad de P2, persistencia y colores reales en ambos vehículos.
 
 ## Entrenamiento evolutivo (`tools/train_teams.gd`)
 

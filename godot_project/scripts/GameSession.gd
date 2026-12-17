@@ -20,4 +20,7 @@ func store_config(config: RaceConfig) -> void:
 	copy.laps_to_win = config.laps_to_win
 	copy.max_round_time = config.max_round_time
 	copy.car_count = config.car_count
+	copy.local_player_count = config.local_player_count
+	copy.player1_color = config.player1_color
+	copy.player2_color = config.player2_color
 	last_config = copy
