@@ -18,7 +18,6 @@ void VehiclePowerSystem::_bind_methods() {
     ClassDB::bind_method(D_METHOD("get_power_in_slot", "index"), &VehiclePowerSystem::get_power_in_slot);
     ClassDB::bind_method(D_METHOD("get_power_count"), &VehiclePowerSystem::get_power_count);
     ClassDB::bind_method(D_METHOD("clear_powers"), &VehiclePowerSystem::clear_powers);
-    ClassDB::bind_method(D_METHOD("_unhandled_input", "event"), &VehiclePowerSystem::_unhandled_input);
 
     ADD_SIGNAL(MethodInfo("powers_changed"));
 }

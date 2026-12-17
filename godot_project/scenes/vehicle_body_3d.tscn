@@ -760,4 +760,3 @@ skeleton = NodePath("")
 [node name="AudioVehiculo3D" type="Node3D" parent="." unique_id=1518293377]
 
 [node name="VehiclePowerSystem" type="VehiclePowerSystem" parent="."]
-script = ExtResource("4_audio_vehiculo")
