@@ -110,6 +110,7 @@ var velocity: Vector3:
 
 @onready var centro_de_masa: Node3D = $"centro de masa"
 @onready var body_visual: MeshInstance3D = $"1980s-sports-car/1980s-sports-car_body"
+@onready var audio_vehiculo: Node = get_node_or_null("AudioVehiculo3D")
 
 var _previous_linear_velocity: Vector3 = Vector3.ZERO
 var _impact_cooldowns: Dictionary = {}
@@ -215,6 +216,7 @@ func _physics_process(delta: float) -> void:
 		angular_velocity = Vector3.ZERO
 		turbo_active = false
 		_set_wheel_brakes(100.0)
+		_actualizar_audio_motor(delta, 0.0, 1.0, 0.0, false, true)
 		if debug_show_rays and is_alive:
 			_update_sensor_debug_mesh()
 		return
@@ -224,6 +226,7 @@ func _physics_process(delta: float) -> void:
 		steering = 0.0
 		turbo_active = false
 		_set_wheel_brakes(100.0)
+		_detener_audio_motor()
 		update_label()
 		return
 
@@ -260,6 +263,7 @@ func _physics_process(delta: float) -> void:
 			engine_force = 0.0
 	_set_wheel_brakes(brake_force)
 	_apply_coasting_deceleration(delta, throttle_input)
+	_actualizar_audio_motor(delta, forward_speed, speed_limit, throttle_input, turbo_active)
 	# El turbo suma un empuje directo al centro de masa cuando el motor está
 	# entregando fuerza (no frena contra el límite ni empuja en vacío).
 	if turbo_active and engine_force > 0.0:
@@ -697,6 +701,7 @@ func _on_body_entered(body: Node) -> void:
 	_impact_cooldowns[impact_id] = now
 	total_collisions += 1
 	take_damage(damage)
+	reproducir_sonido_impacto(relative_speed)
 
 
 func _get_interaction_profile(body: Node) -> VehicleInteractionProfile:
@@ -759,6 +764,7 @@ func die() -> void:
 	speed_modifiers.clear()
 	clear_oil_effect()
 	_set_wheel_brakes(100.0)
+	_detener_audio_motor()
 	_sync_sensor_rays_enabled()
 	update_label(true)
 
@@ -791,7 +797,49 @@ func reset_car(spawn_transform: Transform3D) -> void:
 	clear_oil_effect()
 	_impact_cooldowns.clear()
 	_set_wheel_brakes(0.0)
+	_detener_audio_motor()
 	reset_physics_interpolation()
 	_label_update_timer = 0.0
 	_sync_sensor_rays_enabled()
 	update_label(true)
+
+
+## Reproduce el impacto metálico 3D del vehículo con la fuerza del choque.
+func reproducir_sonido_impacto(velocidad_relativa: float) -> void:
+	if not is_instance_valid(audio_vehiculo):
+		return
+	if audio_vehiculo.has_method("reproducir_impacto"):
+		var intensidad := clampf(velocidad_relativa / 32.0, 0.2, 1.0)
+		audio_vehiculo.call("reproducir_impacto", intensidad)
+
+
+func _actualizar_audio_motor(
+	delta: float,
+	velocidad_actual: float,
+	limite_velocidad: float,
+	aceleracion_entrada: float,
+	turbo_activo: bool,
+	congelado: bool = false
+) -> void:
+	if not is_instance_valid(audio_vehiculo):
+		return
+	if not audio_vehiculo.has_method("actualizar_motor"):
+		return
+	var velocidad_normalizada := 0.0
+	if limite_velocidad > 0.001:
+		velocidad_normalizada = clampf(absf(velocidad_actual) / limite_velocidad, 0.0, 1.0)
+	audio_vehiculo.call(
+		"actualizar_motor",
+		delta,
+		is_player,
+		is_alive,
+		congelado,
+		velocidad_normalizada,
+		clampf(maxf(aceleracion_entrada, 0.0), 0.0, 1.0),
+		turbo_activo and is_alive and not congelado
+	)
+
+
+func _detener_audio_motor() -> void:
+	if is_instance_valid(audio_vehiculo) and audio_vehiculo.has_method("detener_motor"):
+		audio_vehiculo.call("detener_motor")
