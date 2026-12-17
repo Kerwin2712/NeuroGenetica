@@ -60,19 +60,6 @@ var show_telemetry_panel: bool = false
 var show_debug_overlays: bool = false
 var _hud_update_timer: float = 0.0
 
-var car_colors = [
-	Color(1.0, 0.85, 0.1),    # 1: Amarillo Dorado (Jugador)
-	Color(0.95, 0.2, 0.2),    # 2: Rojo Ferrari
-	Color(0.15, 0.55, 1.0),   # 3: Azul Eléctrico
-	Color(0.2, 0.85, 0.3),    # 4: Verde Lima
-	Color(1.0, 0.5, 0.1),     # 5: Naranja Neón
-	Color(0.7, 0.2, 0.9),     # 6: Púrpura
-	Color(0.1, 0.85, 0.85),   # 7: Turquesa
-	Color(0.95, 0.95, 0.95),  # 8: Blanco Perla
-	Color(0.95, 0.3, 0.6),    # 9: Rosa Deportivo
-	Color(0.6, 0.8, 0.2)      # 10: Pistacho
-]
-
 # Referencias a nodos
 @onready var track_slot: Node3D = $TrackSlot
 @onready var camera_rig: CameraRig3D = $CameraRig3D
@@ -528,22 +515,46 @@ func retry_current_race():
 # Gestión de Autos y Modos
 # -------------------------------------------------------------
 
+func _reserved_player_colors() -> Array[Color]:
+	var reserved: Array[Color] = []
+	if race_config == null or current_game_mode != GameMode.CUP_PLAYER:
+		return reserved
+	reserved.append(race_config.get_player_color(0))
+	if race_config.local_player_count >= 2:
+		reserved.append(race_config.get_player_color(1))
+	return reserved
+
+func _apply_ai_colors() -> void:
+	var palette := ColorCatalog.shuffled_ai_palette(_reserved_player_colors())
+	if palette.is_empty():
+		palette = [Color(0.85, 0.85, 0.85)]
+	var ai_index := 0
+	for car in cars:
+		if car.is_player:
+			continue
+		car.set_car_color(palette[ai_index % palette.size()])
+		ai_index += 1
+
 func apply_game_mode_to_cars():
 	if cars.is_empty():
 		return
+
+	for car in cars:
+		car.is_player = false
+		car.manual_control_slot = -1
 
 	if current_game_mode == GameMode.CUP_PLAYER:
 		cars[0].is_player = true
 		cars[0].car_name = "TÚ (Jugador 1)"
 		cars[0].manual_control_slot = 0
-		cars[0].set_car_color(Color(1.0, 0.85, 0.1)) # Dorado
+		cars[0].set_car_color(race_config.get_player_color(0))
 		cars[0]._sync_sensor_rays_enabled()
 		cars[0].update_label(true)
 		if race_config.local_player_count >= 2 and cars.size() > 1:
 			cars[1].is_player = true
 			cars[1].car_name = "TÚ (Jugador 2)"
 			cars[1].manual_control_slot = 1
-			cars[1].set_car_color(Color(0.25, 0.65, 1.0))
+			cars[1].set_car_color(race_config.get_player_color(1))
 			cars[1]._sync_sensor_rays_enabled()
 			cars[1].update_label(true)
 		focused_car_idx = 0
@@ -551,13 +562,16 @@ func apply_game_mode_to_cars():
 		camera_rig.is_player_driving = true
 		camera_rig.focus_on_car(cars[0], true)
 	else:
-		cars[0].is_player = false
-		cars[0].car_name = "Auto #1 (IA)"
-		cars[0]._sync_sensor_rays_enabled()
-		cars[0].update_label(true)
+		for i in range(cars.size()):
+			if cars[i].car_name.begins_with("TÚ"):
+				cars[i].car_name = "Auto #%d (IA)" % (i + 1)
+			cars[i]._sync_sensor_rays_enabled()
+			cars[i].update_label(true)
 		camera_rig.current_mode = CameraRig3D.CameraMode.OVERVIEW_ISOMETRIC
 		camera_rig.is_player_driving = false
 		camera_rig.focus_on_car(cars[focused_car_idx])
+
+	_apply_ai_colors()
 
 func _configure_local_split_screen():
 	if current_game_mode != GameMode.CUP_PLAYER or race_config.local_player_count < 2:
@@ -653,6 +667,9 @@ func spawn_race_grid(count: int):
 		return
 
 	var grid_transforms = track.get_starting_grid_transforms(count)
+	var initial_ai_palette := ColorCatalog.shuffled_ai_palette(_reserved_player_colors())
+	if initial_ai_palette.is_empty():
+		initial_ai_palette = [Color.WHITE]
 
 	for i in range(count):
 		var car = car_scene.instantiate() as RaceVehicle3D
@@ -665,7 +682,7 @@ func spawn_race_grid(count: int):
 		car.laps_to_finish = laps_to_win
 		car.car_id = i + 1
 		car.car_name = "Auto #%d" % (i + 1)
-		car.set_car_color(car_colors[i % car_colors.size()])
+		car.set_car_color(initial_ai_palette[i % initial_ai_palette.size()])
 
 		car.brain = GodotBrain.new()
 		car.brain.initialize_heuristic()

@@ -3,8 +3,9 @@
 [ext_resource type="Script" uid="uid://bhvdgswysq5re" path="res://scripts/SimulationManager3D.gd" id="1_sim3d"]
 [ext_resource type="Script" uid="uid://bak6y8phkqj67" path="res://scripts/CameraRig3D.gd" id="3_camrig3d"]
 [ext_resource type="Script" uid="uid://di6k1olaqqdqo" path="res://scripts/ui/OilOverlay.gd" id="4_oiloverlay"]
-[ext_resource type="Script" path="res://scripts/ui/DesenfoqueTurbo.gd" id="5_turbo_blur"]
+[ext_resource type="Script" uid="uid://cdw65blxcdpp2" path="res://scripts/ui/DesenfoqueTurbo.gd" id="5_turbo_blur"]
 [ext_resource type="PackedScene" path="res://scenes/ui/oil_splatter_overlay.tscn" id="6_splatter_scene"]
+[ext_resource type="Shader" uid="uid://dk0ivenvwb2jp" path="res://resources/shaders/oil_splatter_overlay.gdshader" id="7_d5wc3"]
 [ext_resource type="PackedScene" path="res://scenes/ui/hud_carrera_3d.tscn" id="7_hud_carrera"]
 [ext_resource type="StyleBox" path="res://resources/styles/banner_inferior.tres" id="8_estilo_banner_inferior"]
 
@@ -28,17 +29,6 @@ roughness = 0.9
 material = SubResource("StandardMaterial3D_grass")
 size = Vector2(1600, 1400)
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_hud"]
-content_margin_left = 12.0
-content_margin_top = 10.0
-content_margin_right = 12.0
-content_margin_bottom = 10.0
-bg_color = Color(0.06, 0.08, 0.12, 0.88)
-corner_radius_top_left = 8
-corner_radius_top_right = 8
-corner_radius_bottom_right = 8
-corner_radius_bottom_left = 8
-
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_traffic"]
 content_margin_left = 20.0
 content_margin_top = 10.0
@@ -55,19 +45,16 @@ corner_radius_top_right = 12
 corner_radius_bottom_right = 12
 corner_radius_bottom_left = 12
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_hp"]
-bg_color = Color(0.1, 0.75, 0.25, 1)
-corner_radius_top_left = 4
-corner_radius_top_right = 4
-corner_radius_bottom_right = 4
-corner_radius_bottom_left = 4
-
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_turbo"]
-bg_color = Color(0.15, 0.65, 1, 1)
-corner_radius_top_left = 4
-corner_radius_top_right = 4
-corner_radius_bottom_right = 4
-corner_radius_bottom_left = 4
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_hud"]
+content_margin_left = 12.0
+content_margin_top = 10.0
+content_margin_right = 12.0
+content_margin_bottom = 10.0
+bg_color = Color(0.06, 0.08, 0.12, 0.88)
+corner_radius_top_left = 8
+corner_radius_top_right = 8
+corner_radius_bottom_right = 8
+corner_radius_bottom_left = 8
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_menu"]
 content_margin_left = 26.0
@@ -84,6 +71,11 @@ corner_radius_top_left = 14
 corner_radius_top_right = 14
 corner_radius_bottom_right = 14
 corner_radius_bottom_left = 14
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_v7c2u"]
+resource_local_to_scene = true
+shader = ExtResource("7_d5wc3")
+shader_parameter/blur_amount = 2.2
 
 [node name="Race3D" type="Node3D" unique_id=1265271045]
 script = ExtResource("1_sim3d")
@@ -123,7 +115,8 @@ grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
 
-[node name="HudCarrera" parent="CanvasLayer/HUD" instance=ExtResource("7_hud_carrera")]
+[node name="HudCarrera" parent="CanvasLayer/HUD" unique_id=1261822369 instance=ExtResource("7_hud_carrera")]
+layout_mode = 1
 
 [node name="TrafficLightPanel" type="PanelContainer" parent="CanvasLayer/HUD" unique_id=1499945676]
 visible = false
@@ -176,9 +169,7 @@ anchor_left = 0.5
 anchor_top = 1.0
 anchor_right = 0.5
 anchor_bottom = 1.0
-offset_left = 0.0
 offset_top = -65.0
-offset_right = 0.0
 offset_bottom = -22.0
 grow_horizontal = 2
 grow_vertical = 0
@@ -299,8 +290,9 @@ text = "Menú Principal"
 layer = 0
 script = ExtResource("4_oiloverlay")
 
-[node name="Smudge" parent="OilOverlay" instance=ExtResource("6_splatter_scene")]
+[node name="Smudge" parent="OilOverlay" unique_id=1848949140 instance=ExtResource("6_splatter_scene")]
+material = SubResource("ShaderMaterial_v7c2u")
 
-[node name="DesenfoqueTurbo" type="CanvasLayer" parent="."]
+[node name="DesenfoqueTurbo" type="CanvasLayer" parent="." unique_id=2107317492]
 layer = 0
 script = ExtResource("5_turbo_blur")

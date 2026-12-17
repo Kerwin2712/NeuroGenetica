@@ -10,7 +10,8 @@ const MODES := [
 		"name": "🏆 Modo Copa",
 		"description": "Tú conduces contra 9 redes neuronales. Puntos por ronda y evolución entre rondas.",
 		"available": true,
-		"steps": ["circuit", "vehicle", "team", "options"]
+		"steps": ["circuit", "vehicle", "team", "options"],
+		"player_colors": true
 	},
 	{
 		"id": "spectator",
@@ -24,14 +25,16 @@ const MODES := [
 		"name": "🛣️ Supervivencia Autopista",
 		"description": "Autopista infinita con obstáculos, reductores y tráfico controlado por redes neuronales. La velocidad sube progresivamente.",
 		"available": true,
-		"steps": ["vehicle", "team", "players"]
+		"steps": ["vehicle", "team", "players"],
+		"player_colors": true
 	},
 	{
 		"id": "duel",
 		"name": "🏁 Carrera Rápida 1v1",
 		"description": "Duelo directo jugador contra una red neuronal. Todavía no implementada.",
 		"available": false,
-		"steps": ["circuit", "vehicle", "team", "options"]
+		"steps": ["circuit", "vehicle", "team", "options"],
+		"player_colors": true
 	}
 ]
 

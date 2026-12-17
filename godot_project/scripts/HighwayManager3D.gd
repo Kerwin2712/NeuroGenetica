@@ -35,15 +35,6 @@ var _turbo_obstacle_scene: PackedScene = null
 # perezosa y protegida para no romper el modo si el DLL no está disponible.
 var _oil_trap_scene: PackedScene = null
 
-const AI_COLORS: Array[Color] = [
-	Color(0.95, 0.22, 0.22),
-	Color(0.18, 0.58, 1.0),
-	Color(0.22, 0.85, 0.35),
-	Color(1.0, 0.52, 0.12),
-	Color(0.72, 0.24, 0.92),
-	Color(0.12, 0.85, 0.85)
-]
-
 const AI_NAMES: Array[String] = [
 	"IA Interceptor",
 	"IA Relámpago",
@@ -343,6 +334,16 @@ func _recycle_road_segments() -> void:
 # Vehículos (Jugador + 6 Autos IA con Redes Neuronales C++)
 # ------------------------------------------------------------------------------
 
+func _reserved_player_colors() -> Array[Color]:
+	var reserved: Array[Color] = []
+	if race_config == null:
+		return reserved
+	reserved.append(race_config.get_player_color(0))
+	if race_config.local_player_count >= 2:
+		reserved.append(race_config.get_player_color(1))
+	return reserved
+
+
 func _spawn_vehicles() -> void:
 	if is_instance_valid(player_car):
 		player_car.queue_free()
@@ -366,7 +367,7 @@ func _spawn_vehicles() -> void:
 	player_car.car_name = "TÚ (Autopista)"
 	player_car.is_player = true
 	player_car.manual_control_slot = 0
-	player_car.set_car_color(Color(1.0, 0.85, 0.1))
+	player_car.set_car_color(race_config.get_player_color(0))
 	player_car.brain = GodotBrain.new()
 	player_car.set_debug_rays_visible(show_debug_rays)
 
@@ -382,11 +383,14 @@ func _spawn_vehicles() -> void:
 			second_player_car.car_name = "TÚ (Jugador 2)"
 			second_player_car.is_player = true
 			second_player_car.manual_control_slot = 1
-			second_player_car.set_car_color(Color(0.25, 0.65, 1.0))
+			second_player_car.set_car_color(race_config.get_player_color(1))
 			second_player_car.brain = GodotBrain.new()
 			second_player_car.set_debug_rays_visible(show_debug_rays)
 
 	# 6 rivales IA repartidos por delante del jugador
+	var ai_palette := ColorCatalog.shuffled_ai_palette(_reserved_player_colors())
+	if ai_palette.is_empty():
+		ai_palette = [Color.WHITE]
 	for i in range(AI_CAR_COUNT):
 		var ai := car_scene.instantiate() as RaceVehicle3D
 		if ai == null:
@@ -398,7 +402,7 @@ func _spawn_vehicles() -> void:
 		ai.car_id = i + 2
 		ai.car_name = AI_NAMES[i % AI_NAMES.size()]
 		ai.is_player = false
-		ai.set_car_color(AI_COLORS[i % AI_COLORS.size()])
+		ai.set_car_color(ai_palette[i % ai_palette.size()])
 		ai.brain = GodotBrain.new()
 		ai.brain.set_weights(ai_weights_pool[i % ai_weights_pool.size()])
 		ai.set_debug_rays_visible(show_debug_rays)

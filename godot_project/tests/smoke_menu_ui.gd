@@ -33,7 +33,7 @@ func _process(delta: float) -> bool:
 			_check(button.disabled, "Botón próximamente deshabilitado")
 
 		mode_buttons[0].emit_signal("pressed")
-		_check(_count_type(menu, "OptionButton") == 3, "Copa: circuito + vehículo + escudería")
+		_check(_count_type(menu, "OptionButton") == 5, "Copa: circuito + vehículo + escudería + colores P1/P2")
 		_check(_count_type(menu, "SpinBox") == 3, "Copa: vueltas + tiempo máximo + jugadores")
 
 		var start := _find_button(menu, "INICIAR PARTIDA")
