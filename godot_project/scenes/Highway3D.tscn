@@ -5,6 +5,7 @@
 [ext_resource type="Script" uid="uid://di6k1olaqqdqo" path="res://scripts/ui/OilOverlay.gd" id="3_oiloverlay"]
 [ext_resource type="Script" path="res://scripts/ui/DesenfoqueTurbo.gd" id="4_turbo_blur"]
 [ext_resource type="PackedScene" path="res://scenes/ui/oil_splatter_overlay.tscn" id="5_splatter_scene"]
+[ext_resource type="StyleBox" path="res://resources/styles/banner_inferior.tres" id="6_estilo_banner_inferior"]
 
 [sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_1jmae"]
 sky_top_color = Color(0.255024, 0.37992713, 0.9267342, 1)
@@ -289,18 +290,18 @@ anchor_left = 0.5
 anchor_top = 1.0
 anchor_right = 0.5
 anchor_bottom = 1.0
-offset_left = -330.0
+offset_left = 0.0
 offset_top = -65.0
-offset_right = 330.0
+offset_right = 0.0
 offset_bottom = -22.0
 grow_horizontal = 2
 grow_vertical = 0
-theme_override_styles/panel = SubResource("StyleBoxFlat_hud")
+theme_override_styles/panel = ExtResource("6_estilo_banner_inferior")
 
 [node name="ToastLabel" type="Label" parent="CanvasLayer/HUD/ToastBanner" unique_id=867589611]
 layout_mode = 2
 theme_override_colors/font_color = Color(1, 0.9, 0.3, 1)
-theme_override_font_sizes/font_size = 13
+theme_override_font_sizes/font_size = 14
 text = "Aviso del sistema"
 horizontal_alignment = 1
 vertical_alignment = 1

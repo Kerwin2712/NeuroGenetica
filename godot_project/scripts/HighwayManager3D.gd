@@ -26,6 +26,7 @@ const SPEED_REDUCER_SCENE: PackedScene = preload("res://scenes/obstacles/reducto
 const TURBO_OBSTACLE_SCENE_PATH: String = "res://scenes/obstacles/turbo_obstacle.tscn"
 const OIL_TRAP_SCENE_PATH: String = "res://scenes/Trampas/oil_trap.tscn"
 const SPLIT_SCREEN_SCRIPT: Script = preload("res://scripts/SplitScreenManager3D.gd")
+const DISTRIBUCION_BANNER_INFERIOR: Script = preload("res://scripts/ui/DistribucionBannerInferior.gd")
 
 # La escena del obstáculo de turbo es GDScript (no depende de la clase C++),
 # por lo que se puede cargar siempre sin riesgo de bloquear el modo Autopista.
@@ -116,6 +117,7 @@ var _barrier_shape: BoxShape3D
 @onready var hud_status_label: Label = $CanvasLayer/HUD/RightPanel/VBox/StatusLabel
 @onready var hud_cam_label: Label = $CanvasLayer/HUD/RightPanel/VBox/CamModeLabel
 
+@onready var hud_toast_banner: PanelContainer = $CanvasLayer/HUD/ToastBanner
 @onready var hud_toast_label: Label = $CanvasLayer/HUD/ToastBanner/ToastLabel
 
 @onready var hud_results_panel: PanelContainer = $CanvasLayer/HUD/ResultsPanel
@@ -137,6 +139,9 @@ func _ready() -> void:
 	_connect_buttons()
 	_spawn_vehicles()
 	_start_countdown()
+	var vista := get_viewport()
+	if not vista.size_changed.is_connected(_al_redimensionar_vista_banner):
+		vista.size_changed.connect(_al_redimensionar_vista_banner)
 
 func _exit_tree() -> void:
 	Engine.time_scale = 1.0
@@ -697,9 +702,12 @@ func _process(delta: float) -> void:
 	var new_level := 1 + int(elapsed_time / 15.0)
 	if new_level > speed_level:
 		speed_level = new_level
-		show_toast("⚡ NIVEL %d — ¡Velocidad y tráfico aumentados! (Máx: %.0f km/h)" % [
-			speed_level, player_car.max_speed * 3.6
-		])
+		mostrar_banner_inferior(
+			"⚡ NIVEL %d — ¡Velocidad y tráfico aumentados! (Máx: %.0f km/h)" % [
+				speed_level,
+				player_car.max_speed * 3.6,
+			]
+		)
 
 	# Reciclar carretera, obstáculos y tráfico IA
 	_recycle_road_segments()
@@ -737,7 +745,9 @@ func _process_countdown(delta: float) -> void:
 				ai.is_frozen = false
 				ai.linear_velocity = Vector3(0.0, 0.0, -18.0)
 			state = State.RUNNING
-			show_toast("🛣️ ¡AUTOPISTA ABIERTA! Esquiva obstáculos y rivales IA.")
+			mostrar_banner_inferior(
+				"🛣️ ¡AUTOPISTA ABIERTA! Esquiva obstáculos y rivales IA."
+			)
 
 	if countdown_time <= -2.0:
 		hud_traffic_light.visible = false
@@ -828,11 +838,32 @@ func _show_game_over() -> void:
 	table += "[/table]"
 	results_table.text = table
 
-func show_toast(msg: String) -> void:
+func mostrar_banner_inferior(mensaje: String) -> void:
 	toast_timer = 3.5
-	if hud_toast_label:
-		hud_toast_label.text = msg
-		hud_toast_label.get_parent().visible = true
+	if not is_instance_valid(hud_toast_banner) or not is_instance_valid(hud_toast_label):
+		push_error("No se pudo mostrar el aviso inferior: faltan nodos del HUD.")
+		return
+
+	_distribuir_banner_inferior(mensaje)
+
+func _distribuir_banner_inferior(mensaje: String = "") -> void:
+	if not is_instance_valid(hud_toast_banner) or not is_instance_valid(hud_toast_label):
+		return
+
+	if not mensaje.is_empty():
+		hud_toast_label.text = mensaje
+	DISTRIBUCION_BANNER_INFERIOR.configurar(
+		hud_toast_banner,
+		hud_toast_label,
+		hud_toast_label.text,
+		16.0,
+		get_viewport().get_visible_rect().size.x - 16.0,
+		get_viewport().get_visible_rect().size.x * 0.5
+	)
+
+func _al_redimensionar_vista_banner() -> void:
+	if is_instance_valid(hud_toast_banner) and hud_toast_banner.visible:
+		call_deferred("_distribuir_banner_inferior")
 
 func _unhandled_input(event: InputEvent) -> void:
 	if not (event is InputEventKey) or not event.is_pressed() or event.is_echo():
@@ -854,7 +885,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		for ai in ai_cars:
 			if is_instance_valid(ai):
 				ai.set_debug_rays_visible(show_debug_rays)
-		show_toast("📡 Sensores 3D de IA: " + ("ACTIVADOS" if show_debug_rays else "DESACTIVADOS") + " [Tecla Q]")
+		mostrar_banner_inferior("📡 Sensores 3D de IA: " + ("ACTIVADOS" if show_debug_rays else "DESACTIVADOS") + " [Tecla Q]")
 	elif key == KEY_V:
 		camera_rig.cycle_camera_mode()
 		_update_hud()

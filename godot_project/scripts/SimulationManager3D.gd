@@ -9,6 +9,7 @@ signal exited_to_menu
 
 const MaxHeap = preload("res://scripts/MaxHeap.gd")
 const SPLIT_SCREEN_SCRIPT: Script = preload("res://scripts/SplitScreenManager3D.gd")
+const DISTRIBUCION_BANNER_INFERIOR: Script = preload("res://scripts/ui/DistribucionBannerInferior.gd")
 const GO_START_SPEED_THRESHOLD: float = 1.0
 
 enum MatchState {
@@ -113,6 +114,9 @@ func _ready():
 	spawn_race_grid(current_car_count)
 	_connect_hud_buttons()
 	start_race_countdown()
+	var vista := get_viewport()
+	if not vista.size_changed.is_connected(_al_redimensionar_vista_banner):
+		vista.size_changed.connect(_al_redimensionar_vista_banner)
 
 func _exit_tree():
 	# Nunca dejar el reloj acelerado al salir de la carrera.
@@ -152,10 +156,10 @@ func toggle_fullscreen():
 	var mode = DisplayServer.window_get_mode()
 	if mode == DisplayServer.WINDOW_MODE_FULLSCREEN or mode == DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN:
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
-		show_toast("🪟 Modo Ventana activado [F11 para pantalla completa]")
+		mostrar_banner_inferior("🪟 Modo Ventana activado [F11 para pantalla completa]")
 	else:
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
-		show_toast("🖥️ Pantalla Completa activada [F11 para ventana]")
+		mostrar_banner_inferior("🖥️ Pantalla Completa activada [F11 para ventana]")
 
 # -------------------------------------------------------------
 # Transiciones de Estados de Carrera
@@ -248,7 +252,7 @@ func process_traffic_light(delta: float):
 			# ¡¡SALIDA / GO!! Descongelar vehículos
 			freeze_all_cars(false)
 			match_state = MatchState.RACING
-			show_toast("🚦 ¡¡BANDERAZO DE SALIDA!! ¡ACELERA!")
+			mostrar_banner_inferior("🚦 ¡¡BANDERAZO DE SALIDA!! ¡ACELERA!")
 
 func _update_go_panel_auto_hide(delta: float) -> void:
 	if traffic_light_step != 4 or match_state != MatchState.RACING or not hud_traffic_light.visible:
@@ -315,7 +319,7 @@ func check_race_finish_conditions():
 				local_players_alive = true
 				break
 		if not local_players_alive:
-			show_toast("💥 ¡Todos los vehículos humanos han sido destruidos! Fin de la partida.")
+			mostrar_banner_inferior("💥 ¡Todos los vehículos humanos han sido destruidos! Fin de la partida.")
 			show_race_results()
 			return
 
@@ -412,7 +416,7 @@ func advance_to_next_cup_round():
 		cars[i].reset_car(_body_spawn_transform(grid_transforms[i]))
 
 	start_race_countdown()
-	show_toast("¡Avanzando a la Ronda %d de la Copa!" % cup_round, true)
+	mostrar_banner_inferior("¡Avanzando a la Ronda %d de la Copa!" % cup_round)
 
 func retry_current_race():
 	var grid_transforms = track.get_starting_grid_transforms(cars.size())
@@ -621,9 +625,9 @@ func save_current_generation():
 		file.store_string(json_text)
 		file.close()
 		# El menú relee el catálogo al recrearse, así que el equipo aparecerá allí.
-		show_toast("💾 ¡Generación guardada con éxito!: %s" % filename)
+		mostrar_banner_inferior("💾 ¡Generación guardada con éxito!: %s" % filename)
 	else:
-		show_toast("❌ Error al guardar el archivo.")
+		mostrar_banner_inferior("❌ Error al guardar el archivo.")
 
 func reset_entire_simulation():
 	round_timer = 0.0
@@ -639,7 +643,7 @@ func reset_entire_simulation():
 	apply_team_weights()
 	apply_game_mode_to_cars()
 	start_race_countdown()
-	show_toast("🔄 ¡SIMULACIÓN REINICIADA! (Ronda 1, Gen 1, Puntos a 0)")
+	mostrar_banner_inferior("🔄 ¡SIMULACIÓN REINICIADA! (Ronda 1, Gen 1, Puntos a 0)")
 
 # -------------------------------------------------------------
 # HUD y Atajos de Teclado
@@ -675,7 +679,7 @@ func _unhandled_input(event: InputEvent):
 			show_debug_overlays = track.toggle_spatial_tree_debug()
 			for car in cars:
 				car.set_debug_rays_visible(show_debug_overlays)
-			show_toast("🔲 Divisiones 3D y Sensores: " + ("ACTIVADOS (Cuadrantes + Rayos de sensores)" if show_debug_overlays else "DESACTIVADAS") + " [Tecla Q]")
+			mostrar_banner_inferior("🔲 Divisiones 3D y Sensores: " + ("ACTIVADOS (Cuadrantes + Rayos de sensores)" if show_debug_overlays else "DESACTIVADAS") + " [Tecla Q]")
 
 	# TAB: Alternar entre MODO JUGADOR y ESPECTADOR
 	if key == KEY_TAB:
@@ -766,52 +770,48 @@ func update_telemetry_panel():
 	text += "\n[color=gray]Pulsa [I] para cerrar.[/color]"
 	hud_telemetry_text.text = text
 
-func show_toast(msg: String, compacto: bool = false):
-	toast_message = msg
+func mostrar_banner_inferior(mensaje: String) -> void:
+	toast_message = mensaje
 	toast_timer = 4.0
-	if hud_toast_label:
-		hud_toast_label.text = msg
-		hud_toast_label.get_parent().visible = true
-		_ajustar_toast_banner(compacto)
+	if not is_instance_valid(hud_toast_banner) or not is_instance_valid(hud_toast_label):
+		push_error("No se pudo mostrar el aviso inferior: faltan nodos del HUD.")
+		return
+
+	_distribuir_banner_inferior()
 
 
-func _ajustar_toast_banner(compacto: bool) -> void:
-	if not compacto:
-		hud_toast_label.custom_minimum_size = Vector2.ZERO
-		hud_toast_label.autowrap_mode = TextServer.AUTOWRAP_OFF
-		hud_toast_banner.offset_left = -320.0
-		hud_toast_banner.offset_top = -65.0
-		hud_toast_banner.offset_right = 320.0
-		hud_toast_banner.offset_bottom = -22.0
+func _distribuir_banner_inferior() -> void:
+	if not is_instance_valid(hud_toast_banner) or not is_instance_valid(hud_toast_label):
 		return
 
 	var ancho_pantalla := get_viewport().get_visible_rect().size.x
-	var estilo := hud_toast_banner.get_theme_stylebox("panel")
-	var margen := estilo.get_minimum_size()
-	var ancho_banner := hud_toast_label.get_combined_minimum_size().x + margen.x
+	var borde_izquierdo := 16.0
+	var borde_derecho := ancho_pantalla - 16.0
 	var centro_x := ancho_pantalla * 0.5
 
 	if split_screen and split_screen.enabled and split_screen._huds.size() >= 2:
-		var borde_izquierdo := split_screen._huds[0].panel_estado.get_global_rect().end.x
-		var borde_derecho := split_screen._huds[1].panel_estado.get_global_rect().position.x
-		if borde_derecho > borde_izquierdo:
-			ancho_banner = minf(ancho_banner, borde_derecho - borde_izquierdo - 16.0)
+		var hud_izquierdo := split_screen._huds[0]
+		var hud_derecho := split_screen._huds[1]
+		if is_instance_valid(hud_izquierdo) and is_instance_valid(hud_derecho):
+			borde_izquierdo = hud_izquierdo.panel_estado.get_global_rect().end.x + 16.0
+			borde_derecho = hud_derecho.panel_estado.get_global_rect().position.x - 16.0
 			centro_x = (borde_izquierdo + borde_derecho) * 0.5
+	elif is_instance_valid(hud_carrera) and is_instance_valid(hud_carrera.panel_estado):
+		borde_izquierdo = hud_carrera.panel_estado.get_global_rect().end.x + 16.0
 
-	ancho_banner = clampf(ancho_banner, 1.0, ancho_pantalla - 32.0)
-	var desplazamiento_centro := centro_x - ancho_pantalla * 0.5
-	hud_toast_banner.offset_left = desplazamiento_centro - ancho_banner * 0.5
-	hud_toast_banner.offset_top = -65.0
-	hud_toast_banner.offset_right = desplazamiento_centro + ancho_banner * 0.5
-	hud_toast_banner.offset_bottom = -22.0
+	DISTRIBUCION_BANNER_INFERIOR.configurar(
+		hud_toast_banner,
+		hud_toast_label,
+		toast_message,
+		borde_izquierdo,
+		borde_derecho,
+		centro_x
+	)
 
-	var ancho_texto := maxf(1.0, ancho_banner - margen.x)
-	if hud_toast_label.get_combined_minimum_size().x > ancho_texto:
-		hud_toast_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		hud_toast_label.custom_minimum_size.x = ancho_texto
-	else:
-		hud_toast_label.autowrap_mode = TextServer.AUTOWRAP_OFF
-		hud_toast_label.custom_minimum_size = Vector2.ZERO
+
+func _al_redimensionar_vista_banner() -> void:
+	if is_instance_valid(hud_toast_banner) and hud_toast_banner.visible:
+		call_deferred("_distribuir_banner_inferior")
 
 func update_hud():
 	var autos_ordenados: Array[String] = []

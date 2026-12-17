@@ -40,6 +40,12 @@ func _process(delta: float) -> bool:
 		stage = 2
 		var hw: Node = app.get_node("RaceLayer").get_child(0)
 		_check(hw.state == hw.State.RUNNING, "Autopista en estado RUNNING tras semáforo")
+		hw.mostrar_banner_inferior("Aviso de prueba suficientemente largo para ajustar el ancho del recuadro")
+		_check(hw.hud_toast_banner.visible, "Autopista reutiliza el banner inferior compartido")
+		_check(
+			hw.hud_toast_banner.size.x <= hw.get_viewport().get_visible_rect().size.x - 32.0,
+			"El banner de Autopista respeta los márgenes de pantalla"
+		)
 		_check(hw.player_car.max_speed > initial_max_speed, "Velocidad máxima aumenta progresivamente (%.2f -> %.2f)" % [initial_max_speed, hw.player_car.max_speed])
 		var moving_ai := 0
 		for ai in hw.ai_cars:
