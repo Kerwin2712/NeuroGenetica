@@ -293,7 +293,9 @@ func _compute_car_fitness(i: int, cfg: Dictionary) -> float:
 	var max_kmh: float = cfg["max_kmh"]
 	var col_w: float = cfg["collision_weight"]
 
-	var progress: float = (c.current_lap * 4200.0) + (c.checkpoints_passed * 170.0) + maxf(0.0, c.distance_traveled)
+	# Misma base de progreso que la copa (Track3D.puntuacion_progreso):
+	# premia avance real en pista, no vueltas en círculo ni marcha atrás.
+	var progress: float = Track3D.puntuacion_progreso(c.race_progress)
 	var health_score: float = c.health * 8.0
 	var survival: float = 1200.0 if c.is_alive else -1800.0
 	var col_penalty: float = c.total_collisions * col_w

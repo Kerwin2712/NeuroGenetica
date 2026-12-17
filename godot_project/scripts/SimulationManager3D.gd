@@ -211,6 +211,8 @@ func start_race_countdown():
 
 	# Cargar equipo de IA seleccionado y reiniciar en parrilla
 	apply_team_weights()
+	for car in cars:
+		car.laps_to_finish = laps_to_win
 	apply_game_mode_to_cars()
 	_configure_local_split_screen()
 
@@ -345,33 +347,75 @@ func update_traffic_light_visuals(step: int):
 			light_label.modulate = green_color
 
 func check_race_finish_conditions():
-	# En Modo Copa, si el vehículo del jugador muere, la partida termina de inmediato
+	# En Modo Copa, la carrera sigue mientras el jugador humano siga en pista.
+	# Termina si mueren todos los humanos o si todos los humanos cruzan meta.
 	if current_game_mode == GameMode.CUP_PLAYER:
 		var local_players_alive := false
+		var local_players_total := 0
+		var local_players_finished := 0
 		for car in cars:
-			if car.is_player and car.is_alive:
+			if not car.is_player:
+				continue
+			local_players_total += 1
+			if car.is_alive:
 				local_players_alive = true
-				break
+			if car.race_finished:
+				local_players_finished += 1
 		if not local_players_alive:
 			mostrar_banner_inferior("💥 ¡Todos los vehículos humanos han sido destruidos! Fin de la partida.")
 			show_race_results()
 			return
-
-	for car in cars:
-		if car.current_lap >= laps_to_win:
+		if local_players_total > 0 and local_players_finished >= local_players_total:
 			show_race_results()
 			return
+
+	# Termina cuando todos los coches vivos hayan cruzado la meta.
+	var all_alive_finished := true
+	var alive_total := 0
+	for car in cars:
+		if car.is_alive:
+			alive_total += 1
+			if not car.race_finished:
+				all_alive_finished = false
+				break
+	if alive_total > 0 and all_alive_finished:
+		show_race_results()
+		return
+	if alive_total == 0:
+		show_race_results()
+
+
+# Devuelve una copia de la lista ordenada por clasificación real de carrera:
+# 1) terminados por finish_time ascendente;
+# 2) no terminados por race_progress descendente (vivos antes que DEAD en empate);
+# 3) desempate estable por car_id.
+func sort_cars_by_race_position(cars_list: Array) -> Array:
+	var ordenados: Array = cars_list.duplicate()
+	ordenados.sort_custom(_compare_race_position)
+	return ordenados
+
+
+func _compare_race_position(a, b) -> bool:
+	var a_finished: bool = a.race_finished
+	var b_finished: bool = b.race_finished
+	if a_finished != b_finished:
+		return a_finished
+	if a_finished and b_finished and not is_equal_approx(a.finish_time, b.finish_time):
+		return a.finish_time < b.finish_time
+	if not is_equal_approx(a.race_progress, b.race_progress):
+		return a.race_progress > b.race_progress
+	if a.is_alive != b.is_alive:
+		return a.is_alive
+	return a.car_id < b.car_id
 
 func show_race_results():
 	match_state = MatchState.RESULTS
 	freeze_all_cars(true)
 	hud_results_panel.visible = not _hay_pantalla_dividida()
 
-	# Clasificar autos mediante Max-Heap (Cola de Prioridad O(k log N))
-	var rank_heap = MaxHeap.new()
-	for car in cars:
-		rank_heap.push(car, car.fitness)
-	var sorted_cars: Array = rank_heap.get_top_k(cars.size())
+	# Clasificación real de carrera: orden de llegada y progreso en pista,
+	# no fitness (que se reserva para evolución de la IA).
+	var sorted_cars: Array = sort_cars_by_race_position(cars)
 
 	var winner = sorted_cars[0]
 	var player_car = get_player_car()
@@ -407,12 +451,18 @@ func show_race_results():
 
 	# Tabla de clasificación
 	var table_text = "[table=6]"
-	table_text += "[cell][b]Pos[/b][/cell][cell][b]Piloto[/b][/cell][cell][b]Vueltas[/b][/cell][cell][b]Vel. Punta[/b][/cell][cell][b]Salud[/b][/cell][cell][b]Puntos[/b][/cell]"
+	table_text += "[cell][b]Pos[/b][/cell][cell][b]Piloto[/b][/cell][cell][b]Vueltas[/b][/cell][cell][b]Vel. Punta[/b][/cell][cell][b]Estado[/b][/cell][cell][b]Puntos[/b][/cell]"
 
 	for i in range(sorted_cars.size()):
 		var c = sorted_cars[i]
 		var tag = " [color=yellow](TÚ)[/color]" if c.is_player else ""
-		var status = ("%.0f%%" % c.health) if c.is_alive else "[color=red]DEAD[/color]"
+		var status := ""
+		if c.race_finished:
+			status = "🏁 %.2fs" % c.finish_time
+		elif not c.is_alive:
+			status = "[color=red]DEAD[/color]"
+		else:
+			status = "%.0f%% HP" % c.health
 		var pts = cup_points.get(c.car_id, 0)
 		table_text += "[cell]%dº[/cell][cell]%s%s[/cell][cell]%d[/cell][cell]%.0f km/h[/cell][cell]%s[/cell][cell]%d pts[/cell]" % [
 			i + 1, c.car_name, tag, c.current_lap, c.top_speed_kmh, status, pts
@@ -612,6 +662,7 @@ func spawn_race_grid(count: int):
 		car.remove_embedded_camera()
 		add_child(car)
 		car.track_ref = track
+		car.laps_to_finish = laps_to_win
 		car.car_id = i + 1
 		car.car_name = "Auto #%d" % (i + 1)
 		car.set_car_color(car_colors[i % car_colors.size()])
@@ -810,11 +861,8 @@ func update_telemetry_panel():
 	text += "[table=7]"
 	text += "[cell][b]Auto[/b][/cell][cell][b]Nivel[/b][/cell][cell][b]Vel. Punta[/b][/cell][cell][b]Vueltas[/b][/cell][cell][b]Mejor Vuelta[/b][/cell][cell][b]Salud[/b][/cell][cell][b]Puntos[/b][/cell]"
 
-	# Clasificación eficiente con Max-Heap en O(k log N)
-	var heap = MaxHeap.new()
-	for car in cars:
-		heap.push(car, car.fitness)
-	var sorted: Array = heap.get_top_k(cars.size())
+	# Clasificación real de carrera (orden de llegada y progreso en pista)
+	var sorted: Array = sort_cars_by_race_position(cars)
 
 	for c in sorted:
 		var name_str = c.car_name + (" (TÚ)" if c.is_player else "")
@@ -836,7 +884,7 @@ func update_telemetry_panel():
 		text += "• [color=cyan]SpatialTree3D[/color]: Nodos=%d | Consultas=%d | Ramas podadas=%d [O(log N)]\n" % [
 			metrics["total_nodes"], metrics["total_queries"], metrics["pruned_branches"]
 		]
-		text += "• [color=green]Max-Heap[/color]: Montículo binario activo para selección de élite y ranking [O(k log N)]\n"
+		text += "• [color=green]Max-Heap[/color]: Montículo binario activo para selección de élite [O(k log N)]\n"
 		text += "• [color=yellow]Sensores Optimizados[/color]: Evaluación por distancia al cuadrado (d²) sin sqrt redundante\n"
 
 	text += "\n[color=gray]Pulsa [I] para cerrar.[/color]"
@@ -884,23 +932,22 @@ func _distribuir_banner_inferior() -> void:
 		centro_x
 	)
 
-
 func _al_redimensionar_vista_banner() -> void:
 	if is_instance_valid(hud_toast_banner) and hud_toast_banner.visible:
 		call_deferred("_distribuir_banner_inferior")
 
 func update_hud():
 	var autos_ordenados: Array[String] = []
-	var heap_clasificacion := MaxHeap.new()
-	for auto in cars:
-		heap_clasificacion.push(auto, auto.fitness)
-	var autos_clasificados: Array = heap_clasificacion.get_top_k(cars.size())
+	var autos_clasificados: Array = sort_cars_by_race_position(cars)
 	for indice in range(autos_clasificados.size()):
 		var auto: RaceVehicle3D = autos_clasificados[indice]
-		autos_ordenados.append("%dº Auto #%d (%.0f%% HP)" % [
+		var estado := "🏁 %.2fs" % auto.finish_time if auto.race_finished else (
+			"DEAD" if not auto.is_alive else "%.0f%% HP" % auto.health
+		)
+		autos_ordenados.append("%dº Auto #%d (%s)" % [
 			indice + 1,
 			auto.car_id,
-			auto.health,
+			estado,
 		])
 
 	var auto_enfocado := get_focused_car()

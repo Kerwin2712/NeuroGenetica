@@ -91,6 +91,12 @@ var best_lap_time: float = 999.0
 var top_speed_kmh: float = 0.0
 var training_level: int = 1
 var race_time: float = 0.0
+## Progreso continuo de carrera en vueltas (vuelta + fracción de tramo).
+var race_progress: float = 0.0
+var race_finished: bool = false
+var finish_time: float = -1.0
+## Vueltas necesarias para terminar; 0 = sin condición de meta (entrenamiento).
+var laps_to_finish: int = 0
 
 var speed: float:
 	get:
@@ -113,6 +119,10 @@ var velocity: Vector3:
 @onready var audio_vehiculo: Node = get_node_or_null("AudioVehiculo3D")
 
 var _previous_linear_velocity: Vector3 = Vector3.ZERO
+var _previous_global_position: Vector3 = Vector3.ZERO
+## Mayor progreso de carrera alcanzado: evita sumar metros al retroceder
+## y volver a recorrer el mismo tramo.
+var _max_race_progress: float = 0.0
 var _impact_cooldowns: Dictionary = {}
 var _vehicle_collision_profile: VehicleInteractionProfile
 var _oil_overlay: CanvasLayer
@@ -150,6 +160,7 @@ func _ready() -> void:
 	max_contacts_reported = 8
 	health = max_health
 	_previous_linear_velocity = linear_velocity
+	_previous_global_position = global_position
 	var profile_resource := load("res://resources/VehicleInteractionProfiles/vehicle_collision.tres") as VehicleInteractionProfile
 	if profile_resource == null:
 		push_error("No se pudo cargar el perfil de colisión del vehículo.")
@@ -292,21 +303,32 @@ func _physics_process(delta: float) -> void:
 	current_lap_time += delta
 	var current_kmh := absf(speed * 3.6)
 	top_speed_kmh = maxf(top_speed_kmh, current_kmh)
+
 	if track_ref != null and not track_ref.checkpoints.is_empty():
-		var target_idx := (current_checkpoint + 1) % track_ref.checkpoints.size()
-		var target_pos: Vector3 = track_ref.checkpoints[target_idx]
-		var check_radius := track_ref.track_width * 0.75
-		if global_position.distance_squared_to(target_pos) < check_radius * check_radius:
+		var total_checkpoints := track_ref.checkpoints.size()
+		var target_idx := (current_checkpoint + 1) % total_checkpoints
+		if track_ref.checkpoint_crossed(_previous_global_position, global_position, target_idx):
 			current_checkpoint = target_idx
 			checkpoints_passed += 1
 			if current_checkpoint == 0:
 				current_lap += 1
 				best_lap_time = minf(best_lap_time, current_lap_time)
 				current_lap_time = 0.0
+				if laps_to_finish > 0 and current_lap >= laps_to_finish and not race_finished:
+					race_finished = true
+					finish_time = race_time
 
-	distance_traveled += absf(speed) * delta
-	fitness = distance_traveled + current_lap * 3000.0 + checkpoints_passed * 120.0 \
-		+ health * 1.5 - total_collisions * 12.0
+		var fraccion := track_ref.get_checkpoint_fraction(global_position, current_checkpoint)
+		race_progress = float(current_lap) + (float(current_checkpoint) + fraccion) / float(total_checkpoints)
+		if race_progress > _max_race_progress:
+			distance_traveled += (race_progress - _max_race_progress) * track_ref.track_length
+			_max_race_progress = race_progress
+	else:
+		race_progress = 0.0
+		_max_race_progress = 0.0
+
+	_previous_global_position = global_position
+	fitness = Track3D.puntuacion_progreso(race_progress) + health * 1.5 - total_collisions * 12.0
 	training_level = clampi(1 + int(fitness / 400.0), 1, 10)
 	if track_ref != null and race_time > 6.0 and distance_traveled < 15.0:
 		take_damage(20.0 * delta)
@@ -806,6 +828,11 @@ func reset_car(spawn_transform: Transform3D) -> void:
 	top_speed_kmh = 0.0
 	training_level = 1
 	race_time = 0.0
+	race_progress = 0.0
+	race_finished = false
+	finish_time = -1.0
+	_previous_global_position = spawn_transform.origin
+	_max_race_progress = 0.0
 	turbo = turbo_max
 	turbo_active = false
 	speed_modifiers.clear()
