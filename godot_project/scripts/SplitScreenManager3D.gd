@@ -113,6 +113,12 @@ func actualizar_huds(vueltas_totales: int, nombre_equipo: String, clasificacion:
 			)
 
 
+func alternar_leyendas() -> void:
+	for hud in _huds:
+		if is_instance_valid(hud):
+			hud.alternar_leyenda()
+
+
 func _clear() -> void:
 	for container in _containers:
 		if is_instance_valid(container):

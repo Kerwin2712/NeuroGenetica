@@ -35,6 +35,20 @@ func _process(delta: float) -> bool:
 		_finalizar()
 		return true
 
+	_verificar(
+		hud_jugador_1.panel_clasificacion.custom_minimum_size == Vector2.ZERO,
+		"El panel de posiciones no fuerza un tamaño mínimo"
+	)
+	_verificar(
+		hud_jugador_1.get_node("PanelClasificacion/Contenido/Columnas/DivisorClasificacion") is VSeparator,
+		"Las columnas tienen un divisor vertical continuo"
+	)
+
+	var titulo_leyenda: Label = hud_jugador_1.get_node(
+		"PanelAtajos/ContenidoAtajos/PanelExpandido/TituloLeyenda"
+	)
+	_verificar(titulo_leyenda.text == "Leyenda de los controles:", "Título de leyenda presente")
+
 	var atajos := [
 		"[WASD]: Conducir",
 		"[Shift]: Turbo",
@@ -44,11 +58,54 @@ func _process(delta: float) -> bool:
 		"[I]: Telemetría",
 		"[Q]: Árbol 3D / Sensores",
 		"[F11]: Pantalla",
+		"[H]: Ocultar leyenda",
 	]
 	var atajos_visibles: Array[String] = []
-	for etiqueta in hud_jugador_1.get_node("PanelAtajos/Atajos").get_children():
+	for etiqueta in hud_jugador_1.get_node(
+		"PanelAtajos/ContenidoAtajos/PanelExpandido/Atajos"
+	).get_children():
 		atajos_visibles.append(etiqueta.text)
-	_verificar(atajos_visibles == atajos, "Se conservan los ocho atajos solicitados")
+	_verificar(atajos_visibles == atajos, "Se conservan los ocho atajos y el control H")
+
+	var evento_h := InputEventKey.new()
+	evento_h.keycode = KEY_H
+	evento_h.pressed = true
+	carrera._unhandled_input(evento_h)
+	var indicador_contraido: Label = hud_jugador_1.get_node(
+		"PanelAtajos/ContenidoAtajos/IndicadorContraido"
+	)
+	_verificar(
+		not hud_jugador_1.panel_leyenda_expandido.visible
+			and not hud_jugador_2.panel_leyenda_expandido.visible
+			and indicador_contraido.text == "[H]: Controles",
+		"H contrae la leyenda en ambos jugadores"
+	)
+	carrera._unhandled_input(evento_h)
+	_verificar(
+		hud_jugador_1.panel_leyenda_expandido.visible
+			and hud_jugador_2.panel_leyenda_expandido.visible,
+		"H vuelve a mostrar ambas leyendas"
+	)
+
+	carrera.match_state = carrera.MatchState.RACING
+	carrera.traffic_light_step = 4
+	carrera.hud_traffic_light.visible = true
+	carrera.go_hide_timer_started = false
+	carrera.go_hide_timer = 0.0
+	carrera.cars[2].speed = 40.0
+	carrera._update_go_panel_auto_hide(3.1)
+	_verificar(
+		not carrera.go_hide_timer_started and carrera.hud_traffic_light.visible,
+		"El movimiento de una IA no inicia el temporizador GO"
+	)
+	carrera.cars[1].speed = 1.1
+	carrera._update_go_panel_auto_hide(0.0)
+	_verificar(carrera.go_hide_timer_started, "El primer jugador en moverse inicia el temporizador GO")
+	carrera.cars[1].speed = 0.0
+	carrera._update_go_panel_auto_hide(2.9)
+	_verificar(carrera.hud_traffic_light.visible, "El GO espera los tres segundos completos")
+	carrera._update_go_panel_auto_hide(0.11)
+	_verificar(not carrera.hud_traffic_light.visible, "El GO se oculta tras iniciar y completar el plazo")
 
 	carrera.cars[0].speed = 10.0
 	carrera.cars[0].current_lap = 1
@@ -70,6 +127,8 @@ func _process(delta: float) -> bool:
 	_verificar(hud_jugador_2.barra_energia.value == 82.0, "Vida del Jugador 2")
 	_verificar(hud_jugador_1.barra_turbo.value == 51.0, "Turbo del Jugador 1")
 	_verificar(hud_jugador_2.barra_turbo.value == 23.0, "Turbo del Jugador 2")
+	_verificar(hud_jugador_1.etiqueta_turbo.text == "Turbo: 51% (ACTIVO)", "Etiqueta de turbo sin Shift")
+	_verificar(hud_jugador_2.etiqueta_turbo.text == "Turbo: 23%", "Etiqueta de turbo del segundo jugador")
 	_verificar(hud_jugador_1._filas_izquierda.size() == 5, "Primera columna muestra cinco autos")
 	_verificar(hud_jugador_1._filas_derecha.size() == 5, "Segunda columna muestra cinco autos")
 
@@ -82,6 +141,29 @@ func _process(delta: float) -> bool:
 		hud_jugador_1.panel_clasificacion.offset_right
 			<= hud_jugador_1.size.x + hud_jugador_1.panel_atajos.offset_left,
 		"Los paneles superiores no se solapan en la vista del Jugador 1"
+	)
+
+	carrera.show_toast("¡Avanzando a la Ronda 2 de la Copa!", true)
+	_verificar(
+		carrera.hud_toast_label.text == "¡Avanzando a la Ronda 2 de la Copa!",
+		"El banner usa el mensaje corto y el número de ronda"
+	)
+	var ancho_hueco := hud_jugador_2.panel_estado.get_global_rect().position.x \
+		- hud_jugador_1.panel_estado.get_global_rect().end.x
+	var ancho_banner := carrera.hud_toast_banner.offset_right - carrera.hud_toast_banner.offset_left
+	_verificar(
+		ancho_banner <= ancho_hueco - 16.0,
+		"El banner de ronda cabe en el espacio libre de pantalla dividida"
+	)
+
+	carrera.race_config.local_player_count = 1
+	carrera._configure_local_split_screen()
+	carrera.show_toast("¡Avanzando a la Ronda 2 de la Copa!", true)
+	_verificar(
+		not carrera.hud_toast_banner.get_global_rect().intersects(
+			carrera.hud_carrera.panel_estado.get_global_rect()
+		),
+		"El banner de ronda no se solapa con el turbo en vista individual"
 	)
 
 	_finalizar()

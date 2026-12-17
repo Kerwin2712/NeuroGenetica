@@ -6,6 +6,8 @@ const FILAS_POR_COLUMNA: int = 5
 @onready var panel_clasificacion: PanelContainer = $PanelClasificacion
 @onready var panel_estado: PanelContainer = $PanelEstado
 @onready var panel_atajos: PanelContainer = $PanelAtajos
+@onready var panel_leyenda_expandido: VBoxContainer = $PanelAtajos/ContenidoAtajos/PanelExpandido
+@onready var etiqueta_leyenda_contraida: Label = $PanelAtajos/ContenidoAtajos/IndicadorContraido
 @onready var etiqueta_equipo: Label = $PanelClasificacion/Contenido/Cabecera/EquipoLabel
 @onready var etiqueta_vueltas: Label = $PanelClasificacion/Contenido/Cabecera/VueltasLabel
 @onready var columna_izquierda: VBoxContainer = $PanelClasificacion/Contenido/Columnas/ColumnaIzquierda
@@ -45,12 +47,18 @@ func actualizar_datos(
 	etiqueta_energia.text = "Energía / Resistencia: %.0f%%" % auto.health
 	barra_energia.value = auto.health
 	barra_turbo.value = auto.turbo
-	etiqueta_turbo.text = "Turbo [Shift]: %.0f%%%s" % [
+	etiqueta_turbo.text = "Turbo: %.0f%%%s" % [
 		auto.turbo,
 		" (ACTIVO)" if auto.turbo_active else "",
 	]
 	etiqueta_turbo.modulate = Color(0.35, 0.85, 1.0) if auto.turbo_active else Color.WHITE
 	_actualizar_clasificacion(clasificacion)
+
+
+func alternar_leyenda() -> void:
+	panel_leyenda_expandido.visible = not panel_leyenda_expandido.visible
+	etiqueta_leyenda_contraida.visible = not panel_leyenda_expandido.visible
+	call_deferred("_ajustar_paneles")
 
 
 func _crear_filas() -> void:
@@ -64,6 +72,7 @@ func _crear_fila(contenedor: VBoxContainer) -> Label:
 	fila.add_theme_font_size_override("font_size", 9)
 	fila.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	fila.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	fila.visible = false
 	contenedor.add_child(fila)
 	return fila
 
@@ -81,6 +90,7 @@ func _actualizar_clasificacion(clasificacion: Array[String]) -> void:
 			_filas_derecha[indice],
 			clasificacion[indice_clasificacion] if indice_clasificacion < clasificacion.size() else ""
 		)
+	_ajustar_paneles()
 
 
 func _configurar_fila(fila: Label, texto: String) -> void:
@@ -91,18 +101,20 @@ func _configurar_fila(fila: Label, texto: String) -> void:
 func _ajustar_paneles() -> void:
 	var ancho_vista := size.x
 	var ancho_disponible := maxf(120.0, (ancho_vista - 44.0) * 0.5)
-	var ancho_clasificacion := minf(294.0, ancho_disponible)
-	var ancho_atajos := minf(288.0, ancho_disponible)
+	var tamano_clasificacion := panel_clasificacion.get_combined_minimum_size()
+	var tamano_atajos := panel_atajos.get_combined_minimum_size()
+	var ancho_clasificacion := minf(294.0, minf(ancho_disponible, tamano_clasificacion.x))
+	var ancho_atajos := minf(ancho_disponible, tamano_atajos.x)
 
 	panel_clasificacion.offset_left = 16.0
 	panel_clasificacion.offset_top = 16.0
 	panel_clasificacion.offset_right = 16.0 + ancho_clasificacion
-	panel_clasificacion.offset_bottom = 180.0
+	panel_clasificacion.offset_bottom = 16.0 + tamano_clasificacion.y
 
 	panel_atajos.offset_left = -16.0 - ancho_atajos
 	panel_atajos.offset_top = 16.0
 	panel_atajos.offset_right = -16.0
-	panel_atajos.offset_bottom = 106.0
+	panel_atajos.offset_bottom = 16.0 + tamano_atajos.y
 
 	panel_estado.offset_left = 16.0
 	panel_estado.offset_top = -146.0

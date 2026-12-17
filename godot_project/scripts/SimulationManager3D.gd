@@ -9,6 +9,7 @@ signal exited_to_menu
 
 const MaxHeap = preload("res://scripts/MaxHeap.gd")
 const SPLIT_SCREEN_SCRIPT: Script = preload("res://scripts/SplitScreenManager3D.gd")
+const GO_START_SPEED_THRESHOLD: float = 1.0
 
 enum MatchState {
 	MENU,          # Reservado (la carrera ya no contiene menú)
@@ -46,6 +47,8 @@ var split_screen: SplitScreenManager3D = null
 # Semáforo de salida
 var countdown_time: float = 3.6
 var traffic_light_step: int = -1
+var go_hide_timer_started: bool = false
+var go_hide_timer: float = 0.0
 
 # Equipo rival (resuelto desde RaceConfig)
 var current_team_name: String = "Escudería GT Pro"
@@ -86,6 +89,7 @@ var car_colors = [
 @onready var results_table: RichTextLabel = $CanvasLayer/HUD/ResultsPanel/VBox/Scroll/TableText
 
 @onready var hud_carrera: HudCarrera3D = $CanvasLayer/HUD/HudCarrera
+@onready var hud_toast_banner: PanelContainer = $CanvasLayer/HUD/ToastBanner
 @onready var hud_toast_label: Label = $CanvasLayer/HUD/ToastBanner/ToastLabel
 
 @onready var hud_telemetry_window: PanelContainer = $CanvasLayer/HUD/TelemetryWindow
@@ -168,6 +172,8 @@ func request_exit_to_menu():
 func start_race_countdown():
 	match_state = MatchState.COUNTDOWN
 	hud_results_panel.visible = false
+	go_hide_timer_started = false
+	go_hide_timer = 0.0
 
 	# Mostrar HUD de carrera y Semáforo
 	hud_traffic_light.visible = true
@@ -199,6 +205,7 @@ func _process(delta: float):
 
 	# Carrera activa
 	if match_state == MatchState.RACING:
+		_update_go_panel_auto_hide(delta)
 		round_timer += delta
 
 		# Comprobar fin de carrera (vueltas o destrucción del jugador)
@@ -243,8 +250,24 @@ func process_traffic_light(delta: float):
 			match_state = MatchState.RACING
 			show_toast("🚦 ¡¡BANDERAZO DE SALIDA!! ¡ACELERA!")
 
-	if countdown_time <= -2.0:
-		hud_traffic_light.visible = false
+func _update_go_panel_auto_hide(delta: float) -> void:
+	if traffic_light_step != 4 or match_state != MatchState.RACING or not hud_traffic_light.visible:
+		return
+
+	if not go_hide_timer_started:
+		for auto in cars:
+			if (
+				auto.is_player
+				and auto.is_alive
+				and absf(auto.speed) > GO_START_SPEED_THRESHOLD
+			):
+				go_hide_timer_started = true
+				break
+
+	if go_hide_timer_started:
+		go_hide_timer += delta
+		if go_hide_timer >= 3.0:
+			hud_traffic_light.visible = false
 
 func update_traffic_light_visuals(step: int):
 	var dark_color = Color(0.15, 0.15, 0.15)
@@ -389,7 +412,7 @@ func advance_to_next_cup_round():
 		cars[i].reset_car(_body_spawn_transform(grid_transforms[i]))
 
 	start_race_countdown()
-	show_toast("🏆 ¡Avanzando a Ronda %d de la Copa! Rivales IA evolucionados con C++." % cup_round)
+	show_toast("¡Avanzando a la Ronda %d de la Copa!" % cup_round, true)
 
 func retry_current_race():
 	var grid_transforms = track.get_starting_grid_transforms(cars.size())
@@ -627,6 +650,15 @@ func _unhandled_input(event: InputEvent):
 		return
 
 	var key = (event as InputEventKey).keycode
+	if key == KEY_H:
+		var control_enfocado := get_viewport().gui_get_focus_owner()
+		if control_enfocado is LineEdit or control_enfocado is TextEdit:
+			return
+		if split_screen and split_screen.enabled:
+			split_screen.alternar_leyendas()
+		elif hud_carrera:
+			hud_carrera.alternar_leyenda()
+		return
 
 	# Escape: Abandonar la carrera y volver al menú
 	if key == KEY_ESCAPE:
@@ -734,12 +766,52 @@ func update_telemetry_panel():
 	text += "\n[color=gray]Pulsa [I] para cerrar.[/color]"
 	hud_telemetry_text.text = text
 
-func show_toast(msg: String):
+func show_toast(msg: String, compacto: bool = false):
 	toast_message = msg
 	toast_timer = 4.0
 	if hud_toast_label:
 		hud_toast_label.text = msg
 		hud_toast_label.get_parent().visible = true
+		_ajustar_toast_banner(compacto)
+
+
+func _ajustar_toast_banner(compacto: bool) -> void:
+	if not compacto:
+		hud_toast_label.custom_minimum_size = Vector2.ZERO
+		hud_toast_label.autowrap_mode = TextServer.AUTOWRAP_OFF
+		hud_toast_banner.offset_left = -320.0
+		hud_toast_banner.offset_top = -65.0
+		hud_toast_banner.offset_right = 320.0
+		hud_toast_banner.offset_bottom = -22.0
+		return
+
+	var ancho_pantalla := get_viewport().get_visible_rect().size.x
+	var estilo := hud_toast_banner.get_theme_stylebox("panel")
+	var margen := estilo.get_minimum_size()
+	var ancho_banner := hud_toast_label.get_combined_minimum_size().x + margen.x
+	var centro_x := ancho_pantalla * 0.5
+
+	if split_screen and split_screen.enabled and split_screen._huds.size() >= 2:
+		var borde_izquierdo := split_screen._huds[0].panel_estado.get_global_rect().end.x
+		var borde_derecho := split_screen._huds[1].panel_estado.get_global_rect().position.x
+		if borde_derecho > borde_izquierdo:
+			ancho_banner = minf(ancho_banner, borde_derecho - borde_izquierdo - 16.0)
+			centro_x = (borde_izquierdo + borde_derecho) * 0.5
+
+	ancho_banner = clampf(ancho_banner, 1.0, ancho_pantalla - 32.0)
+	var desplazamiento_centro := centro_x - ancho_pantalla * 0.5
+	hud_toast_banner.offset_left = desplazamiento_centro - ancho_banner * 0.5
+	hud_toast_banner.offset_top = -65.0
+	hud_toast_banner.offset_right = desplazamiento_centro + ancho_banner * 0.5
+	hud_toast_banner.offset_bottom = -22.0
+
+	var ancho_texto := maxf(1.0, ancho_banner - margen.x)
+	if hud_toast_label.get_combined_minimum_size().x > ancho_texto:
+		hud_toast_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		hud_toast_label.custom_minimum_size.x = ancho_texto
+	else:
+		hud_toast_label.autowrap_mode = TextServer.AUTOWRAP_OFF
+		hud_toast_label.custom_minimum_size = Vector2.ZERO
 
 func update_hud():
 	var autos_ordenados: Array[String] = []
