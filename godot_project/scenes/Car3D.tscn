@@ -3,6 +3,7 @@
 [ext_resource type="Script" uid="uid://cvwijvw002jhv" path="res://scripts/Car3D.gd" id="1_car3d"]
 [ext_resource type="PackedScene" uid="uid://0tf8vk1ced4" path="res://1980s-sports-car.blend" id="2_sports_car"]
 [ext_resource type="Script" path="res://scripts/VehicleImpactController.gd" id="3_impact_controller"]
+[ext_resource type="Script" path="res://scripts/audio/AudioVehiculo3D.gd" id="4_audio_vehiculo"]
 
 [sub_resource type="SphereShape3D" id="SphereShape3D_36vhj"]
 radius = 1.0
@@ -102,5 +103,8 @@ initial_velocity_max = 3.0
 scale_amount_min = 0.5
 scale_amount_max = 1.5
 color = Color(0.2, 0.2, 0.2, 0.7)
+
+[node name="AudioVehiculo3D" type="Node3D" parent="." unique_id=1518293378]
+script = ExtResource("4_audio_vehiculo")
 
 [editable path="1980s Sports Car"]

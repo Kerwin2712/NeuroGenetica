@@ -103,6 +103,8 @@ func _on_ball_body_entered(body: Node3D) -> void:
 	damage_cooldowns[pair_id] = now
 	car.total_collisions += 1
 	car.take_damage(damage)
+	if car.has_method("reproducir_sonido_impacto"):
+		car.call("reproducir_sonido_impacto", relative_speed)
 
 func _on_ball_body_exited(body: Node3D) -> void:
 	active_pair_ids.erase(body.get_instance_id())

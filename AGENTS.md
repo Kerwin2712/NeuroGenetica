@@ -51,7 +51,7 @@ godot --headless --path godot_project --script tests/smoke_flow.gd
 godot --headless --path godot_project --script tests/smoke_highway.gd
 ```
 
-Archivos de prueba: `smoke_flow.gd`, `smoke_menu_ui.gd`, `smoke_race_lifecycle.gd`, `smoke_highway.gd`, `test_speed_reducer.gd`, `test_turbo_obstacle.gd`, `test_oil_trap.gd`, `test_oil_trap_vehicle_body.gd`, `test_vehicle_body_turbo.gd`, `test_efecto_visual_turbo.gd`, `test_vehicle_body_ai.gd`. Requieren `godot_project/bin/*.dll` recién compilado; sin él GDScript falla con `Could not find type "GodotBrain"`.
+Archivos de prueba: `smoke_flow.gd`, `smoke_menu_ui.gd`, `smoke_race_lifecycle.gd`, `smoke_highway.gd`, `test_speed_reducer.gd`, `test_turbo_obstacle.gd`, `test_oil_trap.gd`, `test_oil_trap_vehicle_body.gd`, `test_vehicle_body_turbo.gd`, `test_efecto_visual_turbo.gd`, `test_vehicle_body_ai.gd`, `test_audio_vehiculos.gd`. Requieren `godot_project/bin/*.dll` recién compilado; sin él GDScript falla con `Could not find type "GodotBrain"`.
 
 Los tests que simulan controles del jugador deben enviar **teclas físicas** (`InputEventKey` con `physical_keycode` + `Input.flush_buffered_events()`), no acciones `ui_*`: `LocalPlayerControls3D` lee `Input.is_physical_key_pressed` (A/D/W/S). Ignorar el flush deja la entrada acumulada y el vehículo no reacciona en headless.
 
@@ -158,6 +158,14 @@ El motor incluye un **turbo consumible** que se restablece al 100 % al inicio 
   - En `OilOverlay`: `max_alpha` (0.5), `fade_out_time` (0.6 s) y `smudge_color` (tinte de la mancha).
 - Instanciado de ejemplo en `scenes/TestWorld3D.tscn` como nodo `OilTrapTest` (posición (-8.5, 0, -5.76)) con `consume_on_trigger = false` para poder repetir la prueba manual sin reiniciar la escena.
 - Test headless: `tests/test_oil_trap.gd` (marcador `OIL_TRAP_RESULT=`), que valida propiedades, doble activación, efecto en `Car3D`/IA y mancha en pantalla, y `tests/test_oil_trap_vehicle_body.gd` (marcador `OIL_TRAP_VEHICLE_BODY_RESULT=`), que comprueba la detección **real** por `Area3D` con `VehicleBody3D`: máscara de la capa de vehículos, geometría del cilindro, `body_entered` sin llamadas manuales, liberación del charco consumible, que el charco no frena al coche y que un cuerpo ajeno de la capa 1 no lo consume.
+
+## Audio y SFX
+
+- Assets en `godot_project/assets/audio/`: `motor_loop.wav` (bucle de motor, estéreo 48 kHz, ~20 s) y `sfx_crash_impact.wav` (impacto metálico, estéreo 48 kHz, ~1.5 s). Los `.import` están ignorados por git; en un clon limpio hay que ejecutar `godot --headless --path godot_project --import` una vez para generarlos en `.godot/imported/`.
+- Componente reutilizable `AudioVehiculo3D` (`scripts/audio/AudioVehiculo3D.gd`, `extends Node3D`): añadido como nodo `AudioVehiculo3D` en `scenes/vehicle_body_3d.tscn` y `scenes/Car3D.tscn`, por lo que cubre todas las escenas que instancian esos vehículos (`Race3D`, `Highway3D`, `TestWorld3D`). Debe seguir siendo `Node3D` para que el `AudioStreamPlayer3D` herede la posición del vehículo.
+- Motor: `AudioStreamPlayer` no posicional creado en `_ready()` con una copia del WAV en `AudioStreamWAV.LOOP_FORWARD`; sólo suena para el jugador vivo (`is_player` y `is_alive`). `actualizar_motor()` interpola `pitch_scale` de `0.62` a `1.75` según velocidad normalizada, suma `+0.18` por carga de aceleración y `+0.25` con turbo; el volumen va de `-26` a `-5 dB` y suma `+3.5 dB` con turbo, suavizado exponencialmente (`suavizado_motor = 9.0`). Congelado deja el motor en ralentí bajo; IA, muerte, `die()` y `reset_car()` llaman a `detener_motor()`.
+- Impacto: `AudioStreamPlayer3D` posicional (`unit_size = 8`, `max_distance = 140`, `max_polyphony = 4`) para todos los vehículos. `reproducir_impacto(intensidad)` modula volumen (`-10` a `0 dB`) y `pitch_scale` aleatorio (`0.88..1.08`). Se dispara en colisiones físicas con daño: `RaceVehicle3D._on_body_entered` y `Car3D.register_body_impact` lo llaman vía `reproducir_sonido_impacto(velocidad_relativa)` (`intensidad = clamp(velocidad_relativa / 32.0, 0.2, 1.0)`), y `VehicleImpactController._on_ball_body_entered` lo invoca tras aplicar daño. No se dispara con obstáculos de área (`TurboObstacle`, `OilTrap`, `ReductorVelocidad`).
+- Test headless: `tests/test_audio_vehiculos.gd` (marcador `VEHICLE_AUDIO_RESULT=`) valida loop y modulación del motor, silencio de IA/muertos/congelados, posición 3D del impacto y disparo real en ambos vehículos.
 
 ## Flujo Git
 

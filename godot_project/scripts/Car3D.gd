@@ -77,6 +77,7 @@ var total_collisions: int = 0
 @onready var label_3d: Label3D = $Billboard/Label3D
 @onready var smoke_particles: CPUParticles3D = $SmokeParticles
 @onready var impact_controller: Node = $ImpactController
+@onready var audio_vehiculo: Node = get_node_or_null("AudioVehiculo3D")
 
 var sensor_rays: Array[RayCast3D] = []
 var _sensor_inputs: PackedFloat32Array = PackedFloat32Array()
@@ -327,6 +328,7 @@ func _physics_process(delta: float):
 		ball.freeze = true
 		ball.linear_velocity = Vector3.ZERO
 		ball.angular_velocity = Vector3.ZERO
+		_actualizar_audio_motor(delta, 0.0, 1.0, 0.0, false, true)
 		if debug_show_rays and is_alive:
 			update_debug_rays_mesh()
 		return
@@ -335,6 +337,7 @@ func _physics_process(delta: float):
 	if not is_alive:
 		apply_drag(friction * 2.0)
 		sync_with_ball()
+		_detener_audio_motor()
 		return
 
 	race_time += delta
@@ -378,6 +381,7 @@ func _physics_process(delta: float):
 	if forward_flat.length_squared() > 0.0001:
 		forward_flat = forward_flat.normalized()
 	var forward_speed = ball.linear_velocity.dot(forward_flat)
+	_actualizar_audio_motor(delta, forward_speed, effective_max_speed, throttle_input, turbo_active)
 
 	if ground_ray.is_colliding():
 		if abs(forward_speed) > 0.4:
@@ -669,6 +673,7 @@ func register_body_impact(body: Node3D):
 	total_collisions += 1
 	# Daño moderado y acotado contra muros para evitar muertes instantáneas por roces
 	take_damage(clampf((impact_speed * 0.30) + 1.5, 2.0, 14.0))
+	reproducir_sonido_impacto(impact_speed)
 
 func _has_interaction_profile(body: Node) -> bool:
 	if body == null:
@@ -691,6 +696,7 @@ func die():
 	health = 0.0
 	speed = 0.0
 	turbo_active = false
+	_detener_audio_motor()
 	_sync_sensor_rays_enabled()
 	if is_instance_valid(ground_ray):
 		ground_ray.enabled = false
@@ -738,6 +744,7 @@ func reset_car(spawn_transform: Transform3D):
 	speed_modifiers.clear()
 	effective_max_speed = 0.0
 	clear_oil_effect()
+	_detener_audio_motor()
 	if impact_controller:
 		impact_controller.reset_controller()
 
@@ -855,3 +862,44 @@ func update_label(force: bool = false):
 		_last_label_text = new_text
 		label_3d.text = new_text
 	label_3d.modulate = new_color
+
+
+## Reproduce el impacto metálico 3D del vehículo con la fuerza del choque.
+func reproducir_sonido_impacto(velocidad_relativa: float) -> void:
+	if not is_instance_valid(audio_vehiculo):
+		return
+	if audio_vehiculo.has_method("reproducir_impacto"):
+		var intensidad := clampf(velocidad_relativa / 32.0, 0.2, 1.0)
+		audio_vehiculo.call("reproducir_impacto", intensidad)
+
+
+func _actualizar_audio_motor(
+	delta: float,
+	velocidad_actual: float,
+	limite_velocidad: float,
+	aceleracion_entrada: float,
+	turbo_activo: bool,
+	congelado: bool = false
+) -> void:
+	if not is_instance_valid(audio_vehiculo):
+		return
+	if not audio_vehiculo.has_method("actualizar_motor"):
+		return
+	var velocidad_normalizada := 0.0
+	if limite_velocidad > 0.001:
+		velocidad_normalizada = clampf(absf(velocidad_actual) / limite_velocidad, 0.0, 1.0)
+	audio_vehiculo.call(
+		"actualizar_motor",
+		delta,
+		is_player,
+		is_alive,
+		congelado,
+		velocidad_normalizada,
+		clampf(maxf(aceleracion_entrada, 0.0), 0.0, 1.0),
+		turbo_activo and is_alive and not congelado
+	)
+
+
+func _detener_audio_motor() -> void:
+	if is_instance_valid(audio_vehiculo) and audio_vehiculo.has_method("detener_motor"):
+		audio_vehiculo.call("detener_motor")
