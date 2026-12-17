@@ -64,6 +64,12 @@ func _process(delta: float) -> bool:
 		var invalid_transforms := _find_invalid_transforms(hw)
 		_check(invalid_transforms.is_empty(), "Transformaciones finitas tras la muerte (inválidas=%s)" % [str(invalid_transforms)])
 		_check(hw.hud_results_panel.visible, "Panel de resultados visible tras morir")
+		_check(not hw.results_title.visible, "El título final usa el aviso inferior compartido")
+		_check(hw.hud_toast_banner.visible, "El aviso final permanece visible")
+		_check(
+			hw.hud_toast_label.text == hw.results_title.text,
+			"El título final aparece en el banner unificado"
+		)
 		hw.request_exit_to_menu()
 
 	elif stage == 3 and t > 5.9:

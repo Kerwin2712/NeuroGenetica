@@ -649,6 +649,9 @@ func _start_countdown() -> void:
 	_update_obstacles()
 
 	hud_results_panel.visible = false
+	results_title.visible = true
+	hud_toast_banner.visible = false
+	toast_timer = 0.0
 	hud_traffic_light.visible = true
 	_update_traffic_light(0)
 	_update_hud()
@@ -837,6 +840,9 @@ func _show_game_over() -> void:
 	table += "[cell]🏆 Puntuación final[/cell][cell][color=yellow][b]%d pts[/b][/color][/cell]" % _get_score()
 	table += "[/table]"
 	results_table.text = table
+	results_title.visible = false
+	mostrar_banner_inferior(results_title.text)
+	toast_timer = 0.0
 
 func mostrar_banner_inferior(mensaje: String) -> void:
 	toast_timer = 3.5

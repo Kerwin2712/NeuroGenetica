@@ -176,6 +176,9 @@ func request_exit_to_menu():
 func start_race_countdown():
 	match_state = MatchState.COUNTDOWN
 	hud_results_panel.visible = false
+	results_title.visible = true
+	hud_toast_banner.visible = false
+	toast_timer = 0.0
 	go_hide_timer_started = false
 	go_hide_timer = 0.0
 
@@ -385,6 +388,13 @@ func show_race_results():
 		]
 	table_text += "[/table]"
 	results_table.text = table_text
+
+	var titulo_resultados := results_title.text
+	if current_game_mode == GameMode.CUP_PLAYER and player_car and not player_car.is_alive:
+		titulo_resultados += " — ¡Todos los vehículos humanos han sido destruidos! Fin de la partida."
+	results_title.visible = false
+	mostrar_banner_inferior(titulo_resultados)
+	toast_timer = 0.0
 
 func advance_to_next_cup_round():
 	cup_round += 1
