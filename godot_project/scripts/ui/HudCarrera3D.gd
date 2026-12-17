@@ -17,6 +17,7 @@ const FILAS_POR_COLUMNA: int = 5
 @onready var barra_energia: ProgressBar = $PanelEstado/Contenido/EnergiaBar
 @onready var etiqueta_turbo: Label = $PanelEstado/Contenido/TurboLabel
 @onready var barra_turbo: ProgressBar = $PanelEstado/Contenido/TurboBar
+@onready var power_slots: PowerSlotsHud = $PowerSlotsHud
 
 var _filas_izquierda: Array[Label] = []
 var _filas_derecha: Array[Label] = []
@@ -40,6 +41,9 @@ func actualizar_datos(
 ) -> void:
 	if not is_instance_valid(auto):
 		return
+	var sistema_poderes := auto.get_node_or_null("VehiclePowerSystem")
+	if is_instance_valid(sistema_poderes) and is_instance_valid(power_slots):
+		power_slots.vincular_sistema(sistema_poderes)
 
 	etiqueta_equipo.text = "Rival: %s" % nombre_equipo
 	etiqueta_vueltas.text = "Vuelta: %d/%d" % [auto.current_lap, vueltas_totales]

@@ -173,6 +173,20 @@ func _ready() -> void:
 		body_entered.connect(_on_body_entered)
 
 
+func try_add_power(power: Variant) -> bool:
+	var sistema := get_node_or_null("VehiclePowerSystem")
+	if sistema != null and sistema.has_method("try_add_power"):
+		return sistema.call("try_add_power", power)
+	return false
+
+
+func try_use_power() -> bool:
+	var sistema := get_node_or_null("VehiclePowerSystem")
+	if sistema != null and sistema.has_method("try_use_power"):
+		return sistema.call("try_use_power")
+	return false
+
+
 func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 	if is_frozen or not is_alive:
 		return

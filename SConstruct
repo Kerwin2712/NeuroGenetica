@@ -14,6 +14,12 @@ sources = [
     "src/godot/GodotBrain.cpp",
     "src/godot/TurboObstacle.cpp",
     "src/godot/OilTrap.cpp",
+    "src/godot/PowerDefinition.cpp",
+    "src/godot/PowerBehavior.cpp",
+    "src/godot/PowerRegistry.cpp",
+    "src/godot/VehiclePowerSystem.cpp",
+    "src/godot/PowerPickupBase.cpp",
+    "src/godot/OilTrapPowerBehavior.cpp",
     "src/godot/register_types.cpp"
 ]
 

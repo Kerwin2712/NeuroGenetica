@@ -145,6 +145,14 @@ void OilTrap::_on_body_entered(Node3D *p_body) {
         return;
     }
 
+    Variant source_id_value = get_meta("source_vehicle_id", 0);
+    if (source_id_value.get_type() == Variant::INT) {
+        const uint64_t source_id = static_cast<uint64_t>((int64_t)source_id_value);
+        if (source_id != 0 && car->get_instance_id() == source_id) {
+            return;
+        }
+    }
+
     // Un mismo vehículo puede entrar con varias ruedas/cuerpos o rebotar: se
     // registra su ID para aplicar el efecto una sola vez por esta instancia.
     const uint64_t car_id = car->get_instance_id();
