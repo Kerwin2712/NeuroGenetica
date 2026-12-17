@@ -51,7 +51,7 @@ godot --headless --path godot_project --script tests/smoke_flow.gd
 godot --headless --path godot_project --script tests/smoke_highway.gd
 ```
 
-Archivos de prueba: `smoke_flow.gd`, `smoke_menu_ui.gd`, `smoke_race_lifecycle.gd`, `smoke_highway.gd`, `test_speed_reducer.gd`, `test_turbo_obstacle.gd`, `test_oil_trap.gd`, `test_oil_trap_vehicle_body.gd`, `test_vehicle_body_turbo.gd`, `test_efecto_visual_turbo.gd`, `test_vehicle_body_ai.gd`, `test_audio_vehiculos.gd`. Requieren `godot_project/bin/*.dll` recién compilado; sin él GDScript falla con `Could not find type "GodotBrain"`.
+Archivos de prueba: `smoke_flow.gd`, `smoke_menu_ui.gd`, `smoke_race_lifecycle.gd`, `smoke_highway.gd`, `test_speed_reducer.gd`, `test_turbo_obstacle.gd`, `test_oil_trap.gd`, `test_oil_trap_vehicle_body.gd`, `test_vehicle_body_turbo.gd`, `test_efecto_visual_turbo.gd`, `test_vehicle_body_ai.gd`, `test_audio_vehiculos.gd`, `test_race_positions.gd`. Requieren `godot_project/bin/*.dll` recién compilado; sin él GDScript falla con `Could not find type "GodotBrain"`.
 
 Los tests que simulan controles del jugador deben enviar **teclas físicas** (`InputEventKey` con `physical_keycode` + `Input.flush_buffered_events()`), no acciones `ui_*`: `LocalPlayerControls3D` lee `Input.is_physical_key_pressed` (A/D/W/S). Ignorar el flush deja la entrada acumulada y el vehículo no reacciona en headless.
 
@@ -71,7 +71,7 @@ Los tests que simulan controles del jugador deben enviar **teclas físicas** (`I
 ## Entrenamiento evolutivo (`tools/train_teams.gd`)
 
 - 4 tiers estrictamente escalonados: **Novatos** (12 gens, 62-88 km/h), **GT Pro** (14 gens, 92-114 km/h), **Elite** (18 gens, 112-130 km/h), **Maestros IA** (24 gens, 124-140+ km/h).
-- Parrilla real de 10 autos CON colisiones físicas; fitness combina progreso, salud, supervivencia, banda de velocidad por tier y penalización por choques.
+- Parrilla real de 10 autos CON colisiones físicas; fitness combina progreso real (`Track3D.puntuacion_progreso(race_progress)`), salud, supervivencia, banda de velocidad por tier y penalización por choques.
 - Selección elitista con **MaxHeap** (O(k log N)), cruce uniforme + mutación gaussiana con tasas decrecientes.
 - Guarda parrilla completa ordenada (10 genomas + stats) en `res://saved_teams/Escuderia_*.json`.
 - Opción `--only-extreme` para re-entrenar solo Maestros IA cargando tiers previos.
@@ -82,9 +82,19 @@ Equipos guardados (4): `Escuderia_Novatos.json`, `Escuderia_GT_Pro.json`, `Escud
 ## Estructuras de datos avanzadas (GDScript)
 
 - **`SpatialTree3D`** (`scripts/SpatialTree3D.gd`): árbol de partición espacial 3D (AABB) para indexar geometría de pista; podado O(log N) para raycasting y consulta de pista. Cero alloc, salida temprana O(1) en pista.
-- **`MaxHeap`** (`scripts/MaxHeap.gd`): cola de prioridad genérica; push/pop/peek_max en O(log N), get_top_k en O(k log N). Usado en selección elitista (entrenador y copa).
+- **`MaxHeap`** (`scripts/MaxHeap.gd`): cola de prioridad genérica; push/pop/peek_max en O(log N), get_top_k en O(k log N). Usado en selección elitista (entrenador y copa), no para clasificar carreras.
 - **`VehicleInteractionProfile`** (`scripts/VehicleInteractionProfile.gd`): Resource configurable de daño por impacto (velocidad relativa, umbral, cooldown, máx). Usado por `VehicleImpactController.gd` y `scenes/vehicle_body_3d.gd`; este último calcula daño en `body_entered`, controla salud/muerte y restaura el vehículo al reiniciarlo. `ReductorVelocidad.gd` aplica modificadores a ambos vehículos mediante `add_speed_modifier`/`remove_speed_modifier`.
 - `Car3D` y `VehicleBody3D` usan cinco rayos de distancia y la velocidad normalizada como seis entradas para `GodotBrain` (arquitectura fija 6 → 8 → 2; 74 pesos). `VehicleBody3D` tiene el frente en su eje local `+Z`; sus sensores y cálculos de velocidad deben respetar esa orientación.
+
+## Progreso y clasificación de carrera
+
+- **Puertas con dirección** (`Track3D.gd`): cada checkpoint guarda posición y `checkpoint_tangents`. `checkpoint_crossed(desde, hasta, idx)` detecta el cruce del segmento entre la posición física anterior y la actual de atrás hacia adelante, dentro del ancho de pista (`track_width*0.5 + 1 m`). Marcha atrás, pasto o saltos laterales no cuentan. `track_length` es la longitud horizontal de la línea central.
+- **Progreso continuo** (`race_progress`, en vueltas): `current_lap + (current_checkpoint + fracción_del_tramo) / total_checkpoints`, con `get_checkpoint_fraction()` en `Track3D.gd`. Se calcula en `vehicle_body_3d.gd` y `Car3D.gd`; ambos resetean `race_progress`, `race_finished`, `finish_time` y `_max_race_progress` en `reset_car()`.
+- **Distancia real** (`distance_traveled`): sólo suma incrementos de `race_progress` por encima de `_max_race_progress` multiplicados por `track_length`; girar en círculos, derrapar, retroceder o repetir un tramo no suma. Sin pista asignada se conserva el fallback `abs(speed)*delta` para pruebas aisladas.
+- **Llegada**: con `laps_to_finish > 0` (la copa lo asigna en `SimulationManager3D`), al cruzar meta en la vuelta final se marca `race_finished` y `finish_time = race_time`. La carrera termina cuando terminan todos los jugadores humanos, cuando todos los coches vivos terminan, cuando mueren todos los humanos o al alcanzar `max_round_time`.
+- **Clasificación**: `SimulationManager3D.sort_cars_by_race_position()` ordena terminados por `finish_time` ascendente y no terminados por `race_progress` descendente (vivos antes que DEAD en empate), con `car_id` como desempate. Se usa en `show_race_results()`, el HUD de posiciones y la telemetría; los puntos de copa se asignan a ese orden. El `fitness` sólo se usa para evolución/élite.
+- **Fitness compartido**: `Track3D.puntuacion_progreso(race_progress)` devuelve `max(race_progress,0) * PROGRESO_POR_VUELTA` (8000.0). `vehicle_body_3d.gd`, `Car3D.gd` y `tools/train_teams.gd` usan esa misma base; el entrenamiento conserva sus términos de salud, supervivencia, banda de velocidad y choques.
+- Test headless: `tests/test_race_positions.gd` (marcador `RACE_POSITIONS_RESULT=`) cubre puertas con dirección, anti-farming de distancia, vueltas, `finish_time` y clasificación de resultados en `RaceVehicle3D` y `Car3D`.
 
 ## Gotchas
 

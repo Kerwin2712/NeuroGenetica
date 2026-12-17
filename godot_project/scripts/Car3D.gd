@@ -60,6 +60,16 @@ var top_speed_kmh: float = 0.0
 var training_level: int = 1
 var race_time: float = 0.0
 var total_collisions: int = 0
+## Progreso continuo de carrera en vueltas (vuelta + fracción de tramo).
+var race_progress: float = 0.0
+var race_finished: bool = false
+var finish_time: float = -1.0
+## Vueltas necesarias para terminar; 0 = sin condición de meta (entrenamiento).
+var laps_to_finish: int = 0
+var _previous_global_position: Vector3 = Vector3.ZERO
+## Mayor progreso de carrera alcanzado: evita sumar metros al retroceder
+## y volver a recorrer el mismo tramo.
+var _max_race_progress: float = 0.0
 
 
 # Referencias a nodos
@@ -126,6 +136,7 @@ func _ready():
 			ray.add_exception(ball)
 	_setup_sensor_debug_mesh()
 	_sync_sensor_rays_enabled()
+	_previous_global_position = global_position
 
 	update_label(true)
 
@@ -420,11 +431,9 @@ func _physics_process(delta: float):
 		top_speed_kmh = current_kmh
 
 	if track_ref and track_ref.checkpoints.size() > 0:
-		var target_idx = (current_checkpoint + 1) % track_ref.checkpoints.size()
-		var target_pos = track_ref.checkpoints[target_idx]
-		# Optimización: Comparación por distancia euclidiana al cuadrado (evita sqrt innecesario)
-		var check_radius = track_ref.track_width * 0.75
-		if global_position.distance_squared_to(target_pos) < (check_radius * check_radius):
+		var total_checkpoints := track_ref.checkpoints.size()
+		var target_idx := (current_checkpoint + 1) % total_checkpoints
+		if track_ref.checkpoint_crossed(_previous_global_position, global_position, target_idx):
 			current_checkpoint = target_idx
 			checkpoints_passed += 1
 			if current_checkpoint == 0:
@@ -432,10 +441,23 @@ func _physics_process(delta: float):
 				if current_lap_time < best_lap_time:
 					best_lap_time = current_lap_time
 				current_lap_time = 0.0
+				if laps_to_finish > 0 and current_lap >= laps_to_finish and not race_finished:
+					race_finished = true
+					finish_time = race_time
 
+		var fraccion := track_ref.get_checkpoint_fraction(global_position, current_checkpoint)
+		race_progress = float(current_lap) + (float(current_checkpoint) + fraccion) / float(total_checkpoints)
+		if race_progress > _max_race_progress:
+			distance_traveled += (race_progress - _max_race_progress) * track_ref.track_length
+			_max_race_progress = race_progress
+	else:
+		race_progress = 0.0
+		_max_race_progress = 0.0
+		update_distance_traveled(delta)
+
+	_previous_global_position = global_position
 	# 6. Actualizar métricas de rendimiento (Fitness y Nivel de Entrenamiento)
-	update_distance_traveled(delta)
-	fitness = distance_traveled + (current_lap * 3000.0) + (checkpoints_passed * 120.0) + (health * 1.5) - (total_collisions * 12.0)
+	fitness = Track3D.puntuacion_progreso(race_progress) + (health * 1.5) - (total_collisions * 12.0)
 	training_level = clamp(1 + int(fitness / 400.0), 1, 10)
 
 	# Estancamiento: si tras 6s no avanza casi nada, pierde energía (solo con pista asignada)
@@ -740,6 +762,11 @@ func reset_car(spawn_transform: Transform3D):
 	current_checkpoint = 0
 	checkpoints_passed = 0
 	current_lap_time = 0.0
+	race_progress = 0.0
+	race_finished = false
+	finish_time = -1.0
+	_previous_global_position = grounded_transform.origin
+	_max_race_progress = 0.0
 	total_collisions = 0
 	speed_modifiers.clear()
 	effective_max_speed = 0.0

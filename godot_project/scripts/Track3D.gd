@@ -6,8 +6,15 @@ const SpatialTree3D = preload("res://scripts/SpatialTree3D.gd")
 @export var track_width: float = 22.0  # Ancho de pista para 4-5 carriles
 @export var barrier_height: float = 2.2
 
+const PROGRESO_POR_VUELTA: float = 8000.0
+const MARGEN_LATERAL_PUERTA: float = 1.0
+
 var centerline_points: Array[Vector3] = []
 var checkpoints: Array[Vector3] = []
+## Dirección de avance de la pista en cada checkpoint (horizontal y normalizada).
+var checkpoint_tangents: Array[Vector3] = []
+## Longitud horizontal aproximada de la línea central, usada para convertir progreso en metros.
+var track_length: float = 0.0
 var road_mesh_instance: MeshInstance3D
 var barrier_inner_instance: MeshInstance3D
 var barrier_outer_instance: MeshInstance3D
@@ -54,10 +61,27 @@ func build_track():
 			var t = float(s) / float(subdivisions)
 			centerline_points.append(catmull_rom_3d(p0, p1, p2, p3, t))
 
-	# Guardar checkpoints cada 8 puntos
+	# Guardar checkpoints: uno por cada punto de control (cada 6 puntos suavizados)
 	checkpoints.clear()
-	for i in range(0, centerline_points.size(), 6):
+	checkpoint_tangents.clear()
+	var total_puntos := centerline_points.size()
+	for i in range(0, total_puntos, 6):
 		checkpoints.append(centerline_points[i])
+		var previo := centerline_points[(i - 1 + total_puntos) % total_puntos]
+		var siguiente := centerline_points[(i + 1) % total_puntos]
+		var tangente := siguiente - previo
+		tangente.y = 0.0
+		if tangente.length_squared() < 0.000001:
+			tangente = centerline_points[(i + 1) % total_puntos] - centerline_points[i]
+			tangente.y = 0.0
+		checkpoint_tangents.append(tangente.normalized() if tangente.length_squared() > 0.000001 else Vector3.FORWARD)
+
+	# Longitud horizontal de la línea central (distancia acumulada por segmentos)
+	track_length = 0.0
+	for i in range(total_puntos):
+		var actual := centerline_points[i]
+		var siguiente := centerline_points[(i + 1) % total_puntos]
+		track_length += Vector2(siguiente.x - actual.x, siguiente.z - actual.z).length()
 
 	# Construir mallas 3D
 	generate_road_mesh()
@@ -376,6 +400,49 @@ func get_starting_grid_transforms(car_count: int) -> Array[Transform3D]:
 		transforms.append(t)
 
 	return transforms
+
+# Comprueba si el segmento desde→hasta cruza la puerta del checkpoint en sentido
+# de avance de la pista y dentro del ancho de la calzada.
+func checkpoint_crossed(desde: Vector3, hasta: Vector3, idx: int) -> bool:
+	if idx < 0 or idx >= checkpoints.size() or idx >= checkpoint_tangents.size():
+		return false
+
+	var cp: Vector3 = checkpoints[idx]
+	var tangente: Vector3 = checkpoint_tangents[idx]
+	var normal := Vector3(-tangente.z, 0.0, tangente.x)
+
+	# Distancia firmada al plano de la puerta.
+	var d0 := (desde - cp).dot(tangente)
+	var d1 := (hasta - cp).dot(tangente)
+
+	# Sólo cuenta el cruce de atrás hacia adelante.
+	if d0 >= 0.0 or d1 < 0.0:
+		return false
+
+	var t := d0 / (d0 - d1)
+	var cruce := desde.lerp(hasta, t)
+	var lateral := absf((cruce - cp).dot(normal))
+	return lateral <= track_width * 0.5 + MARGEN_LATERAL_PUERTA
+
+
+# Fracción 0..1 recorrida entre el checkpoint indicado y el siguiente.
+func get_checkpoint_fraction(pos: Vector3, checkpoint_idx: int) -> float:
+	if checkpoint_idx < 0 or checkpoint_idx >= checkpoints.size():
+		return 0.0
+	var actual: Vector3 = checkpoints[checkpoint_idx]
+	var siguiente: Vector3 = checkpoints[(checkpoint_idx + 1) % checkpoints.size()]
+	var dx := siguiente.x - actual.x
+	var dz := siguiente.z - actual.z
+	var longitud_sq := dx * dx + dz * dz
+	if longitud_sq < 0.000001:
+		return 0.0
+	return clampf(((pos.x - actual.x) * dx + (pos.z - actual.z) * dz) / longitud_sq, 0.0, 1.0)
+
+
+# Puntuación compartida de progreso para fitness de copa y entrenamiento.
+static func puntuacion_progreso(progreso: float) -> float:
+	return maxf(progreso, 0.0) * PROGRESO_POR_VUELTA
+
 
 # Comprobar si una posición 3D está dentro del asfalto de la pista
 # Optimizado con Árbol de Partición Espacial 3D (SpatialTree3D) en O(log N)
