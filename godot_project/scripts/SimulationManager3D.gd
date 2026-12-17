@@ -212,7 +212,10 @@ func _process(delta: float):
 
 	# Carrera activa
 	if match_state == MatchState.RACING:
-		_update_go_panel_auto_hide(delta)
+		if _hay_pantalla_dividida():
+			split_screen.observar_arranque_contador(_algun_jugador_humano_arranco())
+		else:
+			_update_go_panel_auto_hide(delta)
 		round_timer += delta
 
 		# Comprobar fin de carrera (vueltas o destrucción del jugador)
@@ -277,6 +280,10 @@ func _update_go_panel_auto_hide(delta: float) -> void:
 			hud_traffic_light.visible = false
 
 func update_traffic_light_visuals(step: int):
+	if _hay_pantalla_dividida():
+		split_screen.actualizar_contador_salida(step)
+		return
+
 	var dark_color = Color(0.15, 0.15, 0.15)
 	var red_color = Color(1.0, 0.1, 0.1)
 	var green_color = Color(0.1, 1.0, 0.2)
@@ -471,9 +478,10 @@ func apply_game_mode_to_cars():
 
 func _configure_local_split_screen():
 	if current_game_mode != GameMode.CUP_PLAYER or race_config.local_player_count < 2:
-		if split_screen:
+		if is_instance_valid(split_screen):
 			split_screen.disable()
 		hud_carrera.visible = true
+		hud_traffic_light.visible = true
 		update_hud()
 		return
 	if split_screen == null:
@@ -482,7 +490,26 @@ func _configure_local_split_screen():
 		add_child(split_screen)
 	split_screen.configure([cars[0], cars[1]], get_viewport())
 	hud_carrera.visible = false
+	hud_traffic_light.visible = false
+	hud_toast_banner.visible = false
 	update_hud()
+
+
+func _hay_pantalla_dividida() -> bool:
+	return is_instance_valid(split_screen) and split_screen.enabled
+
+
+func _algun_jugador_humano_arranco() -> bool:
+	for auto in cars:
+		if (
+			is_instance_valid(auto)
+			and auto.is_player
+			and auto.is_alive
+			and absf(auto.speed) > GO_START_SPEED_THRESHOLD
+		):
+			return true
+	return false
+
 
 func freeze_all_cars(freeze: bool):
 	for car in cars:
@@ -781,6 +808,10 @@ func update_telemetry_panel():
 	hud_telemetry_text.text = text
 
 func mostrar_banner_inferior(mensaje: String) -> void:
+	if _hay_pantalla_dividida():
+		split_screen.mostrar_anuncio_global(mensaje, match_state == MatchState.RESULTS)
+		return
+
 	toast_message = mensaje
 	toast_timer = 4.0
 	if not is_instance_valid(hud_toast_banner) or not is_instance_valid(hud_toast_label):

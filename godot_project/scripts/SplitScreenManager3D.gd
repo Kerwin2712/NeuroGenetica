@@ -2,6 +2,14 @@ extends CanvasLayer
 class_name SplitScreenManager3D
 
 const CAMERA_SCRIPT: Script = preload("res://scripts/CameraRig3D.gd")
+const ESCENA_CONTADOR_2P: PackedScene = preload(
+	"res://scenes/ui/contador_salida_pantalla_dividida.tscn"
+)
+const ESCENA_AVISOS_2P: PackedScene = preload(
+	"res://scenes/ui/avisos_pantalla_dividida.tscn"
+)
+const CAPA_CONTADOR_2P: int = 2
+const CAPA_AVISOS_2P: int = 3
 
 var _containers: Array[SubViewportContainer] = []
 var _viewports: Array[SubViewport] = []
@@ -9,6 +17,11 @@ var _cameras: Array[CameraRig3D] = []
 var _cars: Array[Node3D] = []
 var _huds: Array[HudCarrera3D] = []
 var _hud_layer: CanvasLayer = null
+var _capa_contador: CanvasLayer = null
+var _capa_avisos: CanvasLayer = null
+var _vista_fuente: Viewport = null
+var contador_salida: ContadorSalidaPantallaDividida = null
+var avisos: AvisosPantallaDividida = null
 var enabled: bool = false
 
 
@@ -80,6 +93,11 @@ func configure(cars: Array, source_viewport: Viewport) -> void:
 		_huds.append(hud)
 
 	_set_primary_camera_visibility(false)
+	_crear_componentes_globales()
+	if not source_viewport.size_changed.is_connected(_programar_ajuste_componentes):
+		source_viewport.size_changed.connect(_programar_ajuste_componentes)
+	_vista_fuente = source_viewport
+	call_deferred("_actualizar_posiciones_componentes")
 
 
 func disable() -> void:
@@ -117,19 +135,108 @@ func alternar_leyendas() -> void:
 	for hud in _huds:
 		if is_instance_valid(hud):
 			hud.alternar_leyenda()
+	call_deferred("_actualizar_posiciones_componentes")
+
+
+func actualizar_contador_salida(
+	paso: int,
+	texto_preparacion: String = "¡PREPARADOS!"
+) -> void:
+	if is_instance_valid(contador_salida):
+		contador_salida.actualizar_paso(paso, texto_preparacion)
+
+
+func observar_arranque_contador(cualquier_jugador_arranco: bool) -> void:
+	if is_instance_valid(contador_salida):
+		contador_salida.observar_arranque(cualquier_jugador_arranco)
+
+
+func mostrar_anuncio_global(mensaje: String, persistente: bool = false) -> void:
+	if is_instance_valid(avisos):
+		avisos.mostrar(mensaje, persistente)
 
 
 func _clear() -> void:
+	if is_instance_valid(_vista_fuente):
+		if _vista_fuente.size_changed.is_connected(_programar_ajuste_componentes):
+			_vista_fuente.size_changed.disconnect(_programar_ajuste_componentes)
+	_vista_fuente = null
 	for container in _containers:
 		if is_instance_valid(container):
 			container.queue_free()
 	if is_instance_valid(_hud_layer):
 		_hud_layer.queue_free()
+	if is_instance_valid(_capa_contador):
+		_capa_contador.visible = false
+		_capa_contador.queue_free()
+	if is_instance_valid(_capa_avisos):
+		_capa_avisos.visible = false
+		_capa_avisos.queue_free()
 	_containers.clear()
 	_viewports.clear()
 	_cameras.clear()
 	_huds.clear()
 	_hud_layer = null
+	_capa_contador = null
+	_capa_avisos = null
+	contador_salida = null
+	avisos = null
+
+
+func _crear_componentes_globales() -> void:
+	var raiz := get_parent()
+	if raiz == null:
+		push_error("No se pudieron crear los overlays globales: falta la escena raíz.")
+		return
+
+	_capa_contador = CanvasLayer.new()
+	_capa_contador.name = "CapaContadorPantallaDividida"
+	_capa_contador.layer = CAPA_CONTADOR_2P
+	raiz.add_child(_capa_contador)
+	contador_salida = ESCENA_CONTADOR_2P.instantiate() as ContadorSalidaPantallaDividida
+	if not is_instance_valid(contador_salida):
+		push_error("No se pudo cargar el contador global de pantalla dividida.")
+		return
+	_capa_contador.add_child(contador_salida)
+
+	_capa_avisos = CanvasLayer.new()
+	_capa_avisos.name = "CapaAvisosPantallaDividida"
+	_capa_avisos.layer = CAPA_AVISOS_2P
+	raiz.add_child(_capa_avisos)
+	avisos = ESCENA_AVISOS_2P.instantiate() as AvisosPantallaDividida
+	if not is_instance_valid(avisos):
+		push_error("No se pudo cargar el sistema global de avisos de pantalla dividida.")
+		return
+	_capa_avisos.add_child(avisos)
+
+
+func _programar_ajuste_componentes() -> void:
+	call_deferred("_actualizar_posiciones_componentes")
+
+
+func _actualizar_posiciones_componentes() -> void:
+	if not enabled or not is_instance_valid(contador_salida) or not is_instance_valid(avisos):
+		return
+
+	var borde_inferior_superior := 0.0
+	var borde_superior_inferior := INF
+	for hud in _huds:
+		if not is_instance_valid(hud):
+			continue
+		for panel in [hud.panel_clasificacion, hud.panel_atajos]:
+			if is_instance_valid(panel):
+				borde_inferior_superior = maxf(
+					borde_inferior_superior,
+					panel.get_global_rect().end.y
+				)
+		if is_instance_valid(hud.panel_estado):
+			borde_superior_inferior = minf(
+				borde_superior_inferior,
+				hud.panel_estado.get_global_rect().position.y
+			)
+
+	contador_salida.actualizar_limite_superior(borde_inferior_superior)
+	avisos.actualizar_limite_inferior(borde_superior_inferior)
 
 
 func _set_primary_camera_visibility(show_camera: bool) -> void:

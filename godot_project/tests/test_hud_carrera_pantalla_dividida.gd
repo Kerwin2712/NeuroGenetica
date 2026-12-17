@@ -21,6 +21,8 @@ func _process(delta: float) -> bool:
 
 	_verificar(carrera.split_screen != null and carrera.split_screen.enabled, "Pantalla dividida activada")
 	_verificar(not carrera.hud_carrera.visible, "HUD general oculto en 2P")
+	_verificar(not carrera.hud_traffic_light.visible, "El semáforo local se oculta en 2P")
+	_verificar(not carrera.hud_toast_banner.visible, "El banner local se oculta en 2P")
 
 	var capa_hud := carrera.get_node_or_null("HUDJugadores") as CanvasLayer
 	_verificar(capa_hud != null and capa_hud.layer == 1, "HUD de jugadores sobre el overlay de aceite")
@@ -34,6 +36,31 @@ func _process(delta: float) -> bool:
 	if hud_jugador_1 == null or hud_jugador_2 == null:
 		_finalizar()
 		return true
+
+	var contador := carrera.split_screen.contador_salida
+	var avisos := carrera.split_screen.avisos
+	_verificar(contador != null and avisos != null, "Contador y avisos globales instanciados")
+	if contador == null or avisos == null:
+		_finalizar()
+		return true
+	_verificar(
+		carrera.split_screen._capa_contador.layer == 2
+			and carrera.split_screen._capa_avisos.layer == 3,
+		"Contador y avisos usan capas globales independientes"
+	)
+
+	var tamano_vista := carrera.get_viewport().get_visible_rect().size
+	var borde_superior := maxf(
+		hud_jugador_1.panel_atajos.get_global_rect().end.y,
+		hud_jugador_2.panel_clasificacion.get_global_rect().end.y
+	)
+	var rect_contador := contador.panel.get_global_rect()
+	_verificar(
+		rect_contador.position.y >= borde_superior + 14.0
+			and 			rect_contador.position.y >= tamano_vista.y * 0.23
+				and rect_contador.end.y <= tamano_vista.y * 0.46,
+		"El contador queda bajo los paneles superiores en la franja 23–46 %"
+	)
 
 	_verificar(
 		hud_jugador_1.panel_clasificacion.custom_minimum_size == Vector2.ZERO,
@@ -87,11 +114,48 @@ func _process(delta: float) -> bool:
 		"H vuelve a mostrar ambas leyendas"
 	)
 
+	carrera.update_traffic_light_visuals(4)
+	_verificar(
+		contador.paso_actual == 4 and contador.etiqueta.text == "¡¡GO!!",
+		"El contador global muestra GO en verde"
+	)
+	carrera.cars[0].speed = 0.0
+	carrera.cars[1].speed = 0.0
+	carrera.cars[2].speed = 40.0
+	_verificar(
+		not carrera._algun_jugador_humano_arranco(),
+		"El movimiento de una IA no inicia el contador global"
+	)
+	carrera.split_screen.observar_arranque_contador(carrera._algun_jugador_humano_arranco())
+	contador._process(3.1)
+	_verificar(
+		not contador.temporizador_iniciado and contador.panel.visible,
+		"Sin arranque humano, GO permanece visible indefinidamente"
+	)
+	carrera.cars[1].speed = 1.1
+	carrera.split_screen.observar_arranque_contador(carrera._algun_jugador_humano_arranco())
+	_verificar(
+		contador.temporizador_iniciado,
+		"El arranque de cualquiera de los jugadores inicia el temporizador"
+	)
+	contador._process(2.9)
+	_verificar(contador.panel.visible, "El contador permanece visible durante los tres segundos")
+	contador._process(0.11)
+	_verificar(not contador.panel.visible, "El contador se oculta al completar los tres segundos")
+	carrera.update_traffic_light_visuals(0)
+	_verificar(
+		contador.panel.visible
+			and not contador.temporizador_iniciado
+			and contador.tiempo_transcurrido == 0.0,
+		"Un nuevo conteo reinicia visibilidad y temporizador"
+	)
+
 	carrera.match_state = carrera.MatchState.RACING
 	carrera.traffic_light_step = 4
 	carrera.hud_traffic_light.visible = true
 	carrera.go_hide_timer_started = false
 	carrera.go_hide_timer = 0.0
+	carrera.cars[1].speed = 0.0
 	carrera.cars[2].speed = 40.0
 	carrera._update_go_panel_auto_hide(3.1)
 	_verificar(
@@ -149,42 +213,51 @@ func _process(delta: float) -> bool:
 
 	carrera.mostrar_banner_inferior("¡Avanzando a la Ronda 2 de la Copa!")
 	_verificar(
-		carrera.hud_toast_label.text == "¡Avanzando a la Ronda 2 de la Copa!",
-		"El banner unificado usa el mensaje corto y el número de ronda"
+		avisos.etiqueta.text == "¡Avanzando a la Ronda 2 de la Copa!"
+			and not carrera.hud_toast_banner.visible,
+		"El anuncio se enruta al banner global, no al banner local"
 	)
-	var ancho_hueco := hud_jugador_2.panel_estado.get_global_rect().position.x \
-		- hud_jugador_1.panel_estado.get_global_rect().end.x
-	var ancho_banner := carrera.hud_toast_banner.offset_right - carrera.hud_toast_banner.offset_left
+	var rect_banner := avisos.panel.get_global_rect()
+	var borde_inferior := minf(
+		hud_jugador_1.panel_estado.get_global_rect().position.y,
+		hud_jugador_2.panel_estado.get_global_rect().position.y
+	)
 	_verificar(
-		ancho_banner <= ancho_hueco - 32.0,
-		"El banner de ronda deja margen a ambos paneles en pantalla dividida"
+		is_equal_approx(rect_banner.get_center().x, tamano_vista.x * 0.5)
+			and rect_banner.position.y >= tamano_vista.y * 0.58
+			and rect_banner.end.y <= tamano_vista.y * 0.74
+			and rect_banner.end.y < borde_inferior - 18.0,
+		"El anuncio global queda centrado y por encima de ambas barras"
 	)
 
 	var aviso_largo := "💥 ¡Todos los vehículos humanos han sido destruidos! Fin de la partida."
 	carrera.mostrar_banner_inferior(aviso_largo)
-	var rect_banner_2p := carrera.hud_toast_banner.get_global_rect()
+	var rect_banner_2p := avisos.panel.get_global_rect()
 	_verificar(
-		rect_banner_2p.position.x >= hud_jugador_1.panel_estado.get_global_rect().end.x + 15.0
-			and rect_banner_2p.end.x <= hud_jugador_2.panel_estado.get_global_rect().position.x - 15.0,
-		"El aviso largo conserva el margen de seguridad en pantalla dividida"
+		avisos.etiqueta.text == aviso_largo
+			and rect_banner_2p.position.x >= 24.0
+			and rect_banner_2p.end.x <= tamano_vista.x - 24.0,
+		"El aviso largo respeta el ancho global seguro"
 	)
 	var aviso_extenso := "Aviso de prueba para comprobar el ajuste automático del texto. ".repeat(24)
 	carrera.mostrar_banner_inferior(aviso_extenso)
-	var rect_banner_extenso := carrera.hud_toast_banner.get_global_rect()
+	var rect_banner_extenso := avisos.panel.get_global_rect()
 	_verificar(
-		carrera.hud_toast_label.autowrap_mode == TextServer.AUTOWRAP_WORD_SMART
-			and carrera.hud_toast_label.custom_minimum_size.x > 0.0,
+		avisos.etiqueta.autowrap_mode == TextServer.AUTOWRAP_WORD_SMART
+			and avisos.etiqueta.custom_minimum_size.x > 0.0,
 		"El aviso extenso se envuelve al alcanzar el ancho seguro"
 	)
 	_verificar(
-		rect_banner_extenso.position.x >= hud_jugador_1.panel_estado.get_global_rect().end.x + 15.0
-			and rect_banner_extenso.end.x <= hud_jugador_2.panel_estado.get_global_rect().position.x - 15.0,
-		"El aviso envuelto respeta el espacio entre ambos paneles"
+		rect_banner_extenso.position.x >= 24.0
+			and rect_banner_extenso.end.x <= tamano_vista.x - 24.0
+			and rect_banner_extenso.end.y < borde_inferior - 18.0,
+		"El aviso envuelto conserva márgenes y no toca las barras"
 	)
 
 	carrera.race_config.local_player_count = 1
 	carrera._configure_local_split_screen()
 	carrera.mostrar_banner_inferior(aviso_largo)
+	_verificar(not carrera.split_screen.enabled, "Los componentes globales se desactivan en 1P")
 	_verificar(
 		not carrera.hud_toast_banner.get_global_rect().intersects(
 			carrera.hud_carrera.panel_estado.get_global_rect()

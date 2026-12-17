@@ -449,6 +449,22 @@ func _configure_local_split_screen() -> void:
 		add_child(split_screen)
 	split_screen.configure([player_car, second_player_car], get_viewport())
 
+func _hay_pantalla_dividida() -> bool:
+	return is_instance_valid(split_screen) and split_screen.enabled
+
+func _algun_jugador_humano_arranco() -> bool:
+	if (
+		is_instance_valid(player_car)
+		and player_car.is_alive
+		and absf(player_car.speed) > 1.0
+	):
+		return true
+	return (
+		is_instance_valid(second_player_car)
+		and second_player_car.is_alive
+		and absf(second_player_car.speed) > 1.0
+	)
+
 func _update_ai_traffic() -> void:
 	if not is_instance_valid(player_car):
 		return
@@ -652,7 +668,7 @@ func _start_countdown() -> void:
 	results_title.visible = true
 	hud_toast_banner.visible = false
 	toast_timer = 0.0
-	hud_traffic_light.visible = true
+	hud_traffic_light.visible = not _hay_pantalla_dividida()
 	_update_traffic_light(0)
 	_update_hud()
 
@@ -679,6 +695,9 @@ func _process(delta: float) -> void:
 
 	if state != State.RUNNING:
 		return
+
+	if _hay_pantalla_dividida():
+		split_screen.observar_arranque_contador(_algun_jugador_humano_arranco())
 
 	elapsed_time += delta
 
@@ -756,6 +775,10 @@ func _process_countdown(delta: float) -> void:
 		hud_traffic_light.visible = false
 
 func _update_traffic_light(step: int) -> void:
+	if _hay_pantalla_dividida():
+		split_screen.actualizar_contador_salida(step, "¡AUTOPISTA!")
+		return
+
 	var dark := Color(0.15, 0.15, 0.15)
 	var red := Color(1.0, 0.1, 0.1)
 	var green := Color(0.1, 1.0, 0.2)
@@ -845,6 +868,10 @@ func _show_game_over() -> void:
 	toast_timer = 0.0
 
 func mostrar_banner_inferior(mensaje: String) -> void:
+	if _hay_pantalla_dividida():
+		split_screen.mostrar_anuncio_global(mensaje, state == State.GAME_OVER)
+		return
+
 	toast_timer = 3.5
 	if not is_instance_valid(hud_toast_banner) or not is_instance_valid(hud_toast_label):
 		push_error("No se pudo mostrar el aviso inferior: faltan nodos del HUD.")
