@@ -42,12 +42,18 @@ var brain: GodotBrain
 ## Centro de masa en coordenadas locales del chasis. Se aplica siempre con
 ## CENTER_OF_MASS_MODE_CUSTOM. Bajarlo reduce el par de vuelco ante impactos
 ## laterales en las esquinas inferiores.
-@export var centro_masa_local: Vector3 = Vector3(0.0, 0.1, 0.05)
+@export var centro_masa_local: Vector3 = Vector3(0.0, 0.05, 0.05)
 ## Par restaurador suave que endereza el chasis (ejes de cabeceo y balanceo).
-@export_range(0.0, 800.0, 10.0) var fuerza_estabilidad_balanceo: float = 480.0
+@export_range(0.0, 2400.0, 10.0) var fuerza_estabilidad_balanceo: float = 720.0
 ## Amortiguación del balanceo y cabeceo para frenar inclinaciones bruscas tras
 ## un choque lateral sin volver rígido el giro.
-@export_range(0.0, 80.0, 1.0) var amortiguacion_balanceo: float = 55.0
+@export_range(0.0, 240.0, 1.0) var amortiguacion_balanceo: float = 75.0
+@export_group("Antivuelco")
+## Impide que una colisión lateral pueda hacer girar el chasis sobre su eje
+## longitudinal o longitudinal-inferior. Conserva el giro para seguir curvas.
+@export var anti_volcadura_activa: bool = true
+@export_range(0.0, 2400.0, 50.0) var fuerza_antivuelco: float = 1800.0
+@export_range(0.0, 240.0, 10.0) var amortiguacion_antivuelco: float = 140.0
 @export_group("Resistencia al soltar el acelerador")
 ## Desaceleración horizontal (m/s²) aplicada cuando no se acelera ni se frena.
 ## Simula freno motor y resistencia a la rodadura para detener el coche poco a poco.
@@ -162,15 +168,33 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 	var body_basis := state.transform.basis.orthonormalized()
 	var angular_velocity_local := body_basis.inverse() * state.angular_velocity
 	var upright_error_global := body_basis.y.cross(Vector3.UP)
-	var restoring_torque_local := body_basis.inverse() * upright_error_global * fuerza_estabilidad_balanceo
+	var restoring_force := fuerza_estabilidad_balanceo
+	var damping_force := amortiguacion_balanceo
+	if anti_volcadura_activa:
+		restoring_force = fuerza_antivuelco
+		damping_force = amortiguacion_antivuelco
+
+	var restoring_torque_local := body_basis.inverse() * upright_error_global * restoring_force
 	restoring_torque_local.y = 0.0
 
 	var damping_torque_local := Vector3(
-		-angular_velocity_local.x * amortiguacion_balanceo,
+		-angular_velocity_local.x * damping_force,
 		0.0,
-		-angular_velocity_local.z * amortiguacion_balanceo
+		-angular_velocity_local.z * damping_force
 	)
 	state.apply_torque(body_basis * (restoring_torque_local + damping_torque_local))
+
+	if anti_volcadura_activa:
+		# El choque puede comunicar giro longitudinal (volcadura) o lateral
+		# (cabeceo). Se eliminan ambos componentes antes de que se amplifiquen
+		# por la suspensión y se conserva sólo el giro vertical para poder girar.
+		angular_velocity_local.x = 0.0
+		angular_velocity_local.z = 0.0
+		state.angular_velocity = body_basis * Vector3(
+			0.0,
+			angular_velocity_local.y,
+			0.0
+		)
 
 
 func _physics_process(delta: float) -> void:

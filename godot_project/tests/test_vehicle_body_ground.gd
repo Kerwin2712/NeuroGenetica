@@ -26,6 +26,10 @@ func _test_vehicle_stays_on_test_ground() -> void:
 	await create_timer(1.5).timeout
 
 	_check(player.center_of_mass.y < 0.3, "El centro de masa quedó más bajo")
+	_check(player.center_of_mass.y <= 0.051, "El centro de masa mantiene el chasis pegado al suelo")
+	_check(player.angular_damp >= 12.0, "La amortiguación angular reduce giros bruscos")
+	_check(player.anti_volcadura_activa, "La protección antivuelco está activa")
+	_check(player.fuerza_antivuelco >= 1800.0, "La fuerza antivuelco resiste choques laterales")
 	_check(player.global_position.y > 0.0, "El vehículo permanece sobre el suelo")
 	_check(world.get_viewport().get_camera_3d() == camera, "El mundo usa la cámara integrada del coche")
 	var forward := player.global_transform.basis.z.normalized()
@@ -39,10 +43,15 @@ func _test_vehicle_stays_on_test_ground() -> void:
 	)
 
 	var grounded_wheels := 0
+	var wheels_without_roll_influence := 0
 	for child in player.get_children():
-		if child is VehicleWheel3D and child.is_in_contact():
-			grounded_wheels += 1
+		if child is VehicleWheel3D:
+			if child.is_in_contact():
+				grounded_wheels += 1
+			if child.wheel_roll_influence <= 0.01:
+				wheels_without_roll_influence += 1
 	_check(grounded_wheels >= 2, "Al menos dos ruedas detectan el suelo")
+	_check(wheels_without_roll_influence == 4, "Las cuatro ruedas reducen la influencia de vuelco lateral")
 
 	# El vehículo nuevo lee teclas físicas (A/D/W/S), no acciones del mapa de
 	# entrada. Se simula la tecla física A para que la dirección responda.
