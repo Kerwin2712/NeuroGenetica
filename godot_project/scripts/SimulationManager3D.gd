@@ -152,6 +152,28 @@ func _connect_hud_buttons():
 	if btn_menu_return and not btn_menu_return.pressed.is_connected(request_exit_to_menu):
 		btn_menu_return.pressed.connect(request_exit_to_menu)
 
+
+func _connect_split_screen_result_buttons() -> void:
+	if not _hay_pantalla_dividida() or not is_instance_valid(split_screen.resultados):
+		return
+	var panel_2p := split_screen.resultados
+	if (
+		is_instance_valid(panel_2p.boton_siguiente_ronda)
+		and not panel_2p.boton_siguiente_ronda.pressed.is_connected(advance_to_next_cup_round)
+	):
+		panel_2p.boton_siguiente_ronda.pressed.connect(advance_to_next_cup_round)
+	if (
+		is_instance_valid(panel_2p.boton_reintentar)
+		and not panel_2p.boton_reintentar.pressed.is_connected(retry_current_race)
+	):
+		panel_2p.boton_reintentar.pressed.connect(retry_current_race)
+	if (
+		is_instance_valid(panel_2p.boton_menu)
+		and not panel_2p.boton_menu.pressed.is_connected(request_exit_to_menu)
+	):
+		panel_2p.boton_menu.pressed.connect(request_exit_to_menu)
+
+
 func toggle_fullscreen():
 	var mode = DisplayServer.window_get_mode()
 	if mode == DisplayServer.WINDOW_MODE_FULLSCREEN or mode == DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN:
@@ -176,6 +198,8 @@ func request_exit_to_menu():
 func start_race_countdown():
 	match_state = MatchState.COUNTDOWN
 	hud_results_panel.visible = false
+	if _hay_pantalla_dividida():
+		split_screen.ocultar_resultados()
 	results_title.visible = true
 	hud_toast_banner.visible = false
 	toast_timer = 0.0
@@ -341,7 +365,7 @@ func check_race_finish_conditions():
 func show_race_results():
 	match_state = MatchState.RESULTS
 	freeze_all_cars(true)
-	hud_results_panel.visible = true
+	hud_results_panel.visible = not _hay_pantalla_dividida()
 
 	# Clasificar autos mediante Max-Heap (Cola de Prioridad O(k log N))
 	var rank_heap = MaxHeap.new()
@@ -402,6 +426,15 @@ func show_race_results():
 	results_title.visible = false
 	mostrar_banner_inferior(titulo_resultados)
 	toast_timer = 0.0
+	if _hay_pantalla_dividida():
+		split_screen.presentar_resultados(
+			results_title.text,
+			results_subtitle.text,
+			results_title.modulate,
+			sorted_cars,
+			laps_to_win,
+			cup_points
+		)
 
 func advance_to_next_cup_round():
 	cup_round += 1
@@ -489,9 +522,11 @@ func _configure_local_split_screen():
 		split_screen.name = "SplitScreenManager3D"
 		add_child(split_screen)
 	split_screen.configure([cars[0], cars[1]], get_viewport())
+	_connect_split_screen_result_buttons()
 	hud_carrera.visible = false
 	hud_traffic_light.visible = false
 	hud_toast_banner.visible = false
+	split_screen.ocultar_resultados()
 	update_hud()
 
 

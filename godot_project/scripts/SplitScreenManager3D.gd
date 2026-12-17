@@ -8,8 +8,12 @@ const ESCENA_CONTADOR_2P: PackedScene = preload(
 const ESCENA_AVISOS_2P: PackedScene = preload(
 	"res://scenes/ui/avisos_pantalla_dividida.tscn"
 )
+const ESCENA_RESULTADOS_2P: PackedScene = preload(
+	"res://scenes/ui/panel_resultados_pantalla_dividida.tscn"
+)
 const CAPA_CONTADOR_2P: int = 2
 const CAPA_AVISOS_2P: int = 3
+const CAPA_RESULTADOS_2P: int = 4
 
 var _containers: Array[SubViewportContainer] = []
 var _viewports: Array[SubViewport] = []
@@ -19,10 +23,13 @@ var _huds: Array[HudCarrera3D] = []
 var _hud_layer: CanvasLayer = null
 var _capa_contador: CanvasLayer = null
 var _capa_avisos: CanvasLayer = null
+var _capa_resultados: CanvasLayer = null
 var _vista_fuente: Viewport = null
 var contador_salida: ContadorSalidaPantallaDividida = null
 var avisos: AvisosPantallaDividida = null
+var resultados: PanelResultadosPantallaDividida = null
 var enabled: bool = false
+var _borde_inferior_paneles_superiores: float = 0.0
 
 
 func configure(cars: Array, source_viewport: Viewport) -> void:
@@ -154,6 +161,34 @@ func observar_arranque_contador(cualquier_jugador_arranco: bool) -> void:
 func mostrar_anuncio_global(mensaje: String, persistente: bool = false) -> void:
 	if is_instance_valid(avisos):
 		avisos.mostrar(mensaje, persistente)
+		_actualizar_limites_resultados()
+
+
+func presentar_resultados(
+	texto_titulo: String,
+	texto_subtitulo: String,
+	color_titulo: Color,
+	autos_ordenados: Array,
+	vueltas_totales: int,
+	puntos_copa: Dictionary
+) -> void:
+	if not is_instance_valid(resultados):
+		push_error("No se pudo mostrar el panel global de resultados 2P.")
+		return
+	resultados.presentar_resultados(
+		texto_titulo,
+		texto_subtitulo,
+		color_titulo,
+		autos_ordenados,
+		vueltas_totales,
+		puntos_copa
+	)
+	_actualizar_limites_resultados()
+
+
+func ocultar_resultados() -> void:
+	if is_instance_valid(resultados):
+		resultados.ocultar()
 
 
 func _clear() -> void:
@@ -172,6 +207,9 @@ func _clear() -> void:
 	if is_instance_valid(_capa_avisos):
 		_capa_avisos.visible = false
 		_capa_avisos.queue_free()
+	if is_instance_valid(_capa_resultados):
+		_capa_resultados.visible = false
+		_capa_resultados.queue_free()
 	_containers.clear()
 	_viewports.clear()
 	_cameras.clear()
@@ -179,8 +217,11 @@ func _clear() -> void:
 	_hud_layer = null
 	_capa_contador = null
 	_capa_avisos = null
+	_capa_resultados = null
 	contador_salida = null
 	avisos = null
+	resultados = null
+	_borde_inferior_paneles_superiores = 0.0
 
 
 func _crear_componentes_globales() -> void:
@@ -209,15 +250,31 @@ func _crear_componentes_globales() -> void:
 		return
 	_capa_avisos.add_child(avisos)
 
+	_capa_resultados = CanvasLayer.new()
+	_capa_resultados.name = "CapaResultadosPantallaDividida"
+	_capa_resultados.layer = CAPA_RESULTADOS_2P
+	raiz.add_child(_capa_resultados)
+	resultados = ESCENA_RESULTADOS_2P.instantiate() as PanelResultadosPantallaDividida
+	if not is_instance_valid(resultados):
+		push_error("No se pudo cargar el panel global de resultados 2P.")
+		return
+	_capa_resultados.add_child(resultados)
+
 
 func _programar_ajuste_componentes() -> void:
 	call_deferred("_actualizar_posiciones_componentes")
 
 
 func _actualizar_posiciones_componentes() -> void:
-	if not enabled or not is_instance_valid(contador_salida) or not is_instance_valid(avisos):
+	if (
+		not enabled
+		or not is_instance_valid(contador_salida)
+		or not is_instance_valid(avisos)
+		or not is_instance_valid(resultados)
+	):
 		return
 
+	var tamano_vista := get_viewport().get_visible_rect().size
 	var borde_inferior_superior := 0.0
 	var borde_superior_inferior := INF
 	for hud in _huds:
@@ -237,6 +294,26 @@ func _actualizar_posiciones_componentes() -> void:
 
 	contador_salida.actualizar_limite_superior(borde_inferior_superior)
 	avisos.actualizar_limite_inferior(borde_superior_inferior)
+	_borde_inferior_paneles_superiores = borde_inferior_superior
+	_actualizar_limites_resultados()
+
+
+func _actualizar_limites_resultados() -> void:
+	if not is_instance_valid(resultados):
+		return
+
+	var tamano_vista := get_viewport().get_visible_rect().size
+	var borde_superior_banner := tamano_vista.y * 0.58
+	if (
+		is_instance_valid(avisos)
+		and avisos.visible
+		and is_instance_valid(avisos.panel)
+	):
+		borde_superior_banner = avisos.panel.get_global_rect().position.y
+	resultados.actualizar_limites(
+		_borde_inferior_paneles_superiores,
+		borde_superior_banner
+	)
 
 
 func _set_primary_camera_visibility(show_camera: bool) -> void:
