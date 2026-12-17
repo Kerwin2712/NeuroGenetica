@@ -85,25 +85,7 @@ var car_colors = [
 @onready var results_subtitle: Label = $CanvasLayer/HUD/ResultsPanel/VBox/SubtitleLabel
 @onready var results_table: RichTextLabel = $CanvasLayer/HUD/ResultsPanel/VBox/Scroll/TableText
 
-@onready var hud_left_panel: PanelContainer = $CanvasLayer/HUD/LeftPanel
-@onready var hud_right_panel: PanelContainer = $CanvasLayer/HUD/RightPanel
-@onready var hud_bottom_panel: PanelContainer = $CanvasLayer/HUD/BottomPanel
-@onready var hud_help_panel: PanelContainer = $CanvasLayer/HUD/HelpPanel
-@onready var hud_mode_banner: Label = $CanvasLayer/HUD/TopModeBanner/ModeLabel
-
-@onready var hud_round_label: Label = $CanvasLayer/HUD/LeftPanel/VBox/RoundLabel
-@onready var hud_alive_label: Label = $CanvasLayer/HUD/LeftPanel/VBox/AliveLabel
-@onready var hud_speed_label: Label = $CanvasLayer/HUD/LeftPanel/VBox/SpeedLabel
-@onready var hud_team_label: Label = $CanvasLayer/HUD/LeftPanel/VBox/TeamLabel
-
-@onready var hud_car_name: Label = $CanvasLayer/HUD/RightPanel/VBox/CarNameLabel
-@onready var hud_car_mode: Label = $CanvasLayer/HUD/RightPanel/VBox/CarModeLabel
-@onready var hud_car_hp_bar: ProgressBar = $CanvasLayer/HUD/RightPanel/VBox/HpBar
-@onready var hud_car_turbo_label: Label = $CanvasLayer/HUD/RightPanel/VBox/TurboLabel
-@onready var hud_car_turbo_bar: ProgressBar = $CanvasLayer/HUD/RightPanel/VBox/TurboBar
-@onready var hud_car_speed: Label = $CanvasLayer/HUD/RightPanel/VBox/SpeedLabel
-@onready var hud_cam_mode: Label = $CanvasLayer/HUD/RightPanel/VBox/CamModeLabel
-@onready var hud_leaderboard: Label = $CanvasLayer/HUD/BottomPanel/LeaderboardLabel
+@onready var hud_carrera: HudCarrera3D = $CanvasLayer/HUD/HudCarrera
 @onready var hud_toast_label: Label = $CanvasLayer/HUD/ToastBanner/ToastLabel
 
 @onready var hud_telemetry_window: PanelContainer = $CanvasLayer/HUD/TelemetryWindow
@@ -189,11 +171,6 @@ func start_race_countdown():
 
 	# Mostrar HUD de carrera y Semáforo
 	hud_traffic_light.visible = true
-	hud_left_panel.visible = true
-	hud_right_panel.visible = true
-	hud_bottom_panel.visible = true
-	hud_help_panel.visible = true
-	hud_mode_banner.get_parent().visible = true
 
 	# Cargar equipo de IA seleccionado y reiniciar en parrilla
 	apply_team_weights()
@@ -237,7 +214,7 @@ func _process(delta: float):
 		_hud_update_timer += delta
 		if _hud_update_timer >= 0.10:
 			_hud_update_timer = 0.0
-			update_hud(alive_count)
+			update_hud()
 
 		if alive_count == 0 or round_timer >= max_round_time:
 			show_race_results()
@@ -459,12 +436,16 @@ func _configure_local_split_screen():
 	if current_game_mode != GameMode.CUP_PLAYER or race_config.local_player_count < 2:
 		if split_screen:
 			split_screen.disable()
+		hud_carrera.visible = true
+		update_hud()
 		return
 	if split_screen == null:
 		split_screen = SPLIT_SCREEN_SCRIPT.new()
 		split_screen.name = "SplitScreenManager3D"
 		add_child(split_screen)
 	split_screen.configure([cars[0], cars[1]], get_viewport())
+	hud_carrera.visible = false
+	update_hud()
 
 func freeze_all_cars(freeze: bool):
 	for car in cars:
@@ -760,71 +741,25 @@ func show_toast(msg: String):
 		hud_toast_label.text = msg
 		hud_toast_label.get_parent().visible = true
 
-func update_hud(alive_count: int = -1):
-	if alive_count == -1:
-		alive_count = 0
-		for c in cars:
-			if c.is_alive: alive_count += 1
+func update_hud():
+	var autos_ordenados: Array[String] = []
+	var heap_clasificacion := MaxHeap.new()
+	for auto in cars:
+		heap_clasificacion.push(auto, auto.fitness)
+	var autos_clasificados: Array = heap_clasificacion.get_top_k(cars.size())
+	for indice in range(autos_clasificados.size()):
+		var auto: RaceVehicle3D = autos_clasificados[indice]
+		autos_ordenados.append("%dº Auto #%d (%.0f%% HP)" % [
+			indice + 1,
+			auto.car_id,
+			auto.health,
+		])
 
-	if hud_mode_banner:
-		if current_game_mode == GameMode.CUP_PLAYER:
-			hud_mode_banner.text = "🏆 MODO COPA: Tú vs IAs (WASD para conducir · Shift: Turbo)  |  [ESC]: Menú Principal"
-			hud_mode_banner.modulate = Color(1.0, 0.9, 0.2)
-		else:
-			hud_mode_banner.text = "👁️ MODO ESPECTADOR: Isométrica Libre (Arrastra ratón / Scroll)  |  [TAB]: Conducir"
-			hud_mode_banner.modulate = Color(0.4, 0.85, 1.0)
-
-	if hud_round_label:
-		hud_round_label.text = "🏆 Copa - Ronda %d | Gen %d" % [cup_round, generation]
-	if hud_alive_label:
-		hud_alive_label.text = "🏎️ En Pista: %d / %d" % [alive_count, cars.size()]
-	if hud_speed_label:
-		hud_speed_label.text = "⚡ Velocidad: %.0fx [Espacio]" % Engine.time_scale
-	if hud_team_label:
-		hud_team_label.text = "🤖 Rival: %s" % current_team_name
-
-	var focused = get_focused_car()
-	if focused:
-		if hud_car_name:
-			hud_car_name.text = "🎯 %s" % focused.car_name
-			hud_car_name.modulate = focused.car_color
-		if hud_car_mode:
-			if focused.is_player:
-				hud_car_mode.text = "🎮 [TÚ: WASD/Flechas · Shift: Turbo]"
-				hud_car_mode.modulate = Color(0.3, 1.0, 0.4)
-			else:
-				hud_car_mode.text = "🧠 [RED NEURONAL C++]"
-				hud_car_mode.modulate = Color(0.4, 0.7, 1.0)
-		if hud_car_hp_bar:
-			hud_car_hp_bar.value = focused.health
-			if focused.is_in_grass:
-				hud_car_speed.text = "⚠️ ¡FUERA DE PISTA! Daño continuo en pasto..."
-			else:
-				hud_car_speed.text = "Velocidad: %.0f km/h | Vuelta: %d/%d" % [abs(focused.speed * 3.6), focused.current_lap, laps_to_win]
-		if hud_car_turbo_bar:
-			hud_car_turbo_bar.value = focused.turbo
-		if hud_car_turbo_label:
-			if focused.turbo_active:
-				hud_car_turbo_label.text = "Turbo [Shift]: %.0f%% 🔥 ACTIVO" % focused.turbo
-				hud_car_turbo_label.modulate = Color(0.35, 0.85, 1.0)
-			else:
-				hud_car_turbo_label.text = "Turbo [Shift]: %.0f%%" % focused.turbo
-				hud_car_turbo_label.modulate = Color.WHITE
-		if hud_cam_mode:
-			hud_cam_mode.text = "%s [Tecla V]" % camera_rig.get_mode_name()
-
-	if hud_leaderboard:
-		var lb_heap = MaxHeap.new()
-		for c in cars:
-			lb_heap.push(c, c.fitness)
-		var sorted_cars: Array = lb_heap.get_top_k(mini(5, cars.size()))
-		var text = "🏁 POSICIONES EN VIVO:\n"
-		for i in range(min(5, sorted_cars.size())):
-			var c = sorted_cars[i]
-			var status = "%.0f%% HP" % c.health if c.is_alive else "DEAD"
-			var tag = " (TÚ)" if c.is_player else ""
-			text += "%dº %s%s (V.%d, %d pts)\n" % [i + 1, c.car_name, tag, c.current_lap, cup_points.get(c.car_id, 0)]
-		hud_leaderboard.text = text
+	var auto_enfocado := get_focused_car()
+	if hud_carrera and auto_enfocado:
+		hud_carrera.actualizar_datos(auto_enfocado, laps_to_win, current_team_name, autos_ordenados)
+	if split_screen and split_screen.enabled:
+		split_screen.actualizar_huds(laps_to_win, current_team_name, autos_ordenados)
 
 	if show_telemetry_panel:
 		update_telemetry_panel()

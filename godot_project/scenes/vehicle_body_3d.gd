@@ -568,10 +568,10 @@ func _update_oil_effect(delta: float) -> void:
 
 
 func _get_oil_overlay() -> CanvasLayer:
-	if not is_inside_tree():
-		return null
 	if is_instance_valid(_oil_overlay):
 		return _oil_overlay
+	if not is_inside_tree():
+		return null
 	var tree := get_tree()
 	if tree == null:
 		return null
@@ -579,9 +579,19 @@ func _get_oil_overlay() -> CanvasLayer:
 	return _oil_overlay
 
 
+## Slot de la mancha en pantalla: el Jugador 2 usa la mitad derecha (1).
+func _get_oil_overlay_slot() -> int:
+	return 1 if manual_control_slot == 1 else 0
+
+
 func _update_oil_overlay() -> void:
 	var overlay := _get_oil_overlay()
-	if overlay != null and overlay.has_method("set_oil_progress"):
+	if overlay == null:
+		return
+	var slot := _get_oil_overlay_slot()
+	if overlay.has_method("set_oil_progress_for_slot"):
+		overlay.call("set_oil_progress_for_slot", slot, oil_effect_remaining, oil_effect_total)
+	elif overlay.has_method("set_oil_progress"):
 		overlay.call("set_oil_progress", oil_effect_remaining, oil_effect_total)
 
 
@@ -589,7 +599,12 @@ func _exit_tree() -> void:
 	if not is_player:
 		return
 	var overlay := _get_oil_overlay()
-	if overlay != null and overlay.has_method("hide_oil_smudge"):
+	if overlay == null:
+		return
+	var slot := _get_oil_overlay_slot()
+	if overlay.has_method("hide_oil_smudge_for_slot"):
+		overlay.call("hide_oil_smudge_for_slot", slot)
+	elif overlay.has_method("hide_oil_smudge"):
 		overlay.call("hide_oil_smudge")
 
 

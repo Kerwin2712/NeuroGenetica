@@ -525,29 +525,42 @@ func _update_oil_effect(delta: float) -> void:
 		_update_oil_overlay()
 
 func _get_oil_overlay() -> CanvasLayer:
-	if not is_inside_tree():
-		return null
 	if is_instance_valid(_oil_overlay):
 		return _oil_overlay
+	if not is_inside_tree():
+		return null
 	var tree := get_tree()
 	if tree == null:
 		return null
 	_oil_overlay = tree.get_first_node_in_group("oil_overlay") as CanvasLayer
 	return _oil_overlay
 
+## Slot de la mancha en pantalla: el Jugador 2 usa la mitad derecha (1).
+func _get_oil_overlay_slot() -> int:
+	return 1 if manual_control_slot == 1 else 0
+
 func _update_oil_overlay() -> void:
 	var overlay := _get_oil_overlay()
-	if overlay == null or not overlay.has_method("set_oil_progress"):
+	if overlay == null:
 		return
-	overlay.call("set_oil_progress", oil_effect_remaining, oil_effect_total)
+	var slot := _get_oil_overlay_slot()
+	if overlay.has_method("set_oil_progress_for_slot"):
+		overlay.call("set_oil_progress_for_slot", slot, oil_effect_remaining, oil_effect_total)
+	elif overlay.has_method("set_oil_progress"):
+		overlay.call("set_oil_progress", oil_effect_remaining, oil_effect_total)
 
 func _exit_tree() -> void:
-	# Si el vehículo abandona la escena, retirar la mancha para que no se quede
+	# Si el vehículo abandona la escena, retirar su mancha para que no se quede
 	# pegada en la pantalla de resultados ni al volver al menú.
 	if not is_player:
 		return
 	var overlay := _get_oil_overlay()
-	if overlay != null and overlay.has_method("hide_oil_smudge"):
+	if overlay == null:
+		return
+	var slot := _get_oil_overlay_slot()
+	if overlay.has_method("hide_oil_smudge_for_slot"):
+		overlay.call("hide_oil_smudge_for_slot", slot)
+	elif overlay.has_method("hide_oil_smudge"):
 		overlay.call("hide_oil_smudge")
 
 func apply_speed_modifier_drag(forward_speed: float, speed_limit: float, drag_mult: float) -> void:

@@ -8,7 +8,8 @@
 [ext_resource type="PackedScene" uid="uid://dluelq0gctm3t" path="res://scenes/Trampas/oil_trap.tscn" id="7_angbq"]
 [ext_resource type="Script" uid="uid://di6k1olaqqdqo" path="res://scripts/ui/OilOverlay.gd" id="7_oiloverlay"]
 [ext_resource type="PackedScene" uid="uid://cb2qe1sl6vxsp" path="res://scenes/vehicle_body_3d.tscn" id="9_vehicle_body"]
-[ext_resource type="Script" path="res://scripts/ui/DesenfoqueTurbo.gd" id="10_turbo_blur"]
+[ext_resource type="PackedScene" path="res://scenes/ui/oil_splatter_overlay.tscn" id="11_splatter_scene"]
+[ext_resource type="Script" uid="uid://cdw65blxcdpp2" path="res://scripts/ui/DesenfoqueTurbo.gd" id="10_turbo_blur"]
 
 [sub_resource type="Environment" id="Environment_test"]
 background_mode = 1
@@ -39,18 +40,6 @@ corner_radius_top_left = 8
 corner_radius_top_right = 8
 corner_radius_bottom_right = 8
 corner_radius_bottom_left = 8
-
-[sub_resource type="Gradient" id="Gradient_smudge"]
-offsets = PackedFloat32Array(0, 0.45, 0.78, 1)
-colors = PackedColorArray(1, 1, 1, 1, 1, 1, 1, 0.85, 1, 1, 1, 0.35, 1, 1, 1, 0)
-
-[sub_resource type="GradientTexture2D" id="GradientTexture2D_smudge"]
-gradient = SubResource("Gradient_smudge")
-width = 512
-height = 512
-fill = 1
-fill_from = Vector2(0.5, 0.5)
-fill_to = Vector2(1, 0.5)
 
 [node name="TestWorld3D" type="Node3D" unique_id=784076332]
 script = ExtResource("1_testworld")
@@ -207,19 +196,9 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -15.55081, 0, 0)
 layer = 0
 script = ExtResource("7_oiloverlay")
 
-[node name="Smudge" type="TextureRect" parent="OilOverlay" unique_id=806183120]
-visible = false
-modulate = Color(1, 1, 1, 0)
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-grow_horizontal = 2
-grow_vertical = 2
-mouse_filter = 2
-texture = SubResource("GradientTexture2D_smudge")
-expand_mode = 1
+[node name="Smudge" parent="OilOverlay" instance=ExtResource("11_splatter_scene")]
 
-[node name="DesenfoqueTurbo" type="CanvasLayer" parent="."]
+[node name="DesenfoqueTurbo" type="CanvasLayer" parent="." unique_id=1071823401]
 layer = 0
 script = ExtResource("10_turbo_blur")
 

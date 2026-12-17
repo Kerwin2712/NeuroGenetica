@@ -7,6 +7,8 @@ var _containers: Array[SubViewportContainer] = []
 var _viewports: Array[SubViewport] = []
 var _cameras: Array[CameraRig3D] = []
 var _cars: Array[Node3D] = []
+var _huds: Array[HudCarrera3D] = []
+var _hud_layer: CanvasLayer = null
 var enabled: bool = false
 
 
@@ -25,6 +27,11 @@ func configure(cars: Array, source_viewport: Viewport) -> void:
 
 	layer = -1
 	enabled = true
+	_hud_layer = CanvasLayer.new()
+	_hud_layer.name = "HUDJugadores"
+	_hud_layer.layer = 1
+	get_parent().add_child(_hud_layer)
+
 	for i in range(2):
 		var container := SubViewportContainer.new()
 		container.name = "VistaJugador%d" % (i + 1)
@@ -55,20 +62,22 @@ func configure(cars: Array, source_viewport: Viewport) -> void:
 		camera.make_current()
 		camera.focus_on_car(_cars[i], true)
 
-		var label := Label.new()
-		label.text = "Jugador %d: %s" % [
-			i + 1,
-			"WASD + Shift" if i == 0 else "Flechas + M",
-		]
-		label.position = Vector2(16.0, 16.0)
-		label.size = Vector2(360.0, 36.0)
-		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		label.add_theme_font_size_override("font_size", 18)
-		container.add_child(label)
+		var hud := preload("res://scenes/ui/hud_carrera_3d.tscn").instantiate() as HudCarrera3D
+		hud.name = "HudJugador%d" % (i + 1)
+		hud.anchor_left = 0.0 if i == 0 else 0.5
+		hud.anchor_right = 0.5 if i == 0 else 1.0
+		hud.anchor_top = 0.0
+		hud.anchor_bottom = 1.0
+		hud.offset_left = 0.0
+		hud.offset_right = 0.0
+		hud.offset_top = 0.0
+		hud.offset_bottom = 0.0
+		_hud_layer.add_child(hud)
 
 		_containers.append(container)
 		_viewports.append(viewport)
 		_cameras.append(camera)
+		_huds.append(hud)
 
 	_set_primary_camera_visibility(false)
 
@@ -91,13 +100,30 @@ func update_targets(cars: Array) -> void:
 		_cameras[i].target_car = _cars[i]
 
 
+func actualizar_huds(vueltas_totales: int, nombre_equipo: String, clasificacion: Array[String]) -> void:
+	if not enabled:
+		return
+	for i in range(mini(_huds.size(), _cars.size())):
+		if is_instance_valid(_huds[i]) and is_instance_valid(_cars[i]):
+			_huds[i].actualizar_datos(
+				_cars[i] as RaceVehicle3D,
+				vueltas_totales,
+				nombre_equipo,
+				clasificacion
+			)
+
+
 func _clear() -> void:
 	for container in _containers:
 		if is_instance_valid(container):
 			container.queue_free()
+	if is_instance_valid(_hud_layer):
+		_hud_layer.queue_free()
 	_containers.clear()
 	_viewports.clear()
 	_cameras.clear()
+	_huds.clear()
+	_hud_layer = null
 
 
 func _set_primary_camera_visibility(show_camera: bool) -> void:
