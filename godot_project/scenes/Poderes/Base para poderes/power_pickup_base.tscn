@@ -7,6 +7,7 @@ size = Vector3(1.4989014, 1.4995117, 1.4982605)
 
 [node name="PowerPickupBase" type="PowerPickupBase" unique_id=604476282]
 float_height = 1.0
+pickup_logic_enabled = false
 
 [node name="BaseVisualContainer" type="Node3D" parent="." unique_id=591662788]
 

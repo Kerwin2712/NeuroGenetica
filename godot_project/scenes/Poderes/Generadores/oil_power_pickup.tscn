@@ -1,0 +1,10 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/Poderes/Base para poderes/power_pickup_base.tscn" id="1_base"]
+[ext_resource type="Resource" path="res://resources/powers/oil_trap_power.tres" id="2_power"]
+
+[node name="OilPowerPickup" instance=ExtResource("1_base")]
+power_definition = ExtResource("2_power")
+pickup_logic_enabled = true
+respawn_time = 5.0
+allow_ai_pickup = false

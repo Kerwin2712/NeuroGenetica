@@ -10,6 +10,7 @@
 [ext_resource type="PackedScene" uid="uid://cb2qe1sl6vxsp" path="res://scenes/vehicle_body_3d.tscn" id="9_vehicle_body"]
 [ext_resource type="PackedScene" path="res://scenes/ui/oil_splatter_overlay.tscn" id="11_splatter_scene"]
 [ext_resource type="Script" uid="uid://cdw65blxcdpp2" path="res://scripts/ui/DesenfoqueTurbo.gd" id="10_turbo_blur"]
+[ext_resource type="PackedScene" path="res://scenes/Poderes/Generadores/oil_power_pickup.tscn" id="12_oil_power_pickup"]
 
 [sub_resource type="Environment" id="Environment_test"]
 background_mode = 1
@@ -191,6 +192,14 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8, 0, -5.760949)
 
 [node name="OilTrap" parent="." unique_id=1558393466 instance=ExtResource("7_angbq")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -15.55081, 0, 0)
+
+[node name="PowerPickups" type="Node3D" parent="."]
+
+[node name="OilPowerPickup1" parent="PowerPickups" instance=ExtResource("12_oil_power_pickup")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 3)
+
+[node name="OilPowerPickup2" parent="PowerPickups" instance=ExtResource("12_oil_power_pickup")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -2)
 
 [node name="OilOverlay" type="CanvasLayer" parent="." unique_id=353581420 groups=["oil_overlay"]]
 layer = 0

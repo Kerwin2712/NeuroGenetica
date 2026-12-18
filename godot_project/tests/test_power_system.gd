@@ -74,5 +74,121 @@ func _ejecutar() -> void:
 						"El bidón usa escala uniforme 0.2."
 					)
 
+	var generator_scene := load(
+		"res://scenes/Poderes/Generadores/oil_power_pickup.tscn"
+	) as PackedScene
+	var vehicle_scene := load("res://scenes/vehicle_body_3d.tscn") as PackedScene
+	_check(generator_scene != null, "La escena reutilizable del generador de aceite carga.")
+	_check(vehicle_scene != null, "La escena del vehículo de prueba carga.")
+
+	if generator_scene != null and vehicle_scene != null and definition != null:
+		var world := Node3D.new()
+		root.add_child(world)
+
+		var ground := StaticBody3D.new()
+		ground.collision_layer = 2
+		ground.collision_mask = 1
+		var ground_shape := CollisionShape3D.new()
+		var ground_box := BoxShape3D.new()
+		ground_box.size = Vector3(40.0, 1.0, 40.0)
+		ground_shape.shape = ground_box
+		ground_shape.position = Vector3(0.0, -0.5, 0.0)
+		ground.add_child(ground_shape)
+		world.add_child(ground)
+
+		var vehicle := vehicle_scene.instantiate() as VehicleBody3D
+		vehicle.is_player = false
+		vehicle.is_frozen = true
+		world.add_child(vehicle)
+		vehicle.global_position = Vector3(0.0, 0.4, 0.0)
+		await process_frame
+
+		var generator := generator_scene.instantiate()
+		generator.set("respawn_time", 0.15)
+		world.add_child(generator)
+		generator.global_position = Vector3.ZERO
+		await process_frame
+
+		var pickup_area := generator.get_node("Area3D") as Area3D
+		var pickup_anchor := generator.get_node("PickupAnchor") as Node3D
+		var base_visual := generator.get_node("BaseVisualContainer") as Node3D
+		var vehicle_power_system := vehicle.get_node("VehiclePowerSystem")
+		var entered_bodies: Array[Node3D] = []
+		pickup_area.body_entered.connect(
+			func(body: Node3D) -> void:
+				entered_bodies.append(body)
+		)
+		_check(pickup_area.collision_layer == 0, "El generador no crea colisión física sólida.")
+		_check((vehicle.collision_layer & 1) != 0, "El vehículo está en la capa física 1.")
+		_check(
+			(pickup_area.collision_mask & 1) != 0,
+			"El área detecta vehículos de la capa física 1."
+		)
+		_check(pickup_area.monitoring, "El generador preconfigurado activa la detección.")
+
+		for _frame in range(5):
+			await physics_frame
+		_check(
+			vehicle_power_system.get_power_count() == 0 and pickup_anchor.visible,
+			"Una IA no recoge el poder mientras allow_ai_pickup está desactivado."
+		)
+
+		vehicle.is_player = true
+		_check(vehicle.try_add_power(definition), "Se llena el primer espacio del vehículo.")
+		_check(vehicle.try_add_power(definition), "Se llena el segundo espacio del vehículo.")
+		vehicle.global_position = Vector3(10.0, 0.4, 0.0)
+		for _frame in range(5):
+			await physics_frame
+		vehicle.global_position = Vector3(0.0, 0.4, 0.0)
+		for _frame in range(5):
+			await physics_frame
+		_check(
+			vehicle_power_system.get_power_count() == 2 and pickup_anchor.visible and pickup_area.monitoring,
+			"El inventario lleno no consume ni desactiva el generador."
+		)
+		_check(entered_bodies.size() >= 2, "El área emite body_entered al entrar y volver a entrar.")
+
+		vehicle_power_system.clear_powers()
+		vehicle.global_position = Vector3(10.0, 0.4, 0.0)
+		for _frame in range(5):
+			await physics_frame
+		vehicle.global_position = Vector3(0.0, 0.4, 0.0)
+
+		var picked_up := false
+		for _frame in range(60):
+			await physics_frame
+			if vehicle_power_system.get_power_count() == 1 and not pickup_anchor.visible:
+				picked_up = true
+				break
+		_check(picked_up, "El contacto de física añade el poder y oculta solo PickupAnchor.")
+		_check(base_visual.visible, "BaseVisualContainer permanece visible al recoger el poder.")
+		_check(not pickup_area.monitoring, "El área se desactiva durante el respawn.")
+
+		var respawned := false
+		for _frame in range(60):
+			await physics_frame
+			if pickup_anchor.visible and pickup_area.monitoring:
+				respawned = true
+				break
+		_check(respawned, "El generador reaparece y reactiva la detección tras el temporizador.")
+		for _frame in range(5):
+			await physics_frame
+		_check(
+			vehicle_power_system.get_power_count() == 1 and pickup_anchor.visible,
+			"El vehículo detenido sobre la base no vuelve a recoger en bucle."
+		)
+
+		vehicle.global_position = Vector3(10.0, 0.4, 0.0)
+		for _frame in range(5):
+			await physics_frame
+		vehicle.global_position = Vector3(0.0, 0.4, 0.0)
+		var picked_up_again := false
+		for _frame in range(60):
+			await physics_frame
+			if vehicle_power_system.get_power_count() == 2 and not pickup_anchor.visible:
+				picked_up_again = true
+				break
+		_check(picked_up_again, "El generador permite recoger de nuevo tras salir y volver a entrar.")
+
 	print("POWER_SYSTEM_TEST_RESULT=%s" % ("PASS" if all_ok else "FAIL"))
 	quit(0 if all_ok else 1)

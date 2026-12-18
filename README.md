@@ -67,6 +67,10 @@ El proyecto opera bajo una **arquitectura híbrida**: Godot Engine 4 gestiona la
                              └───────────────────────┘
 ```
 
+### Generadores de poderes
+
+La escena universal `godot_project/scenes/Poderes/Base para poderes/power_pickup_base.tscn` conserva la recogida desactivada y no tiene una definición asignada. Para colocar el generador de aceite usa `godot_project/scenes/Poderes/Generadores/oil_power_pickup.tscn`, que ya incluye su recurso, recogida activa y reaparición de 5 segundos. Para añadir un poder futuro (por ejemplo, escudo o misil), crea otra escena heredada de la base universal dentro de `scenes/Poderes/Generadores/`, asigna su `PowerDefinition` y configura allí la recogida, el respawn y el permiso para IA.
+
 > [!NOTE]
 > **Módulo Clásico 2D (Raylib) y Pruebas Unitarias**: El código original 2D en `src/core/` y `src/graphics/` (Raylib) se conserva completamente compilable con CMake como base histórica del proyecto y respalda las 3 suites de pruebas unitarias C++ en `tests/` (`QuadTreeTests`, `NeuralNetworkTests` y `GeneticAlgorithmTests`).
 
