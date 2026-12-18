@@ -442,6 +442,50 @@ func _place_vehicles_for_start() -> void:
 	camera_rig.is_player_driving = true
 	camera_rig.focus_on_car(player_car, true)
 
+
+## Calcula y entrega al vehículo una posición segura en la autopista: unos
+## metros detrás del punto del accidente, en el carril más cercano libre.
+func get_respawn_transform(car: Node3D) -> Transform3D:
+	var origin := car.global_position if is_instance_valid(car) else Vector3.ZERO
+	var spawn_z := origin.z + 10.0
+	var candidate_lanes := LANE_CENTERS.duplicate()
+	candidate_lanes.sort_custom(func(a: float, b: float) -> bool:
+		return absf(a - origin.x) < absf(b - origin.x)
+	)
+	var lane_x: float = candidate_lanes[0] if not candidate_lanes.is_empty() else 0.0
+	for candidate in candidate_lanes:
+		if not _respawn_point_blocked(candidate, spawn_z):
+			lane_x = candidate
+			break
+	return Transform3D(Basis(Vector3.UP, PI), Vector3(lane_x, 0.25, spawn_z))
+
+
+func _respawn_point_blocked(lane_x: float, z_pos: float) -> bool:
+	for obstacle in active_obstacles:
+		if is_instance_valid(obstacle):
+			if absf(obstacle.global_position.x - lane_x) < 3.2 \
+					and absf(obstacle.global_position.z - z_pos) < 9.0:
+				return true
+	for vehicle in _all_vehicles():
+		if is_instance_valid(vehicle):
+			if absf(vehicle.global_position.x - lane_x) < 3.2 \
+					and absf(vehicle.global_position.z - z_pos) < 8.0:
+				return true
+	return false
+
+
+func _all_vehicles() -> Array[RaceVehicle3D]:
+	var vehicles: Array[RaceVehicle3D] = []
+	if is_instance_valid(player_car):
+		vehicles.append(player_car)
+	if is_instance_valid(second_player_car):
+		vehicles.append(second_player_car)
+	for ai in ai_cars:
+		if is_instance_valid(ai):
+			vehicles.append(ai)
+	return vehicles
+
+
 func _configure_local_split_screen() -> void:
 	if race_config.local_player_count < 2 or not is_instance_valid(second_player_car):
 		if split_screen:
@@ -705,11 +749,14 @@ func _process(delta: float) -> void:
 
 	elapsed_time += delta
 
-	# Verificar fin inmediato cuando ya no queda ningún jugador local activo.
-	var any_local_player_alive := is_instance_valid(player_car) and player_car.is_alive
-	if is_instance_valid(second_player_car) and second_player_car.is_alive:
-		any_local_player_alive = true
-	if not any_local_player_alive:
+	# Verificar fin inmediato sólo si ningún jugador local puede volver a pista
+	# (un vehículo destruido con reaparición pendiente sigue participando).
+	var any_local_player_active := is_instance_valid(player_car) \
+			and (player_car.is_alive or player_car.is_respawning)
+	if is_instance_valid(second_player_car) \
+			and (second_player_car.is_alive or second_player_car.is_respawning):
+		any_local_player_active = true
+	if not any_local_player_active:
 		_show_game_over()
 		return
 
@@ -835,7 +882,7 @@ func _update_hud() -> void:
 				hud_status_label.text = "🐢 ¡REDUCTOR ACTIVO! Velocidad reducida"
 				hud_status_label.modulate = Color(1.0, 0.55, 0.2)
 			else:
-				hud_status_label.text = "🎮 [WASD / Flechas · Shift: Turbo] Esquiva tráfico y barreras"
+				hud_status_label.text = "🎮 [WASD / Flechas · Shift: Turbo · R/P: Reaparecer] Esquiva tráfico y barreras"
 				hud_status_label.modulate = Color(0.35, 1.0, 0.45)
 	if hud_cam_label:
 		hud_cam_label.text = "%s [Tecla V]" % camera_rig.get_mode_name()
@@ -926,5 +973,5 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif key == KEY_V:
 		camera_rig.cycle_camera_mode()
 		_update_hud()
-	elif key == KEY_R and state == State.RUNNING:
+	elif (key == KEY_F5 or (key == KEY_R and event.shift_pressed)) and state == State.RUNNING:
 		_retry_run()

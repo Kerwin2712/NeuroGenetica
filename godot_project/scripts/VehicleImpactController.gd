@@ -56,7 +56,7 @@ func _physics_process(_delta: float) -> void:
 		damage_cooldowns.erase(pair_id)
 
 func _on_ball_body_entered(body: Node3D) -> void:
-	if not car or not car.is_alive:
+	if not car or not car.is_alive or car.is_ghost:
 		return
 	if body == ball:
 		return

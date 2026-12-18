@@ -2,7 +2,8 @@ extends SceneTree
 
 # Verificación funcional del Modo Supervivencia Autopista (endless):
 # arranque desde SceneRouter, generación de segmentos/obstáculos/autos IA,
-# progresión de velocidad, fin de partida al morir el jugador y limpieza.
+# progresión de velocidad, reaparición automática con modo fantasma,
+# fin de partida cuando no hay reaparición y limpieza.
 
 var t := 0.0
 var stage := 0
@@ -54,13 +55,32 @@ func _process(delta: float) -> bool:
 		_check(moving_ai > 0, "Autos IA circulando con GodotBrain (real=%d)" % moving_ai)
 		var invalid_before_death := _find_invalid_transforms(hw)
 		_check(invalid_before_death.is_empty(), "Transformaciones finitas antes de morir (inválidas=%s)" % [str(invalid_before_death)])
-		# Probar fin de partida al morir el jugador
+		# La muerte agota salud pero programa reaparición; no debe terminar la partida.
 		hw.player_car.die()
 
-	elif stage == 2 and t > 5.4:
+	elif stage == 2 and t > 6.4:
 		stage = 3
 		var hw: Node = app.get_node("RaceLayer").get_child(0)
-		_check(hw.state == hw.State.GAME_OVER, "Al morir el jugador termina la partida (GAME_OVER)")
+		_check(hw.state == hw.State.RUNNING, "La muerte temporal no termina la Autopista")
+		_check(hw.player_car.is_alive, "El jugador reaparece automáticamente al agotar salud")
+		_check(is_equal_approx(hw.player_car.health, hw.player_car.max_health), "La reaparición restaura la salud al 100%")
+		_check(hw.player_car.is_ghost, "Tras reaparecer el jugador está en modo fantasma")
+		var invalid_transforms := _find_invalid_transforms(hw)
+		_check(invalid_transforms.is_empty(), "Transformaciones finitas tras reaparecer (inválidas=%s)" % [str(invalid_transforms)])
+
+	elif stage == 3 and t > 7.0:
+		stage = 4
+		var hw: Node = app.get_node("RaceLayer").get_child(0)
+		_check(not hw.player_car.is_ghost, "El modo fantasma termina tras 1 segundo")
+		_check(hw.player_car.collision_layer == 1 and hw.player_car.collision_mask == 3, "Las capas de colisión se restauran al terminar el modo fantasma")
+		# Sin reaparición disponible, la muerte sí termina la partida.
+		hw.player_car.respawn_enabled = false
+		hw.player_car.die()
+
+	elif stage == 4 and t > 7.4:
+		stage = 5
+		var hw: Node = app.get_node("RaceLayer").get_child(0)
+		_check(hw.state == hw.State.GAME_OVER, "Sin reaparición, al morir el jugador termina la partida (GAME_OVER)")
 		var invalid_transforms := _find_invalid_transforms(hw)
 		_check(invalid_transforms.is_empty(), "Transformaciones finitas tras la muerte (inválidas=%s)" % [str(invalid_transforms)])
 		_check(hw.hud_results_panel.visible, "Panel de resultados visible tras morir")
@@ -72,8 +92,8 @@ func _process(delta: float) -> bool:
 		)
 		hw.request_exit_to_menu()
 
-	elif stage == 3 and t > 5.9:
-		stage = 4
+	elif stage == 5 and t > 7.9:
+		stage = 6
 		_check(app.get_node("RaceLayer").get_child_count() == 0, "Highway3D liberada al volver al menú")
 		_check(app.get_node("MenuLayer").get_child_count() == 1, "Menú restaurado tras Autopista")
 		print("HIGHWAY_ORPHANS=", Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))

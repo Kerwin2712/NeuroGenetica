@@ -279,8 +279,8 @@ theme_override_styles/panel = SubResource("StyleBoxFlat_hud")
 layout_mode = 2
 theme_override_colors/font_color = Color(0.85, 0.88, 0.92, 0.9)
 theme_override_font_sizes/font_size = 11
-text = "[WASD]: Conducir  |  [Shift]: Turbo  |  [V]: Cámara  |  [Q]: Sensores IA
-[R]: Reintentar  |  [F11]: Pantalla Completa  |  [ESC]: Menú"
+text = "[WASD]: Conducir  |  [Shift]: Turbo  |  [R / P]: Reaparecer (J1/J2)  |  [V]: Cámara  |  [Q]: Sensores IA
+[F5]: Reintentar  |  [F11]: Pantalla Completa  |  [ESC]: Menú"
 
 [node name="ToastBanner" type="PanelContainer" parent="CanvasLayer/HUD" unique_id=718124096]
 visible = false

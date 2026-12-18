@@ -238,7 +238,7 @@ func _process(delta: float):
 
 		var alive_count = 0
 		for car in cars:
-			if car.is_alive: alive_count += 1
+			if car.is_alive or car.is_respawning: alive_count += 1
 
 		# Actualizar HUD a 10 Hz (evita recalcular strings y leaderboard cada frame)
 		_hud_update_timer += delta
@@ -344,7 +344,7 @@ func check_race_finish_conditions():
 			if not car.is_player:
 				continue
 			local_players_total += 1
-			if car.is_alive:
+			if car.is_alive or car.is_respawning:
 				local_players_alive = true
 			if car.race_finished:
 				local_players_finished += 1
@@ -360,7 +360,7 @@ func check_race_finish_conditions():
 	var all_alive_finished := true
 	var alive_total := 0
 	for car in cars:
-		if car.is_alive:
+		if car.is_alive or car.is_respawning:
 			alive_total += 1
 			if not car.race_finished:
 				all_alive_finished = false
@@ -409,7 +409,7 @@ func show_race_results():
 	var player_pos = sorted_cars.find(player_car) + 1
 
 	if current_game_mode == GameMode.CUP_PLAYER:
-		if player_car and not player_car.is_alive:
+		if player_car and not player_car.is_alive and not player_car.is_respawning:
 			results_title.text = "💥 VEHÍCULO DESTRUIDO"
 			results_title.modulate = Color(1.0, 0.3, 0.3)
 			results_subtitle.text = "Tu energía llegó a cero. La partida ha terminado."
@@ -458,7 +458,7 @@ func show_race_results():
 	results_table.text = table_text
 
 	var titulo_resultados := results_title.text
-	if current_game_mode == GameMode.CUP_PLAYER and player_car and not player_car.is_alive:
+	if current_game_mode == GameMode.CUP_PLAYER and player_car and not player_car.is_alive and not player_car.is_respawning:
 		titulo_resultados += " — ¡Todos los vehículos humanos han sido destruidos! Fin de la partida."
 	results_title.visible = false
 	mostrar_banner_inferior(titulo_resultados)
@@ -710,6 +710,36 @@ func _body_spawn_transform(car_transform: Transform3D) -> Transform3D:
 	body_transform.basis = Basis(Vector3.UP, PI) * body_transform.basis
 	return body_transform
 
+
+## Calcula y entrega al vehículo una posición segura en pista para reaparecer:
+## unos metros detrás del último checkpoint superado, mirando hacia delante.
+func get_respawn_transform(car: Node3D) -> Transform3D:
+	if track == null or track.checkpoints.is_empty():
+		return car.global_transform if car != null else Transform3D.IDENTITY
+	var index := 0
+	if car != null and car.get("current_checkpoint") != null:
+		index = clampi(int(car.current_checkpoint), 0, track.checkpoints.size() - 1)
+	var forward := Vector3.FORWARD
+	if index < track.checkpoint_tangents.size():
+		forward = track.checkpoint_tangents[index]
+	forward.y = 0.0
+	if forward.length_squared() < 0.000001:
+		forward = Vector3.FORWARD
+	forward = forward.normalized()
+	var spawn_position := track.checkpoints[index] - forward * 5.0
+	spawn_position.y = 0.25
+	return _facing_transform_for_vehicle(car, spawn_position, forward)
+
+
+func _facing_transform_for_vehicle(car: Node, position: Vector3, forward: Vector3) -> Transform3D:
+	# RaceVehicle3D tiene el frente en +Z; Car3D lo tiene en -Z.
+	var z_axis := forward if car is RaceVehicle3D else -forward
+	var x_axis := Vector3.UP.cross(z_axis)
+	if x_axis.length_squared() < 0.000001:
+		x_axis = Vector3.RIGHT
+	x_axis = x_axis.normalized()
+	return Transform3D(Basis(x_axis, Vector3.UP, z_axis), position)
+
 func cycle_focused_car(direction: int):
 	if cars.is_empty(): return
 	focused_car_idx = (focused_car_idx + direction + cars.size()) % cars.size()
@@ -834,8 +864,8 @@ func _unhandled_input(event: InputEvent):
 	elif key == KEY_F5 or (key == KEY_R and event.shift_pressed):
 		reset_entire_simulation()
 
-	# R (sin Shift): Forzar siguiente carrera / Fin de ronda
-	elif key == KEY_R and match_state == MatchState.RACING:
+	# F6: Forzar siguiente carrera / Fin de ronda (R queda para reaparecer)
+	elif key == KEY_F6 and match_state == MatchState.RACING:
 		show_race_results()
 
 	# G: Guardar generación

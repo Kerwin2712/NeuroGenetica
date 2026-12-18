@@ -38,8 +38,8 @@ func _process(delta: float) -> bool:
 	)
 
 	for indice in range(carrera.cars.size()):
-		carrera.cars[indice].fitness = float(carrera.cars.size() - indice)
-	carrera.cars[0].fitness = 100.0
+		carrera.cars[indice].race_progress = float(carrera.cars.size() - indice)
+	carrera.cars[0].race_progress = 100.0
 	carrera.show_race_results()
 	_verificar(
 		resultados.visible and not carrera.hud_results_panel.visible,
@@ -131,7 +131,7 @@ func _process(delta: float) -> bool:
 		"Los botones usan los mismos callbacks de la vista 1P"
 	)
 
-	carrera.cars[0].fitness = -10.0
+	carrera.cars[0].race_progress = -10.0
 	carrera.show_race_results()
 	_verificar(
 		resultados.titulo.text.contains("CARRERA FINALIZADA")
@@ -139,9 +139,9 @@ func _process(delta: float) -> bool:
 		"La variante de fin de ronda conserva el texto de clasificación"
 	)
 
-	carrera.cars[1].fitness = 10.0
-	carrera.cars[2].fitness = 9.0
-	carrera.cars[0].fitness = 8.0
+	carrera.cars[1].race_progress = 10.0
+	carrera.cars[2].race_progress = 9.0
+	carrera.cars[0].race_progress = 8.0
 	carrera.show_race_results()
 	_verificar(
 		resultados.titulo.text.contains("PODIO CONSEGUIDO")
