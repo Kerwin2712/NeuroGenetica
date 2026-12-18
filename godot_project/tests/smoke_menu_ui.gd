@@ -28,7 +28,7 @@ func _process(delta: float) -> bool:
 		var mode_buttons := _find_buttons(menu, "JUGAR")
 		var soon_buttons := _find_buttons(menu, "PRÓXIMAMENTE")
 		_check(mode_buttons.size() == 3, "Modalidades jugables: 3 (real=%d)" % mode_buttons.size())
-		_check(soon_buttons.size() == 1, "Modalidades próximamente: 1 (real=%d)" % soon_buttons.size())
+		_check(soon_buttons.size() == 0, "Sin modalidades próximamente (real=%d)" % soon_buttons.size())
 		for button in soon_buttons:
 			_check(button.disabled, "Botón próximamente deshabilitado")
 

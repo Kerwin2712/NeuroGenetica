@@ -33,8 +33,8 @@ anchor_left = 1.0
 anchor_top = 1.0
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_left = -138.0
-offset_top = -72.0
+offset_left = -260.0
+offset_top = -112.0
 offset_right = -16.0
 offset_bottom = -16.0
 grow_horizontal = 0
@@ -42,14 +42,31 @@ grow_vertical = 0
 mouse_filter = 2
 script = ExtResource("1_script")
 
+[node name="EstadoLabel" type="Label" parent="."]
+layout_mode = 1
+anchors_preset = 10
+anchor_right = 1.0
+offset_bottom = 24.0
+grow_horizontal = 2
+theme_override_colors/font_outline_color = Color(0, 0, 0, 0.85)
+theme_override_constants/outline_size = 3
+theme_override_font_sizes/font_size = 11
+text = "🛢️ Sin bidón"
+horizontal_alignment = 2
+vertical_alignment = 1
+mouse_filter = 2
+
 [node name="Contenedor" type="HBoxContainer" parent="."]
 layout_mode = 1
-anchors_preset = 15
+anchors_preset = 12
+anchor_top = 1.0
 anchor_right = 1.0
 anchor_bottom = 1.0
+offset_top = -56.0
 grow_horizontal = 2
-grow_vertical = 2
+grow_vertical = 0
 theme_override_constants/separation = 6
+alignment = 2
 mouse_filter = 2
 
 [node name="Slot1" type="PanelContainer" parent="Contenedor"]

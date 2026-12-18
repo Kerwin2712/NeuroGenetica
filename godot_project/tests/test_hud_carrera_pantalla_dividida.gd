@@ -84,7 +84,9 @@ func _process(delta: float) -> bool:
 		"[ESC]: Menú",
 		"[G]: Guardar",
 		"[I]: Telemetría",
-		"[Q]: Árbol 3D / Sensores",
+		"[Espacio / E]: Bidón de aceite (J1)",
+		"[Ctrl / Q]: Bidón de aceite (J2)",
+		"[F3]: Árbol 3D / Sensores",
 		"[F11]: Pantalla",
 		"[H]: Ocultar leyenda",
 	]
@@ -93,7 +95,7 @@ func _process(delta: float) -> bool:
 		"PanelAtajos/ContenidoAtajos/PanelExpandido/Atajos"
 	).get_children():
 		atajos_visibles.append(etiqueta.text)
-	_verificar(atajos_visibles == atajos, "Se conservan los ocho atajos y el control H")
+	_verificar(atajos_visibles == atajos, "Se conservan los atajos actualizados, incluidos los poderes y el control H")
 
 	var evento_h := InputEventKey.new()
 	evento_h.keycode = KEY_H

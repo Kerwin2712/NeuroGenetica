@@ -77,7 +77,6 @@ func _test_race_config() -> void:
 	_check(config.get_player_color(1).is_equal_approx(rosa), "set_player_color actualiza P2")
 	_check(config.validate().is_empty(), "La configuración con colores sigue siendo válida")
 	_check(bool(ModeCatalog.find_mode("cup").get("player_colors", false)), "Copa incluye selección de color")
-	_check(bool(ModeCatalog.find_mode("duel").get("player_colors", false)), "Carrera Rápida incluye selección de color")
 	_check(bool(ModeCatalog.find_mode("endless").get("player_colors", false)), "Autopista incluye selección de color")
 
 

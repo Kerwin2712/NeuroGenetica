@@ -107,4 +107,6 @@ color = Color(0.2, 0.2, 0.2, 0.7)
 [node name="AudioVehiculo3D" type="Node3D" parent="." unique_id=1518293378]
 script = ExtResource("4_audio_vehiculo")
 
+[node name="VehiclePowerSystem" type="VehiclePowerSystem" parent="."]
+
 [editable path="1980s Sports Car"]

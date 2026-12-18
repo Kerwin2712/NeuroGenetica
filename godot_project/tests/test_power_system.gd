@@ -103,8 +103,16 @@ func _ejecutar() -> void:
 		vehicle.global_position = Vector3(0.0, 0.4, 0.0)
 		await process_frame
 
+		var generator_default := generator_scene.instantiate()
+		_check(
+			bool(generator_default.get("allow_ai_pickup")),
+			"La base de aceite permite recoger a la IA por defecto."
+		)
+		generator_default.free()
+
 		var generator := generator_scene.instantiate()
 		generator.set("respawn_time", 0.15)
+		generator.set("allow_ai_pickup", false)
 		world.add_child(generator)
 		generator.global_position = Vector3.ZERO
 		await process_frame
@@ -162,6 +170,8 @@ func _ejecutar() -> void:
 				break
 		_check(picked_up, "El contacto de física añade el poder y oculta solo PickupAnchor.")
 		_check(base_visual.visible, "BaseVisualContainer permanece visible al recoger el poder.")
+		# `monitoring` se desactiva de forma diferida tras el contacto físico.
+		await process_frame
 		_check(not pickup_area.monitoring, "El área se desactiva durante el respawn.")
 
 		var respawned := false

@@ -7,6 +7,8 @@ class_name HighwayManager3D
 # - Autopista recta infinita de 4 carriles con reciclaje de segmentos en O(1).
 # - Obstáculos dinámicos: Reductores de Velocidad (reductor_velocidad.tscn), Barreras
 #   de tráfico colisionables y Obstáculos de Turbo destructibles (turbo_obstacle.tscn).
+# - Bases de poderes reciclables: al cruzarlas se obtiene un bidón de aceite que
+#   queda guardado en el inventario del vehículo.
 # - Tráfico de vehículos controlados por Redes Neuronales C++ (GodotBrain).
 # - Progresión continua de velocidad y densidad de obstáculos con el tiempo.
 # - Al morir el jugador (HP = 0) termina la partida con tabla de supervivencia.
@@ -37,16 +39,17 @@ const DISTANCIA_REAPARICION_LIDER_2P: float = 18.0
 
 const SPEED_REDUCER_SCENE: PackedScene = preload("res://scenes/obstacles/reductor_velocidad.tscn")
 const TURBO_OBSTACLE_SCENE_PATH: String = "res://scenes/obstacles/turbo_obstacle.tscn"
-const OIL_TRAP_SCENE_PATH: String = "res://scenes/Trampas/oil_trap.tscn"
+const POWER_PICKUP_SCENE_PATH: String = "res://scenes/Poderes/Generadores/oil_power_pickup.tscn"
+const POWER_PICKUP_RESPAWN_TIME: float = 6.0
 const SPLIT_SCREEN_SCRIPT: Script = preload("res://scripts/SplitScreenManager3D.gd")
 const DISTRIBUCION_BANNER_INFERIOR: Script = preload("res://scripts/ui/DistribucionBannerInferior.gd")
 
 # La escena del obstáculo de turbo es GDScript (no depende de la clase C++),
 # por lo que se puede cargar siempre sin riesgo de bloquear el modo Autopista.
 var _turbo_obstacle_scene: PackedScene = null
-# La trampa de aceite es una clase C++ (GDExtension); se carga de forma
+# La base de poderes usa clases nativas (GDExtension); se carga de forma
 # perezosa y protegida para no romper el modo si el DLL no está disponible.
-var _oil_trap_scene: PackedScene = null
+var _power_pickup_scene: PackedScene = null
 
 const AI_NAMES: Array[String] = [
 	"IA Interceptor",
@@ -73,6 +76,9 @@ var road_segments: Array[Node3D] = []
 var floor_body: StaticBody3D = null
 var obstacles_root: Node3D = null
 var active_obstacles: Array[Node3D] = []
+var power_pickups_root: Node3D = null
+var active_power_pickups: Array[Node3D] = []
+var next_power_pickup_z: float = -90.0
 
 # Progresión y spawn
 var countdown_time: float = 3.2
@@ -125,6 +131,7 @@ var _barrier_shape: BoxShape3D
 @onready var hud_hp_bar: ProgressBar = $CanvasLayer/HUD/RightPanel/VBox/HpBar
 @onready var hud_turbo_label: Label = $CanvasLayer/HUD/RightPanel/VBox/TurboLabel
 @onready var hud_turbo_bar: ProgressBar = $CanvasLayer/HUD/RightPanel/VBox/TurboBar
+@onready var hud_power_label: Label = $CanvasLayer/HUD/RightPanel/VBox/PowerLabel
 @onready var hud_speed_label: Label = $CanvasLayer/HUD/RightPanel/VBox/SpeedLabel
 @onready var hud_status_label: Label = $CanvasLayer/HUD/RightPanel/VBox/StatusLabel
 @onready var hud_cam_label: Label = $CanvasLayer/HUD/RightPanel/VBox/CamModeLabel
@@ -255,6 +262,10 @@ func _build_highway_world() -> void:
 	obstacles_root = Node3D.new()
 	obstacles_root.name = "DynamicObstacles"
 	add_child(obstacles_root)
+
+	power_pickups_root = Node3D.new()
+	power_pickups_root.name = "PowerPickups"
+	add_child(power_pickups_root)
 
 func _create_road_segment(index: int) -> Node3D:
 	var seg := Node3D.new()
@@ -853,14 +864,12 @@ func _spawn_obstacle_wave(z_pos: float) -> void:
 
 	for i in range(count):
 		var lane_x: float = lanes[i]
-		# ~15% Turbo destructible, ~12% Trampas de aceite, ~30% Reductores
-		# y ~43% Barreras sólidas.
+		# El aceite ya no aparece de forma automática en las oleadas. ~18% Turbo
+		# destructible, ~34% Reductores y ~48% Barreras sólidas.
 		var roll := randf()
-		if roll < 0.15:
+		if roll < 0.18:
 			_spawn_turbo_obstacle(Vector3(lane_x, 0.0, z_pos))
-		elif roll < 0.27:
-			_spawn_oil_trap(Vector3(lane_x, 0.0, z_pos))
-		elif roll < 0.57:
+		elif roll < 0.52:
 			_spawn_speed_reducer(Vector3(lane_x, 0.06, z_pos))
 		else:
 			_spawn_traffic_barrier(Vector3(lane_x, 0.0, z_pos))
@@ -886,17 +895,103 @@ func _spawn_turbo_obstacle(pos: Vector3) -> void:
 	obstacle.position = pos
 	active_obstacles.append(obstacle)
 
-func _spawn_oil_trap(pos: Vector3) -> void:
-	if _oil_trap_scene == null:
-		_oil_trap_scene = load(OIL_TRAP_SCENE_PATH) as PackedScene
-		if _oil_trap_scene == null:
-			return
-	var oil := _oil_trap_scene.instantiate() as Node3D
-	if oil == null:
+# ------------------------------------------------------------------------------
+# Bases de Poderes Reciclables (Bidón de Aceite)
+# ------------------------------------------------------------------------------
+
+func _clear_power_pickups() -> void:
+	for pickup in active_power_pickups:
+		if is_instance_valid(pickup):
+			pickup.queue_free()
+	active_power_pickups.clear()
+	next_power_pickup_z = -90.0
+
+
+## Genera bases de poderes por delante del líder y libera las que ya quedaron
+## detrás de todos los jugadores, con la misma lógica que obstáculos y tráfico.
+func _update_power_pickups() -> void:
+	if not is_instance_valid(player_car):
 		return
-	obstacles_root.add_child(oil)
-	oil.position = pos
-	active_obstacles.append(oil)
+	if power_pickups_root == null:
+		return
+	var pz_lider := _z_lider_humano()
+	var pz_rezagado := _z_rezagado_humano()
+
+	var spawn_horizon := pz_lider - 320.0
+	while next_power_pickup_z > spawn_horizon:
+		_spawn_power_pickup(next_power_pickup_z)
+		var spacing := maxf(115.0, 175.0 - float(speed_level - 1) * 7.0)
+		next_power_pickup_z -= randf_range(spacing * 0.85, spacing * 1.15)
+
+	var kept: Array[Node3D] = []
+	for pickup in active_power_pickups:
+		if not is_instance_valid(pickup):
+			continue
+		if pickup.global_position.z > pz_rezagado + 35.0:
+			pickup.queue_free()
+		else:
+			kept.append(pickup)
+	active_power_pickups = kept
+
+
+func _spawn_power_pickup(z_pos: float) -> void:
+	if _power_pickup_scene == null:
+		_power_pickup_scene = load(POWER_PICKUP_SCENE_PATH) as PackedScene
+		if _power_pickup_scene == null:
+			return
+	var lanes := LANE_CENTERS.duplicate()
+	lanes.shuffle()
+	var spawn_z := z_pos
+	var lane_x: float = lanes[0]
+	for intento in range(6):
+		var candidato: float = lanes[intento % lanes.size()]
+		if _power_pickup_lane_free(candidato, spawn_z):
+			lane_x = candidato
+			break
+		if intento == lanes.size() - 1:
+			# Si los cuatro carriles están ocupados, adelantar la base un tramo.
+			spawn_z -= 22.0
+	var pickup := _power_pickup_scene.instantiate() as Node3D
+	if pickup == null:
+		return
+	pickup.add_to_group("power_pickups")
+	if pickup.has_method("set_allow_ai_pickup"):
+		pickup.call("set_allow_ai_pickup", true)
+	else:
+		pickup.set("allow_ai_pickup", true)
+	pickup.set("respawn_time", POWER_PICKUP_RESPAWN_TIME)
+	power_pickups_root.add_child(pickup)
+	pickup.position = Vector3(lane_x, 0.0, spawn_z)
+	active_power_pickups.append(pickup)
+
+
+func _power_pickup_lane_free(lane_x: float, z_pos: float) -> bool:
+	for obs in active_obstacles:
+		if not is_instance_valid(obs):
+			continue
+		if absf(obs.global_position.x - lane_x) < 3.2 \
+				and absf(obs.global_position.z - z_pos) < 9.0:
+			return false
+	for pickup in active_power_pickups:
+		if not is_instance_valid(pickup):
+			continue
+		if absf(pickup.global_position.x - lane_x) < 4.0 \
+				and absf(pickup.global_position.z - z_pos) < 28.0:
+			return false
+	# Evitar colocar una base encima de un vehículo que ya ocupa ese carril.
+	if is_instance_valid(player_car) and _vehiculo_cerca_de_punto(player_car, lane_x, z_pos):
+		return false
+	if is_instance_valid(second_player_car) and _vehiculo_cerca_de_punto(second_player_car, lane_x, z_pos):
+		return false
+	for ai in ai_cars:
+		if is_instance_valid(ai) and _vehiculo_cerca_de_punto(ai, lane_x, z_pos):
+			return false
+	return true
+
+
+func _vehiculo_cerca_de_punto(vehiculo: Node3D, lane_x: float, z_pos: float) -> bool:
+	var pos := vehiculo.global_position
+	return absf(pos.x - lane_x) < 3.5 and absf(pos.z - z_pos) < 9.0
 
 func _spawn_traffic_barrier(pos: Vector3) -> void:
 	var body := StaticBody3D.new()
@@ -955,6 +1050,7 @@ func _start_countdown() -> void:
 	_ganador_2p = -1
 
 	_clear_obstacles()
+	_clear_power_pickups()
 	# Recolocar segmentos en el origen antes de empezar
 	for i in range(road_segments.size()):
 		road_segments[i].position = Vector3(0.0, 0.0, (1 - i) * SEGMENT_LENGTH)
@@ -963,6 +1059,7 @@ func _start_countdown() -> void:
 		split_screen.ocultar_resultados()
 	# Pre-generar las primeras oleadas visibles a lo lejos
 	_update_obstacles()
+	_update_power_pickups()
 
 	hud_results_panel.visible = false
 	results_title.visible = true
@@ -1041,9 +1138,10 @@ func _process(delta: float) -> void:
 			]
 		)
 
-	# Reciclar carretera, obstáculos y tráfico IA
+	# Reciclar carretera, obstáculos, bases de poderes y tráfico IA
 	_recycle_road_segments()
 	_update_obstacles()
+	_update_power_pickups()
 	_update_ai_traffic()
 
 	# Actualizar HUD a 10 Hz
@@ -1178,6 +1276,14 @@ func _update_hud() -> void:
 			else:
 				hud_turbo_label.text = "Turbo [Shift]: %.0f%%" % player_car.turbo
 				hud_turbo_label.modulate = Color.WHITE
+		if hud_power_label:
+			var cantidad_bidones: int = player_car.get_power_count() if player_car.has_method("get_power_count") else 0
+			if cantidad_bidones > 0:
+				hud_power_label.text = "🛢️ Bidón listo [Espacio / E] x%d" % cantidad_bidones
+				hud_power_label.modulate = Color(1.0, 0.86, 0.3)
+			else:
+				hud_power_label.text = "🛢️ Sin bidón (recoge las bases)"
+				hud_power_label.modulate = Color(0.72, 0.76, 0.82)
 		if hud_speed_label:
 			hud_speed_label.text = "Velocidad: %.0f km/h  |  Máx: %.0f km/h" % [absf(player_car.speed * 3.6), best_speed_kmh]
 		if hud_status_label:
@@ -1185,7 +1291,7 @@ func _update_hud() -> void:
 				hud_status_label.text = "🐢 ¡REDUCTOR ACTIVO! Velocidad reducida"
 				hud_status_label.modulate = Color(1.0, 0.55, 0.2)
 			else:
-				hud_status_label.text = "🎮 [WASD / Flechas · Shift: Turbo · R/P: Reaparecer] Esquiva tráfico y barreras"
+				hud_status_label.text = "🎮 [WASD / Flechas · Shift: Turbo · R/P: Reaparecer · Espacio/E: Bidón] Esquiva tráfico y barreras"
 				hud_status_label.modulate = Color(0.35, 1.0, 0.45)
 	if hud_cam_label:
 		hud_cam_label.text = "%s [Tecla V]" % camera_rig.get_mode_name()
@@ -1297,14 +1403,14 @@ func _unhandled_input(event: InputEvent) -> void:
 			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
 		else:
 			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
-	elif key == KEY_Q:
+	elif key == KEY_F3:
 		show_debug_rays = not show_debug_rays
 		if is_instance_valid(player_car):
 			player_car.set_debug_rays_visible(show_debug_rays)
 		for ai in ai_cars:
 			if is_instance_valid(ai):
 				ai.set_debug_rays_visible(show_debug_rays)
-		mostrar_banner_inferior("📡 Sensores 3D de IA: " + ("ACTIVADOS" if show_debug_rays else "DESACTIVADOS") + " [Tecla Q]")
+		mostrar_banner_inferior("📡 Sensores 3D de IA: " + ("ACTIVADOS" if show_debug_rays else "DESACTIVADOS") + " [Tecla F3]")
 	elif key == KEY_V:
 		camera_rig.cycle_camera_mode()
 		_update_hud()
