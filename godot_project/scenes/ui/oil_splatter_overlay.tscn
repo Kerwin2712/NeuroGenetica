@@ -1,7 +1,7 @@
 [gd_scene load_steps=4 format=3]
 
 [ext_resource type="Script" path="res://scripts/ui/OilSplatterOverlay.gd" id="1_script"]
-[ext_resource type="Texture2D" uid="uid://bat7d522u7dds" path="res://textures/ui/mancha_aceite.png" id="2_texture"]
+[ext_resource type="Texture2D" uid="uid://bat7d522u7dds" path="res://textures/ui/Mancha de Aceite/mancha_aceite.png" id="2_texture"]
 [ext_resource type="ShaderMaterial" path="res://resources/materials/oil_splatter_overlay.tres" id="3_material"]
 
 [node name="OilSplatterOverlay" type="TextureRect"]

@@ -1,0 +1,12 @@
+[gd_resource type="PowerDefinition" format=3 uid="uid://cdlfg4weah2cr"]
+
+[ext_resource type="Texture2D" uid="uid://cdofe4ek3463b" path="res://textures/ui/Iconos de Poderes/oil_trap_icon.png" id="1_m5hjk"]
+[ext_resource type="PackedScene" uid="uid://dluelq0gctm3t" path="res://scenes/Trampas/oil_trap.tscn" id="1_spawn"]
+[ext_resource type="PackedScene" path="res://scenes/Poderes/Bidon/oil_pickup_visual.tscn" id="2_pickup"]
+
+[resource]
+power_id = &"oil_trap"
+display_name = "Trampa de aceite"
+pickup_model_scene = ExtResource("2_pickup")
+hud_icon = ExtResource("1_m5hjk")
+spawn_scene = ExtResource("1_spawn")

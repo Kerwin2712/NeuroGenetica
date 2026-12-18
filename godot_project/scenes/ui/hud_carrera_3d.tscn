@@ -1,6 +1,7 @@
 [gd_scene load_steps=6 format=3]
 
 [ext_resource type="Script" path="res://scripts/ui/HudCarrera3D.gd" id="1_hud"]
+[ext_resource type="PackedScene" path="res://scenes/ui/power_slots_hud.tscn" id="2_power_slots"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_hud_carrera"]
 content_margin_left = 6.0
@@ -254,3 +255,5 @@ theme_override_styles/fill = SubResource("StyleBoxFlat_barra_turbo")
 value = 100.0
 show_percentage = true
 mouse_filter = 2
+
+[node name="PowerSlotsHud" parent="." instance=ExtResource("2_power_slots")]
