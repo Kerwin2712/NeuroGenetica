@@ -63,7 +63,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		camera.cycle_camera_mode()
 		camera.is_player_driving = true
 		update_camera_label()
-	elif event is InputEventKey and event.pressed and event.keycode == KEY_R:
+	# [F5] reinicia la escena de pruebas; [R] queda reservado para reaparecer.
+	elif event is InputEventKey and event.pressed and event.keycode == KEY_F5:
 		reset_car()
 
 

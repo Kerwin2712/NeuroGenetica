@@ -47,6 +47,29 @@ var oil_effect_total: float = 0.0        # Duración total aplicada (para el fun
 var oil_controls_inverted: bool = false  # Verdadero mientras el giro está invertido
 var _oil_overlay: CanvasLayer = null     # Overlay de mancha resuelto por grupo
 
+# Reaparición, invulnerabilidad temporal y antivuelco
+@export_group("Reaparición y modo fantasma")
+@export var respawn_enabled: bool = true
+@export_range(0.0, 5.0, 0.05) var respawn_delay: float = 0.75
+@export_range(0.0, 5.0, 0.05) var ghost_duration: float = 1.0
+@export_range(0.0, 1.0, 0.01) var flip_check_dot: float = 0.2
+@export_range(0.1, 5.0, 0.05) var flip_respawn_delay: float = 1.5
+var is_respawning: bool = false
+var is_ghost: bool = false
+var ghost_time_remaining: float = 0.0
+var _respawn_timer: float = 0.0
+var _flipped_time: float = 0.0
+var _respawn_key_was_down: bool = false
+var _last_safe_transform: Transform3D = Transform3D.IDENTITY
+var _has_last_safe_transform: bool = false
+var _ghost_saved_ball_layer: int = 1
+var _ghost_saved_ball_mask: int = 3
+var _ghost_saved_root_layer: int = 1
+var _ghost_saved_root_mask: int = 3
+var _ghost_saved_area_mask: int = 3
+var _ghost_saved_area_monitoring: bool = true
+var _ghost_blink_timer: float = 0.0
+
 
 # Rendimiento y Carrera
 var fitness: float = 0.0
@@ -137,6 +160,8 @@ func _ready():
 	_setup_sensor_debug_mesh()
 	_sync_sensor_rays_enabled()
 	_previous_global_position = global_position
+	_last_safe_transform = global_transform
+	_has_last_safe_transform = true
 
 	update_label(true)
 
@@ -328,6 +353,7 @@ func _physics_process(delta: float):
 	# El aceite se actualiza siempre, antes de los estados congelado/muerto: si
 	# el temporizador se detuviera, la mancha en pantalla quedaría atascada.
 	_update_oil_effect(delta)
+	_update_respawn_state(delta)
 
 	if impact_controller:
 		impact_controller.capture_pre_physics_velocity()
@@ -346,8 +372,12 @@ func _physics_process(delta: float):
 	ball.freeze = false
 
 	if not is_alive:
-		apply_drag(friction * 2.0)
-		sync_with_ball()
+		if is_respawning:
+			ball.linear_velocity = Vector3.ZERO
+			ball.angular_velocity = Vector3.ZERO
+		else:
+			apply_drag(friction * 2.0)
+			sync_with_ball()
 		_detener_audio_motor()
 		return
 
@@ -456,6 +486,10 @@ func _physics_process(delta: float):
 		update_distance_traveled(delta)
 
 	_previous_global_position = global_position
+	if not is_ghost and global_transform.basis.y.normalized().dot(Vector3.UP) > 0.5 \
+			and (track_ref == null or track_ref.is_on_track(global_position)):
+		_last_safe_transform = global_transform
+		_has_last_safe_transform = true
 	# 6. Actualizar métricas de rendimiento (Fitness y Nivel de Entrenamiento)
 	fitness = Track3D.puntuacion_progreso(race_progress) + (health * 1.5) - (total_collisions * 12.0)
 	training_level = clamp(1 + int(fitness / 400.0), 1, 10)
@@ -521,7 +555,7 @@ func apply_oil_effect(duration: float) -> void:
 	La primera vez invierte el giro; si ya estaba activo sólo reinicia el
 	temporizador para no volver a invertir los controles."""
 	var clamped_duration := maxf(duration, 0.0)
-	if clamped_duration <= 0.0:
+	if not is_alive or is_ghost or clamped_duration <= 0.0:
 		return
 	oil_controls_inverted = true
 	oil_effect_remaining = clamped_duration
@@ -668,7 +702,7 @@ func _on_collision_area_body_entered(body: Node3D):
 	register_body_impact(body)
 
 func register_body_impact(body: Node3D):
-	if body == ball:
+	if body == ball or not is_alive or is_ghost:
 		return
 
 	# Los obstaculos con perfil de interaccion (barreras, otros vehiculos) los
@@ -718,7 +752,7 @@ func _has_interaction_profile(body: Node) -> bool:
 	return body.has_meta("vehicle_interaction_profile")
 
 func take_damage(amount: float):
-	if not is_alive:
+	if not is_alive or is_ghost:
 		return
 
 	health = max(0.0, health - amount)
@@ -727,9 +761,16 @@ func take_damage(amount: float):
 		die()
 
 func die():
+	if not is_alive:
+		return
+	if is_ghost:
+		_exit_ghost()
 	is_alive = false
 	health = 0.0
 	speed = 0.0
+	velocity = Vector3.ZERO
+	ball.linear_velocity = Vector3.ZERO
+	ball.angular_velocity = Vector3.ZERO
 	turbo_active = false
 	_detener_audio_motor()
 	_sync_sensor_rays_enabled()
@@ -745,9 +786,220 @@ func die():
 		sensor_debug_instance.visible = false
 	if fallback_chassis_material:
 		fallback_chassis_material.albedo_color = Color(0.18, 0.18, 0.18)
+	_flipped_time = 0.0
+	if respawn_enabled:
+		is_respawning = true
+		_respawn_timer = maxf(respawn_delay, 0.0)
+	else:
+		is_respawning = false
+		_respawn_timer = 0.0
 	update_label(true)
 
+
+# -------------------------------------------------------------
+# Reaparición, invulnerabilidad temporal y antivuelco
+# -------------------------------------------------------------
+
+## Solicita manualmente la reaparición del vehículo (tecla R/P o llamada directa).
+## La reaparición manual NO regenera la salud: sólo reubica al vehículo y activa
+## el modo fantasma, para que no se pueda usar como cura gratuita.
+func request_respawn() -> void:
+	if not is_alive or is_respawning or is_frozen or is_ghost or race_finished:
+		return
+	_respawn_now(false)
+
+
+func _update_respawn_state(delta: float) -> void:
+	if is_frozen:
+		return
+
+	if not is_alive:
+		if is_respawning:
+			_respawn_timer -= delta
+			if _respawn_timer <= 0.0:
+				_respawn_now(true)
+		return
+
+	if is_ghost:
+		ghost_time_remaining = maxf(0.0, ghost_time_remaining - delta)
+		_update_ghost_visual(delta)
+		if ghost_time_remaining <= 0.0:
+			_exit_ghost()
+
+	if is_player:
+		var profile_slot := manual_control_slot if manual_control_slot >= 0 else LocalPlayerControls3D.PlayerSlot.JUGADOR_1
+		var respawn_pressed := LocalPlayerControls3D.is_respawn_pressed(profile_slot)
+		if respawn_pressed and not _respawn_key_was_down and not is_ghost:
+			request_respawn()
+		_respawn_key_was_down = respawn_pressed
+	else:
+		_respawn_key_was_down = false
+
+	if not is_alive or is_ghost:
+		return
+
+	var upright_dot := global_transform.basis.y.normalized().dot(Vector3.UP)
+	if upright_dot < flip_check_dot:
+		_flipped_time += delta
+		if _flipped_time >= flip_respawn_delay:
+			_flipped_time = 0.0
+			_respawn_now(true)
+	else:
+		_flipped_time = 0.0
+
+
+## `restore_health` es true para reapariciones automáticas (salud agotada o
+## vuelco prolongado) y false para la reaparición manual.
+func _respawn_now(restore_health: bool = true) -> void:
+	if is_frozen:
+		return
+	var spawn_transform := _get_respawn_transform()
+	_apply_respawn_transform(spawn_transform)
+	is_respawning = false
+	_respawn_timer = 0.0
+	is_alive = true
+	if restore_health:
+		health = max_health
+	speed = 0.0
+	velocity = Vector3.ZERO
+	turbo_active = false
+	speed_modifiers.clear()
+	effective_max_speed = 0.0
+	clear_oil_effect()
+	_flipped_time = 0.0
+	_last_safe_transform = spawn_transform
+	_has_last_safe_transform = true
+	if impact_controller and impact_controller.has_method("reset_controller"):
+		impact_controller.reset_controller()
+	if smoke_particles:
+		smoke_particles.emitting = false
+	if is_instance_valid(sports_car):
+		sports_car.rotation.z = 0.0
+	if fallback_chassis_material:
+		fallback_chassis_material.albedo_color = car_color
+	if sensor_debug_instance:
+		sensor_debug_instance.visible = debug_show_rays
+	if is_instance_valid(ground_ray):
+		ground_ray.enabled = true
+	_sync_sensor_rays_enabled()
+	_enter_ghost()
+	_label_update_timer = 0.0
+	update_label(true)
+
+
+func _get_respawn_transform() -> Transform3D:
+	var parent := get_parent()
+	if parent != null and parent.has_method("get_respawn_transform"):
+		var candidate = parent.call("get_respawn_transform", self)
+		if candidate is Transform3D:
+			return candidate
+	if _has_last_safe_transform:
+		return _last_safe_transform
+	var fallback := global_transform
+	var forward := -fallback.basis.z
+	forward.y = 0.0
+	if forward.length_squared() < 0.000001:
+		forward = Vector3.FORWARD
+	forward = forward.normalized()
+	var z_axis := -forward
+	var x_axis := Vector3.UP.cross(z_axis)
+	if x_axis.length_squared() < 0.000001:
+		x_axis = Vector3.RIGHT
+	fallback.basis = Basis(x_axis.normalized(), Vector3.UP, z_axis)
+	fallback.origin.y = 0.0
+	return fallback
+
+
+func _apply_respawn_transform(spawn_transform: Transform3D) -> void:
+	var grounded_transform := spawn_transform
+	grounded_transform.origin.y = 0.0
+	global_transform = grounded_transform
+	ball.freeze = false
+	ball.global_transform = grounded_transform
+	var sphere_shape := ball_collision.shape as SphereShape3D
+	if sphere_shape != null:
+		_locked_ball_y = sphere_shape.radius - ball_collision.position.y
+	ball.global_position.y = _locked_ball_y
+	sphere_offset = grounded_transform.origin - ball.global_position
+	ball.linear_velocity = Vector3.ZERO
+	ball.angular_velocity = Vector3.ZERO
+	ball.sleeping = false
+	reset_physics_interpolation()
+	ball.reset_physics_interpolation()
+	_previous_global_position = grounded_transform.origin
+
+
+func _enter_ghost() -> void:
+	if not is_ghost:
+		_ghost_saved_ball_layer = ball.collision_layer
+		_ghost_saved_ball_mask = ball.collision_mask
+		_ghost_saved_root_layer = collision_layer
+		_ghost_saved_root_mask = collision_mask
+		if is_instance_valid(collision_area):
+			_ghost_saved_area_mask = collision_area.collision_mask
+			_ghost_saved_area_monitoring = collision_area.monitoring
+	is_ghost = true
+	ghost_time_remaining = maxf(ghost_duration, 0.0)
+	ball.collision_layer = 0
+	ball.collision_mask = _ghost_saved_ball_mask & 2
+	collision_layer = 0
+	collision_mask = _ghost_saved_root_mask & 2
+	if is_instance_valid(collision_area):
+		collision_area.collision_mask = 0
+		collision_area.monitoring = false
+	_ghost_blink_timer = 0.0
+	_apply_ghost_visual(0.25)
+	if ghost_time_remaining <= 0.0:
+		_exit_ghost()
+
+
+func _exit_ghost() -> void:
+	if not is_ghost:
+		return
+	is_ghost = false
+	ghost_time_remaining = 0.0
+	if is_instance_valid(ball):
+		ball.collision_layer = _ghost_saved_ball_layer
+		ball.collision_mask = _ghost_saved_ball_mask
+	collision_layer = _ghost_saved_root_layer
+	collision_mask = _ghost_saved_root_mask
+	if is_instance_valid(collision_area):
+		collision_area.collision_mask = _ghost_saved_area_mask
+		collision_area.monitoring = _ghost_saved_area_monitoring
+	_apply_ghost_visual(0.0)
+	update_label(true)
+
+
+func _update_ghost_visual(delta: float) -> void:
+	# Parpadeo sutil y continuo mientras dura la invulnerabilidad temporal.
+	_ghost_blink_timer += delta
+	var blink_on := fmod(_ghost_blink_timer, 0.18) < 0.09
+	_apply_ghost_visual(0.25 if blink_on else 0.70)
+
+
+func _apply_ghost_visual(transparency: float) -> void:
+	if is_instance_valid(sports_car):
+		_apply_ghost_transparency(sports_car, transparency)
+
+
+func _apply_ghost_transparency(node: Node, transparency: float) -> void:
+	if node is GeometryInstance3D:
+		(node as GeometryInstance3D).transparency = transparency
+	for child in node.get_children():
+		_apply_ghost_transparency(child, transparency)
+
+
 func reset_car(spawn_transform: Transform3D):
+	if is_ghost:
+		_exit_ghost()
+	is_ghost = false
+	is_respawning = false
+	ghost_time_remaining = 0.0
+	_respawn_timer = 0.0
+	_flipped_time = 0.0
+	_respawn_key_was_down = false
+	if is_instance_valid(sports_car):
+		_apply_ghost_visual(0.0)
 	var grounded_transform = spawn_transform
 	grounded_transform.origin.y = 0.0
 	global_transform = grounded_transform
@@ -780,6 +1032,8 @@ func reset_car(spawn_transform: Transform3D):
 	finish_time = -1.0
 	_previous_global_position = grounded_transform.origin
 	_max_race_progress = 0.0
+	_last_safe_transform = grounded_transform
+	_has_last_safe_transform = true
 	total_collisions = 0
 	speed_modifiers.clear()
 	effective_max_speed = 0.0

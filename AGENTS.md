@@ -51,7 +51,7 @@ godot --headless --path godot_project --script tests/smoke_flow.gd
 godot --headless --path godot_project --script tests/smoke_highway.gd
 ```
 
-Archivos de prueba: `smoke_flow.gd`, `smoke_menu_ui.gd`, `smoke_race_lifecycle.gd`, `smoke_highway.gd`, `test_speed_reducer.gd`, `test_turbo_obstacle.gd`, `test_oil_trap.gd`, `test_oil_trap_vehicle_body.gd`, `test_vehicle_body_turbo.gd`, `test_efecto_visual_turbo.gd`, `test_vehicle_body_ai.gd`, `test_audio_vehiculos.gd`, `test_race_positions.gd`, `test_color_personalizacion.gd`. Requieren `godot_project/bin/*.dll` recién compilado; sin él GDScript falla con `Could not find type "GodotBrain"`.
+Archivos de prueba: `smoke_flow.gd`, `smoke_menu_ui.gd`, `smoke_race_lifecycle.gd`, `smoke_highway.gd`, `test_speed_reducer.gd`, `test_turbo_obstacle.gd`, `test_oil_trap.gd`, `test_oil_trap_vehicle_body.gd`, `test_vehicle_body_turbo.gd`, `test_efecto_visual_turbo.gd`, `test_vehicle_body_ai.gd`, `test_audio_vehiculos.gd`, `test_race_positions.gd`, `test_color_personalizacion.gd`, `test_respawn_system.gd`. Requieren `godot_project/bin/*.dll` recién compilado; sin él GDScript falla con `Could not find type "GodotBrain"`.
 
 Los tests que simulan controles del jugador deben enviar **teclas físicas** (`InputEventKey` con `physical_keycode` + `Input.flush_buffered_events()`), no acciones `ui_*`: `LocalPlayerControls3D` lee `Input.is_physical_key_pressed` (A/D/W/S). Ignorar el flush deja la entrada acumulada y el vehículo no reacciona en headless.
 
@@ -176,6 +176,17 @@ El motor incluye un **turbo consumible** que se restablece al 100 % al inicio 
   - En `OilOverlay`: `max_alpha` (0.5), `fade_out_time` (0.6 s) y `smudge_color` (tinte de la mancha).
 - Instanciado de ejemplo en `scenes/TestWorld3D.tscn` como nodo `OilTrapTest` (posición (-8.5, 0, -5.76)) con `consume_on_trigger = false` para poder repetir la prueba manual sin reiniciar la escena.
 - Test headless: `tests/test_oil_trap.gd` (marcador `OIL_TRAP_RESULT=`), que valida propiedades, doble activación, efecto en `Car3D`/IA y mancha en pantalla, y `tests/test_oil_trap_vehicle_body.gd` (marcador `OIL_TRAP_VEHICLE_BODY_RESULT=`), que comprueba la detección **real** por `Area3D` con `VehicleBody3D`: máscara de la capa de vehículos, geometría del cilindro, `body_entered` sin llamadas manuales, liberación del charco consumible, que el charco no frena al coche y que un cuerpo ajeno de la capa 1 no lo consume.
+
+## Reaparición, antivuelco y modo fantasma
+
+- La lógica vive en los vehículos: `RaceVehicle3D` (`scenes/vehicle_body_3d.gd`) y `Car3D` (`scripts/Car3D.gd`) exponen `respawn_enabled` (true), `respawn_delay` (0.75 s), `ghost_duration` (1.0 s), `flip_check_dot` (0.2) y `flip_respawn_delay` (1.5 s).
+- **Respawn automático**: al agotar la salud (`die()` mantiene `is_alive=false`/`health=0` y marca `is_respawning=true`); al cumplirse `respawn_delay` se reubica, restaura salud al 100 %, velocidades a cero, limpia aceite/modificadores/impactos y activa el modo fantasma. Si el vehículo permanece volcado (`basis.y.dot(Vector3.UP) < flip_check_dot`) más de `flip_respawn_delay`, también reaparece (restaurando salud).
+- **Respawn manual**: `R` (Jugador 1, ignorando `Shift+R`) y `P` (Jugador 2) mediante `LocalPlayerControls3D.is_respawn_pressed(slot)`, con detección de flanco. **No regenera la salud**: conserva el porcentaje actual y sólo reubica + activa el fantasma, para no explotar la mecánica como cura gratuita. Para liberar esas teclas: Copa fuerza resultados con `F6`; Copa y Autopista reintentan con `F5` o `Shift+R`; `TestWorld3D` reinicia con `F5`.
+- **Modo fantasma (1 s)**: `is_ghost=true`, desactiva la capa de colisión 1 (otros vehículos/áreas dejan de detectarlo) y limita la máscara a la capa 2 (suelo/pista), aplica un parpadeo visible de transparencia en el visual (alterna `0.25`/`0.70` cada `0.09 s`) y es invulnerable a daño, aceite e impactos. Al expirar restaura capas, máscara y transparencia originales.
+- **Posicionamiento externo mínimo**: solo los gestores calculan la posición segura mediante `get_respawn_transform(car)` — `SimulationManager3D` usa el último checkpoint/tangente (`5 m` detrás, frente en `+Z` para `RaceVehicle3D` y `-Z` para `Car3D`); `HighwayManager3D` usa `LANE_CENTERS` y `z + 10 m` evitando obstáculos/vehículos cercanos. Sin gestor (TestWorld/tests) se usa el último transform seguro o uno de respaldo.
+- El respawn no reinicia vueltas, progreso (`race_progress`), distancia ni cronómetro. `reset_car()` sí cancela respawn/fantasma y restablece todo.
+- Las condiciones de fin de Copa y Autopista consideran activo a un vehículo con `is_alive or is_respawning`, para que la muerte temporal no termine la partida. Con `respawn_enabled=false`, `die()` sí finaliza la partida.
+- Test headless: `tests/test_respawn_system.gd` (marcador `RESPAWN_SYSTEM_RESULT=`), y `smoke_highway.gd` verifica que la muerte temporal no termina la Autopista y que reaparece con fantasma.
 
 ## Audio y SFX
 

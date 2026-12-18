@@ -151,6 +151,12 @@ theme_override_font_sizes/font_size = 10
 text = "[Shift]: Turbo"
 mouse_filter = 2
 
+[node name="ReaparecerLabel" type="Label" parent="PanelAtajos/ContenidoAtajos/PanelExpandido/Atajos"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 10
+text = "[R / P]: Reaparecer (J1/J2)"
+mouse_filter = 2
+
 [node name="EspectadorLabel" type="Label" parent="PanelAtajos/ContenidoAtajos/PanelExpandido/Atajos"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 10
