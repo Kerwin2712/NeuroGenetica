@@ -138,6 +138,31 @@ func actualizar_huds(vueltas_totales: int, nombre_equipo: String, clasificacion:
 			)
 
 
+## Actualiza los HUD de la Autopista 2P con vidas, eliminación y clasificación.
+func actualizar_huds_autopista(
+	nivel: int,
+	nombre_equipo: String,
+	clasificacion: Array[String],
+	vidas: Array[int],
+	eliminados: Array[bool]
+) -> void:
+	if not enabled:
+		return
+	for i in range(mini(_huds.size(), _cars.size())):
+		if not is_instance_valid(_huds[i]) or not is_instance_valid(_cars[i]):
+			continue
+		var vidas_jugador: int = vidas[i] if i < vidas.size() else 0
+		var eliminado: bool = eliminados[i] if i < eliminados.size() else false
+		_huds[i].actualizar_autopista(
+			_cars[i] as RaceVehicle3D,
+			vidas_jugador,
+			eliminado,
+			nivel,
+			nombre_equipo,
+			clasificacion
+		)
+
+
 func alternar_leyendas() -> void:
 	for hud in _huds:
 		if is_instance_valid(hud):

@@ -13,6 +13,7 @@ const FILAS_POR_COLUMNA: int = 5
 @onready var columna_izquierda: VBoxContainer = $PanelClasificacion/Contenido/Columnas/ColumnaIzquierda
 @onready var columna_derecha: VBoxContainer = $PanelClasificacion/Contenido/Columnas/ColumnaDerecha
 @onready var etiqueta_velocidad: Label = $PanelEstado/Contenido/VelocidadLabel
+@onready var etiqueta_vidas: Label = $PanelEstado/Contenido/VidasLabel
 @onready var etiqueta_energia: Label = $PanelEstado/Contenido/EnergiaLabel
 @onready var barra_energia: ProgressBar = $PanelEstado/Contenido/EnergiaBar
 @onready var etiqueta_turbo: Label = $PanelEstado/Contenido/TurboLabel
@@ -54,6 +55,48 @@ func actualizar_datos(
 	etiqueta_turbo.text = "Turbo:"
 	etiqueta_turbo.modulate = Color(0.35, 0.85, 1.0) if auto.turbo_active else Color.WHITE
 	_actualizar_clasificacion(clasificacion)
+
+
+## Datos específicos de la Autopista 2P: vidas, nivel y tráfico IA en lugar de
+## vueltas y rival de Copa.
+func actualizar_autopista(
+	auto: RaceVehicle3D,
+	vidas: int,
+	eliminado: bool,
+	nivel: int,
+	nombre_equipo: String,
+	clasificacion: Array[String]
+) -> void:
+	if not is_instance_valid(auto):
+		return
+
+	etiqueta_equipo.text = "Autopista · Nivel %d" % nivel
+	etiqueta_vueltas.text = "🤖 %s" % nombre_equipo
+	etiqueta_velocidad.text = "Velocidad: %.0f km/h" % absf(auto.speed * 3.6)
+	etiqueta_energia.text = "Vida/Resistencia:"
+	barra_energia.value = auto.health
+	barra_turbo.value = auto.turbo
+	etiqueta_turbo.text = "Turbo:"
+	etiqueta_turbo.modulate = Color(0.35, 0.85, 1.0) if auto.turbo_active else Color.WHITE
+	_actualizar_vidas(vidas, eliminado)
+	_actualizar_clasificacion(clasificacion)
+
+
+func _actualizar_vidas(vidas: int, eliminado: bool) -> void:
+	if not is_instance_valid(etiqueta_vidas):
+		return
+	etiqueta_vidas.visible = true
+	if eliminado:
+		etiqueta_vidas.text = "💀 ELIMINADO"
+		etiqueta_vidas.modulate = Color(1.0, 0.35, 0.3)
+		return
+	var corazones := ""
+	for _i in range(maxi(vidas, 0)):
+		corazones += "❤️"
+	if corazones.is_empty():
+		corazones = "—"
+	etiqueta_vidas.text = "Vidas: %s (%d)" % [corazones, vidas]
+	etiqueta_vidas.modulate = Color(1.0, 0.55, 0.65) if vidas <= 1 else Color.WHITE
 
 
 func alternar_leyenda() -> void:

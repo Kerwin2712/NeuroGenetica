@@ -84,6 +84,9 @@ var oil_controls_inverted: bool = false
 @export_group("Reaparición y modo fantasma")
 ## Al agotar la salud o volcar, el vehículo reaparece automáticamente en pista.
 @export var respawn_enabled: bool = true
+## Permite la reaparición manual con R/P. La Autopista 2P lo desactiva porque
+## las vidas y la reaparición automática sustituyen esa mecánica.
+@export var manual_respawn_enabled: bool = true
 ## Tiempo que permanece destruido antes de reaparecer tras agotar la salud.
 @export_range(0.0, 5.0, 0.05) var respawn_delay: float = 0.75
 ## Duración del modo fantasma/invulnerabilidad tras reaparecer.
@@ -889,7 +892,7 @@ func _update_respawn_state(delta: float) -> void:
 		if ghost_time_remaining <= 0.0:
 			_exit_ghost()
 
-	if is_player:
+	if is_player and manual_respawn_enabled:
 		var profile_slot := manual_control_slot if manual_control_slot >= 0 else LocalPlayerControls3D.PlayerSlot.JUGADOR_1
 		var respawn_pressed := LocalPlayerControls3D.is_respawn_pressed(profile_slot)
 		if respawn_pressed and not _respawn_key_was_down and not is_ghost:
@@ -914,9 +917,27 @@ func _update_respawn_state(delta: float) -> void:
 ## `restore_health` es true para reapariciones automáticas (salud agotada o
 ## vuelco prolongado) y false para la reaparición manual.
 func _respawn_now(restore_health: bool = true) -> void:
+	_respawn_at(_get_respawn_transform(), restore_health, -1.0)
+
+
+## Reaparición gestionada por el modo Autopista (pérdida de vida por salud o
+## distancia): reubica en una posición segura, restaura salud y aplica el
+## modo fantasma durante `ghost_seconds`.
+func respawn_for_life(spawn_transform: Transform3D, ghost_seconds: float = 3.0) -> void:
+	_respawn_at(spawn_transform, true, ghost_seconds)
+
+
+## Cancela una reaparición pendiente (usado al eliminar definitivamente a un
+## jugador sin vidas).
+func cancel_respawn() -> void:
+	is_respawning = false
+	_respawn_timer = 0.0
+	_flipped_time = 0.0
+
+
+func _respawn_at(spawn_transform: Transform3D, restore_health: bool, ghost_seconds: float) -> void:
 	if is_frozen:
 		return
-	var spawn_transform := _get_respawn_transform()
 	_apply_respawn_transform(spawn_transform)
 	is_respawning = false
 	_respawn_timer = 0.0
@@ -934,7 +955,7 @@ func _respawn_now(restore_health: bool = true) -> void:
 	_last_safe_transform = spawn_transform
 	_has_last_safe_transform = true
 	_sync_sensor_rays_enabled()
-	_enter_ghost()
+	_enter_ghost(ghost_seconds)
 	update_label(true)
 
 
@@ -973,12 +994,14 @@ func _apply_respawn_transform(spawn_transform: Transform3D) -> void:
 	_previous_global_position = spawn_transform.origin
 
 
-func _enter_ghost() -> void:
+func _enter_ghost(duration_override: float = -1.0) -> void:
 	if not is_ghost:
 		_ghost_saved_collision_layer = collision_layer
 		_ghost_saved_collision_mask = collision_mask
 	is_ghost = true
-	ghost_time_remaining = maxf(ghost_duration, 0.0)
+	ghost_time_remaining = (
+		duration_override if duration_override >= 0.0 else maxf(ghost_duration, 0.0)
+	)
 	# Capa 0: otros vehículos y áreas de obstáculos dejan de detectar al coche.
 	# Máscara limitada a la capa 2 (pista/suelo) para no atravesar el asfalto.
 	collision_layer = 0

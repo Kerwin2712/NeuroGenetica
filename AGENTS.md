@@ -51,7 +51,7 @@ godot --headless --path godot_project --script tests/smoke_flow.gd
 godot --headless --path godot_project --script tests/smoke_highway.gd
 ```
 
-Archivos de prueba: `smoke_flow.gd`, `smoke_menu_ui.gd`, `smoke_race_lifecycle.gd`, `smoke_highway.gd`, `test_speed_reducer.gd`, `test_turbo_obstacle.gd`, `test_oil_trap.gd`, `test_oil_trap_vehicle_body.gd`, `test_vehicle_body_turbo.gd`, `test_efecto_visual_turbo.gd`, `test_vehicle_body_ai.gd`, `test_audio_vehiculos.gd`, `test_race_positions.gd`, `test_color_personalizacion.gd`, `test_respawn_system.gd`. Requieren `godot_project/bin/*.dll` recién compilado; sin él GDScript falla con `Could not find type "GodotBrain"`.
+Archivos de prueba: `smoke_flow.gd`, `smoke_menu_ui.gd`, `smoke_race_lifecycle.gd`, `smoke_highway.gd`, `test_speed_reducer.gd`, `test_turbo_obstacle.gd`, `test_oil_trap.gd`, `test_oil_trap_vehicle_body.gd`, `test_vehicle_body_turbo.gd`, `test_efecto_visual_turbo.gd`, `test_vehicle_body_ai.gd`, `test_audio_vehiculos.gd`, `test_race_positions.gd`, `test_color_personalizacion.gd`, `test_respawn_system.gd`, `test_vidas_autopista_2p.gd`. Requieren `godot_project/bin/*.dll` recién compilado; sin él GDScript falla con `Could not find type "GodotBrain"`.
 
 Los tests que simulan controles del jugador deben enviar **teclas físicas** (`InputEventKey` con `physical_keycode` + `Input.flush_buffered_events()`), no acciones `ui_*`: `LocalPlayerControls3D` lee `Input.is_physical_key_pressed` (A/D/W/S). Ignorar el flush deja la entrada acumulada y el vehículo no reacciona en headless.
 
@@ -66,7 +66,7 @@ Los tests que simulan controles del jugador deben enviar **teclas físicas** (`I
 
 - **Copa**: jugador humano vs 9 IAs, puntos por ronda, evolución entre rondas con MaxHeap elitista.
 - **Espectador**: 10 IAs, cámara libre isométrica.
-- **Autopista (endless)**: 4 carriles infinitos, 6 segmentos reciclables, obstáculos (reductores/barreras), 6 autos IA con `GodotBrain`, velocidad y densidad progresivas, fin al morir jugador (HP=0).
+- **Autopista (endless)**: 4 carriles infinitos, 6 segmentos reciclables, obstáculos (reductores/barreras), 6 autos IA con `GodotBrain`, velocidad y densidad progresivas, fin al morir jugador (HP=0). En 2P (pantalla dividida) cada humano tiene 3 vidas, pierde una al quedarse sin salud o al alejarse más de 100 m del rival, reaparece detrás del líder con 3 s de modo fantasma y gana automáticamente cuando el otro queda eliminado.
 
 ## Personalización de color
 
@@ -179,14 +179,24 @@ El motor incluye un **turbo consumible** que se restablece al 100 % al inicio 
 
 ## Reaparición, antivuelco y modo fantasma
 
-- La lógica vive en los vehículos: `RaceVehicle3D` (`scenes/vehicle_body_3d.gd`) y `Car3D` (`scripts/Car3D.gd`) exponen `respawn_enabled` (true), `respawn_delay` (0.75 s), `ghost_duration` (1.0 s), `flip_check_dot` (0.2) y `flip_respawn_delay` (1.5 s).
+- La lógica vive en los vehículos: `RaceVehicle3D` (`scenes/vehicle_body_3d.gd`) y `Car3D` (`scripts/Car3D.gd`) exponen `respawn_enabled` (true), `manual_respawn_enabled` (true), `respawn_delay` (0.75 s), `ghost_duration` (1.0 s), `flip_check_dot` (0.2) y `flip_respawn_delay` (1.5 s).
 - **Respawn automático**: al agotar la salud (`die()` mantiene `is_alive=false`/`health=0` y marca `is_respawning=true`); al cumplirse `respawn_delay` se reubica, restaura salud al 100 %, velocidades a cero, limpia aceite/modificadores/impactos y activa el modo fantasma. Si el vehículo permanece volcado (`basis.y.dot(Vector3.UP) < flip_check_dot`) más de `flip_respawn_delay`, también reaparece (restaurando salud).
-- **Respawn manual**: `R` (Jugador 1, ignorando `Shift+R`) y `P` (Jugador 2) mediante `LocalPlayerControls3D.is_respawn_pressed(slot)`, con detección de flanco. **No regenera la salud**: conserva el porcentaje actual y sólo reubica + activa el fantasma, para no explotar la mecánica como cura gratuita. Para liberar esas teclas: Copa fuerza resultados con `F6`; Copa y Autopista reintentan con `F5` o `Shift+R`; `TestWorld3D` reinicia con `F5`.
-- **Modo fantasma (1 s)**: `is_ghost=true`, desactiva la capa de colisión 1 (otros vehículos/áreas dejan de detectarlo) y limita la máscara a la capa 2 (suelo/pista), aplica un parpadeo visible de transparencia en el visual (alterna `0.25`/`0.70` cada `0.09 s`) y es invulnerable a daño, aceite e impactos. Al expirar restaura capas, máscara y transparencia originales.
+- **Respawn manual**: `R` (Jugador 1, ignorando `Shift+R`) y `P` (Jugador 2) mediante `LocalPlayerControls3D.is_respawn_pressed(slot)`, con detección de flanco. **No regenera la salud**: conserva el porcentaje actual y sólo reubica + activa el fantasma, para no explotar la mecánica como cura gratuita. Para liberar esas teclas: Copa fuerza resultados con `F6`; Copa y Autopista reintentan con `F5` o `Shift+R`; `TestWorld3D` reinicia con `F5`. En **Autopista 2P** el respawn manual queda desactivado (`manual_respawn_enabled=false`) porque lo sustituye el sistema de vidas.
+- **Modo fantasma (1 s; 3 s en Autopista 2P)**: `is_ghost=true`, desactiva la capa de colisión 1 (otros vehículos/áreas dejan de detectarlo) y limita la máscara a la capa 2 (suelo/pista), aplica un parpadeo visible de transparencia en el visual (alterna `0.25`/`0.70` cada `0.09 s`) y es invulnerable a daño, aceite e impactos. Al expirar restaura capas, máscara y transparencia originales. `RaceVehicle3D.respawn_for_life(transform, segundos)` permite al gestor de Autopista fijar la duración exacta.
 - **Posicionamiento externo mínimo**: solo los gestores calculan la posición segura mediante `get_respawn_transform(car)` — `SimulationManager3D` usa el último checkpoint/tangente (`5 m` detrás, frente en `+Z` para `RaceVehicle3D` y `-Z` para `Car3D`); `HighwayManager3D` usa `LANE_CENTERS` y `z + 10 m` evitando obstáculos/vehículos cercanos. Sin gestor (TestWorld/tests) se usa el último transform seguro o uno de respaldo.
 - El respawn no reinicia vueltas, progreso (`race_progress`), distancia ni cronómetro. `reset_car()` sí cancela respawn/fantasma y restablece todo.
 - Las condiciones de fin de Copa y Autopista consideran activo a un vehículo con `is_alive or is_respawning`, para que la muerte temporal no termine la partida. Con `respawn_enabled=false`, `die()` sí finaliza la partida.
 - Test headless: `tests/test_respawn_system.gd` (marcador `RESPAWN_SYSTEM_RESULT=`), y `smoke_highway.gd` verifica que la muerte temporal no termina la Autopista y que reaparece con fantasma.
+
+### Vidas en Autopista 2P (pantalla dividida)
+
+- `HighwayManager3D` mantiene `vidas_jugador` (`[3, 3]`), `jugadores_eliminados`, `_esperando_reaparicion`, `_temporizador_reaparicion` y `_ganador_2p`. En 2P configura los vehículos humanos con `respawn_enabled=false`, `manual_respawn_enabled=false` y `ghost_duration=3.0`.
+- **Pérdida de vida**: al morir (`is_alive=false`, con `respawn_enabled=false`) o cuando la diferencia de Z entre ambos jugadores activos supera `DISTANCIA_CRITICA_2P` (100 m; avance hacia -Z, pierde el que tiene mayor Z). Cada pérdida descuenta 1 vida y, si quedan vidas, programa la reaparición tras `RETRASO_REAPARICION_2P` (0.8 s).
+- **Reaparición**: `respawn_for_life(transform, 3.0)` restaura salud, limpia modificadores y activa el fantasma de 3 s. La posición se calcula en `_get_respawn_life_transform(slot)`: `DISTANCIA_REAPARICION_LIDER_2P` (18 m) detrás del rival en el carril libre más cercano; si el rival no está activo, usa la propia posición + 10 m. El coche entra con velocidad hacia -Z.
+- **Eliminación y victoria**: con 0 vidas el jugador queda `eliminado`, inmóvil y sin reaparición; la partida termina de inmediato, el otro jugador gana (`_ganador_2p = otro`) y se muestra el panel de resultados 2P (`split_screen.presentar_resultados`, sin botón de siguiente ronda, con reintentar/menú).
+- **HUD 2P**: en pantalla dividida se oculta el HUD individual (`hud_principal`) y `SplitScreenManager3D.actualizar_huds_autopista(...)` actualiza cada `HudCarrera3D` con `actualizar_autopista(...)`: `VidasLabel` muestra `❤️` y vidas restantes, o `💀 ELIMINADO`; la clasificación en vivo incluye distancia/estado. Los avisos de pérdida de vida y el ganador se muestran en el banner global 2P.
+- Al reintentar (`_start_countdown`) se restauran 3 vidas por jugador, se limpian eliminados/ganador y se oculta el panel de resultados.
+- Test headless: `tests/test_vidas_autopista_2p.gd` (marcador `VIDAS_AUTOPISTA_2P_RESULT=`).
 
 ## Audio y SFX
 
