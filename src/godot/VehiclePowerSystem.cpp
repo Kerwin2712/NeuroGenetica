@@ -1,7 +1,6 @@
 #include "VehiclePowerSystem.hpp"
 #include "PowerRegistry.hpp"
 
-#include <godot_cpp/classes/input.hpp>
 #include <godot_cpp/classes/input_event_key.hpp>
 #include <godot_cpp/classes/node3d.hpp>
 #include <godot_cpp/classes/resource_loader.hpp>
@@ -28,7 +27,7 @@ VehiclePowerSystem::VehiclePowerSystem() {
 
 void VehiclePowerSystem::_notification(int p_what) {
     if (p_what == NOTIFICATION_READY) {
-        set_process_unhandled_input(true);
+        set_process_input(true);
     }
 }
 
@@ -68,9 +67,13 @@ bool VehiclePowerSystem::try_use_power() {
     if (def.is_null()) {
         return false;
     }
-    Node3D *vehicle = Object::cast_to<Node3D>(get_owner());
+    Node3D *vehicle = Object::cast_to<Node3D>(get_parent());
     if (vehicle == nullptr) {
-        vehicle = Object::cast_to<Node3D>(get_parent());
+        vehicle = Object::cast_to<Node3D>(get_owner());
+    }
+    if (vehicle == nullptr) {
+        ERR_PRINT("VehiclePowerSystem: no se pudo resolver el vehículo propietario del inventario.");
+        return false;
     }
     if (!PowerRegistry::execute_power(vehicle, def)) {
         return false;
@@ -121,24 +124,28 @@ void VehiclePowerSystem::clear_powers() {
     emit_signal("powers_changed");
 }
 
-void VehiclePowerSystem::_unhandled_input(InputEvent *p_event) {
-    InputEventKey *key_event = Object::cast_to<InputEventKey>(p_event);
+void VehiclePowerSystem::_input(const Ref<InputEvent> &p_event) {
+    InputEventKey *key_event = Object::cast_to<InputEventKey>(p_event.ptr());
     if (key_event == nullptr || !key_event->is_pressed() || key_event->is_echo()) {
         return;
     }
 
-    Node *owner = get_owner();
-    if (owner == nullptr) {
-        owner = get_parent();
+    Node *vehicle = get_parent();
+    if (vehicle == nullptr || !vehicle->has_method("try_use_power")) {
+        vehicle = get_owner();
     }
-    if (owner == nullptr) {
+    if (vehicle == nullptr) {
         return;
     }
 
-    const Variant slot_value = owner->get("manual_control_slot");
-    int slot = slot_value.get_type() == Variant::INT ? (int)slot_value : 0;
-    const Key key = (Key)key_event->get_keycode();
-    if ((slot == 0 && key == KEY_E) || (slot == 1 && key == KEY_K)) {
+    const Variant slot_value = vehicle->get("manual_control_slot");
+    if (slot_value.get_type() != Variant::INT) {
+        return;
+    }
+
+    const int slot = (int)slot_value;
+    if ((slot == 0 && p_event->is_action_pressed(StringName("usar_poder_j1"))) ||
+        (slot == 1 && p_event->is_action_pressed(StringName("usar_poder_j2")))) {
         try_use_power();
     }
 }
