@@ -3,8 +3,7 @@
 #include "PowerDefinition.hpp"
 #include <godot_cpp/classes/area3d.hpp>
 #include <godot_cpp/classes/node3d.hpp>
-#include <godot_cpp/classes/cylinder_mesh.hpp>
-#include <godot_cpp/classes/box_mesh.hpp>
+#include <cstdint>
 
 namespace godot {
 
@@ -18,13 +17,12 @@ private:
     float float_speed = 2.0f;
     float rotate_speed = 45.0f;
     bool pickup_logic_enabled = false;
-    Node3D *base_visual_container = nullptr;
     Node3D *pickup_anchor = nullptr;
     Area3D *area = nullptr;
+    uint64_t pickup_model_instance_id = 0;
     float elapsed = 0.0f;
 
     void refresh_pickup_model();
-    void update_base_placeholder();
 
 protected:
     static void _bind_methods();

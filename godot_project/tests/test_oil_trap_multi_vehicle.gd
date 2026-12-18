@@ -4,7 +4,7 @@ extends SceneTree
 # deduplicación por ID, pantalla dividida (2P) e IA, y restauración del PNG de
 # la mancha en los HUD (1P y 2P).
 
-const SMUDGE_PNG_PATH := "res://textures/ui/mancha_aceite.png"
+const SMUDGE_PNG_PATH := "res://textures/ui/Mancha de Aceite/mancha_aceite.png"
 const SHADER_PATH := "res://resources/shaders/oil_splatter_overlay.gdshader"
 const SPLATTER_SCENE_PATH := "res://scenes/ui/oil_splatter_overlay.tscn"
 const HUD_SCENES := [

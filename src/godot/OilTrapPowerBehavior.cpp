@@ -8,7 +8,7 @@
 using namespace godot;
 
 bool OilTrapPowerBehavior::can_execute(Node3D *p_vehicle, const Ref<PowerDefinition> &p_definition) const {
-    return p_vehicle != nullptr && p_definition.is_valid();
+    return p_vehicle != nullptr && p_vehicle->is_inside_tree() && p_definition.is_valid();
 }
 
 bool OilTrapPowerBehavior::execute(Node3D *p_vehicle, const Ref<PowerDefinition> &p_definition) {
@@ -46,8 +46,8 @@ bool OilTrapPowerBehavior::execute(Node3D *p_vehicle, const Ref<PowerDefinition>
     Vector3 spawn_position = p_vehicle->get_global_position() - forward.normalized() * 3.0;
     spawn_position.y = p_vehicle->get_global_position().y - 0.25;
 
-    trap->set_global_position(spawn_position);
     trap->set_meta("source_vehicle_id", (int64_t)p_vehicle->get_instance_id());
     spawn_root->add_child(trap);
+    trap->set_global_position(spawn_position);
     return true;
 }

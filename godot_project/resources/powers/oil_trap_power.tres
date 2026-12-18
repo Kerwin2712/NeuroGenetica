@@ -1,8 +1,10 @@
-[gd_resource type="PowerDefinition" load_steps=2 format=3]
+[gd_resource type="PowerDefinition" load_steps=3 format=3]
 
 [ext_resource type="PackedScene" path="res://scenes/Trampas/oil_trap.tscn" id="1_spawn"]
+[ext_resource type="PackedScene" path="res://scenes/Poderes/Bidon/oil_pickup_visual.tscn" id="2_pickup"]
 
 [resource]
 power_id = "oil_trap"
 display_name = "Trampa de aceite"
 spawn_scene = ExtResource("1_spawn")
+pickup_model_scene = ExtResource("2_pickup")

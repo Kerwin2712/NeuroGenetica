@@ -1,0 +1,8 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="PackedScene" uid="uid://k86pctal411w" path="res://textures/Poderes/Bidon/Bidon.glb" id="1_bidon"]
+
+[node name="OilPickupVisual" type="Node3D"]
+
+[node name="Bidon" parent="." instance=ExtResource("1_bidon")]
+transform = Transform3D(0.2, 0, 0, 0, 0.2, 0, 0, 0, 0.2, 0, 0, 0)

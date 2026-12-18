@@ -1,14 +1,8 @@
 #include "PowerPickupBase.hpp"
 
-#include <godot_cpp/classes/collision_shape3d.hpp>
 #include <godot_cpp/classes/engine.hpp>
-#include <godot_cpp/classes/mesh_instance3d.hpp>
-#include <godot_cpp/classes/resource_loader.hpp>
-#include <godot_cpp/classes/sphere_mesh.hpp>
-#include <godot_cpp/classes/capsule_mesh.hpp>
+#include <godot_cpp/core/object.hpp>
 #include <godot_cpp/core/error_macros.hpp>
-#include <godot_cpp/core/memory.hpp>
-#include <godot_cpp/classes/cylinder_shape3d.hpp>
 
 using namespace godot;
 
@@ -38,10 +32,8 @@ PowerPickupBase::PowerPickupBase() = default;
 
 void PowerPickupBase::_notification(int p_what) {
     if (p_what == NOTIFICATION_READY) {
-        base_visual_container = Object::cast_to<Node3D>(get_node_or_null(NodePath("BaseVisualContainer")));
         pickup_anchor = Object::cast_to<Node3D>(get_node_or_null(NodePath("PickupAnchor")));
         area = Object::cast_to<Area3D>(get_node_or_null(NodePath("Area3D")));
-        ERR_FAIL_NULL_MSG(base_visual_container, "PowerPickupBase requiere BaseVisualContainer.");
         ERR_FAIL_NULL_MSG(pickup_anchor, "PowerPickupBase requiere PickupAnchor.");
         ERR_FAIL_NULL_MSG(area, "PowerPickupBase requiere Area3D.");
 
@@ -50,7 +42,6 @@ void PowerPickupBase::_notification(int p_what) {
         area->set_monitoring(pickup_logic_enabled);
         area->set_monitorable(false);
         set_process(true);
-        update_base_placeholder();
         refresh_pickup_model();
         return;
     }
@@ -69,32 +60,18 @@ void PowerPickupBase::_notification(int p_what) {
     }
 }
 
-void PowerPickupBase::update_base_placeholder() {
-    if (base_visual_container == nullptr) {
-        return;
-    }
-    if (base_visual_container->get_child_count() > 0) {
-        return;
-    }
-    MeshInstance3D *mesh_instance = memnew(MeshInstance3D);
-    Ref<CylinderMesh> mesh;
-    mesh.instantiate();
-    mesh->set_top_radius(0.85);
-    mesh->set_bottom_radius(0.85);
-    mesh->set_height(0.20);
-    mesh_instance->set_mesh(mesh);
-    base_visual_container->add_child(mesh_instance);
-}
-
 void PowerPickupBase::refresh_pickup_model() {
     if (pickup_anchor == nullptr) {
         return;
     }
-    for (int i = pickup_anchor->get_child_count() - 1; i >= 0; i--) {
-        Node *child = pickup_anchor->get_child(i);
-        if (child != nullptr) {
-            child->queue_free();
+
+    if (pickup_model_instance_id != 0) {
+        Object *object = ObjectDB::get_instance(pickup_model_instance_id);
+        Node *previous_model = Object::cast_to<Node>(object);
+        if (previous_model != nullptr && !previous_model->is_queued_for_deletion()) {
+            previous_model->queue_free();
         }
+        pickup_model_instance_id = 0;
     }
 
     if (power_definition.is_valid() && power_definition->get_pickup_model_scene().is_valid()) {
@@ -104,22 +81,14 @@ void PowerPickupBase::refresh_pickup_model() {
         Node *model = power_definition->get_pickup_model_scene()->instantiate();
         if (model != nullptr) {
             pickup_anchor->add_child(model);
-            return;
+            pickup_model_instance_id = model->get_instance_id();
         }
     }
-
-    MeshInstance3D *mesh_instance = memnew(MeshInstance3D);
-    Ref<SphereMesh> mesh;
-    mesh.instantiate();
-    mesh->set_radius(0.32);
-    mesh->set_height(0.64);
-    mesh_instance->set_mesh(mesh);
-    pickup_anchor->add_child(mesh_instance);
 }
 
 void PowerPickupBase::set_power_definition(const Ref<PowerDefinition> &p_value) {
     power_definition = p_value;
-    if (is_inside_tree()) {
+    if (is_inside_tree() && pickup_anchor != nullptr) {
         refresh_pickup_model();
     }
 }

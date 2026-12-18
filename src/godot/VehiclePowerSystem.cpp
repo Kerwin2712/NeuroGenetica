@@ -46,7 +46,7 @@ bool VehiclePowerSystem::try_add_power(const Variant &p_power) {
             }
         }
     }
-    if (def.is_null() || powers.size() >= 2) {
+    if (def.is_null() || !has_free_slot()) {
         return false;
     }
     for (int i = 0; i < 2; i++) {

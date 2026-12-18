@@ -18,7 +18,7 @@ extends CanvasLayer
 
 const SPLATTER_SCENE: PackedScene = preload("res://scenes/ui/oil_splatter_overlay.tscn")
 const FALLBACK_SHADER: Shader = preload("res://resources/shaders/oil_splatter_overlay.gdshader")
-const FALLBACK_TEXTURE: Texture2D = preload("res://textures/ui/mancha_aceite.png")
+const FALLBACK_TEXTURE: Texture2D = preload("res://textures/ui/Mancha de Aceite/mancha_aceite.png")
 const FALLBACK_MAX_SPLATTER_ALPHA: float = 0.85
 const FALLBACK_BLUR_AMOUNT: float = 2.2
 const SPLIT_MANAGER_NAME: String = "SplitScreenManager3D"

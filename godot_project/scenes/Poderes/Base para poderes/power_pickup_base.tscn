@@ -1,0 +1,28 @@
+[gd_scene format=3 uid="uid://c61kv81hkrolg"]
+
+[ext_resource type="PackedScene" uid="uid://c5ongjfumsl5p" path="res://textures/Poderes/Base para poderes/Base-poderes.glb" id="1_abynr"]
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_8rfpj"]
+size = Vector3(1.4989014, 1.4995117, 1.4982605)
+
+[node name="PowerPickupBase" type="PowerPickupBase" unique_id=604476282]
+float_height = 1.0
+
+[node name="BaseVisualContainer" type="Node3D" parent="." unique_id=591662788]
+
+[node name="Base-poderes" parent="BaseVisualContainer" unique_id=47388568 instance=ExtResource("1_abynr")]
+transform = Transform3D(0.75, 0, 0, 0, 0.75, 0, 0, 0, 0.75, 0, 0, 0)
+
+[node name="PickupAnchor" type="Node3D" parent="." unique_id=1250470311]
+transform = Transform3D(-0.9446865, 0, -0.32926857, 0, 1, 0, 0.32926857, 0, -0.9446865, 0, 1.0911415, 0)
+
+[node name="Area3D" type="Area3D" parent="." unique_id=2012453527]
+collision_layer = 0
+monitoring = false
+monitorable = false
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Area3D" unique_id=276283168]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.00091552734, 0.75024414, -0.0016937256)
+shape = SubResource("BoxShape3D_8rfpj")
+
+[editable path="BaseVisualContainer/Base-poderes"]
