@@ -243,6 +243,12 @@ layout_mode = 2
 theme_override_styles/fill = SubResource("StyleBoxFlat_turbo")
 value = 100.0
 
+[node name="PowerLabel" type="Label" parent="CanvasLayer/HUD/RightPanel/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.72, 0.76, 0.82, 1)
+theme_override_font_sizes/font_size = 12
+text = "🛢️ Sin bidón (recoge las bases)"
+
 [node name="SpeedLabel" type="Label" parent="CanvasLayer/HUD/RightPanel/VBox" unique_id=723086563]
 layout_mode = 2
 theme_override_font_sizes/font_size = 13
@@ -252,7 +258,7 @@ text = "Velocidad: 0 km/h  |  Máx: 0 km/h"
 layout_mode = 2
 theme_override_colors/font_color = Color(0.35, 1, 0.45, 1)
 theme_override_font_sizes/font_size = 12
-text = "[WASD / Flechas] Esquiva tráfico y barreras"
+text = "🎮 [WASD / Flechas · Shift: Turbo · R/P: Reaparecer · Espacio/E: Bidón] Esquiva tráfico y barreras"
 
 [node name="CamModeLabel" type="Label" parent="CanvasLayer/HUD/RightPanel/VBox" unique_id=631222256]
 layout_mode = 2
@@ -267,8 +273,8 @@ anchor_left = 1.0
 anchor_top = 1.0
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_left = -450.0
-offset_top = -68.0
+offset_left = -660.0
+offset_top = -82.0
 offset_right = -16.0
 offset_bottom = -16.0
 grow_horizontal = 0
@@ -279,7 +285,7 @@ theme_override_styles/panel = SubResource("StyleBoxFlat_hud")
 layout_mode = 2
 theme_override_colors/font_color = Color(0.85, 0.88, 0.92, 0.9)
 theme_override_font_sizes/font_size = 11
-text = "[WASD]: Conducir  |  [Shift]: Turbo  |  [R / P]: Reaparecer (J1/J2)  |  [V]: Cámara  |  [Q]: Sensores IA
+text = "[WASD]: Conducir  |  [Shift]: Turbo  |  [Espacio / E]: Bidón de aceite  |  [R / P]: Reaparecer (J1/J2)  |  [V]: Cámara  |  [F3]: Sensores IA
 [F5]: Reintentar  |  [F11]: Pantalla Completa  |  [ESC]: Menú"
 
 [node name="ToastBanner" type="PanelContainer" parent="CanvasLayer/HUD" unique_id=718124096]

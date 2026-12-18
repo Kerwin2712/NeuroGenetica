@@ -51,7 +51,7 @@ godot --headless --path godot_project --script tests/smoke_flow.gd
 godot --headless --path godot_project --script tests/smoke_highway.gd
 ```
 
-Archivos de prueba: `smoke_flow.gd`, `smoke_menu_ui.gd`, `smoke_race_lifecycle.gd`, `smoke_highway.gd`, `test_speed_reducer.gd`, `test_turbo_obstacle.gd`, `test_oil_trap.gd`, `test_oil_trap_vehicle_body.gd`, `test_vehicle_body_turbo.gd`, `test_efecto_visual_turbo.gd`, `test_vehicle_body_ai.gd`, `test_audio_vehiculos.gd`, `test_race_positions.gd`, `test_color_personalizacion.gd`, `test_respawn_system.gd`, `test_vidas_autopista_2p.gd`. Requieren `godot_project/bin/*.dll` recién compilado; sin él GDScript falla con `Could not find type "GodotBrain"`.
+Archivos de prueba: `smoke_flow.gd`, `smoke_menu_ui.gd`, `smoke_race_lifecycle.gd`, `smoke_highway.gd`, `test_speed_reducer.gd`, `test_turbo_obstacle.gd`, `test_oil_trap.gd`, `test_oil_trap_vehicle_body.gd`, `test_vehicle_body_turbo.gd`, `test_efecto_visual_turbo.gd`, `test_vehicle_body_ai.gd`, `test_audio_vehiculos.gd`, `test_race_positions.gd`, `test_color_personalizacion.gd`, `test_respawn_system.gd`, `test_vidas_autopista_2p.gd`, `test_power_system.gd`, `test_power_integration.gd`. Requieren `godot_project/bin/*.dll` recién compilado; sin él GDScript falla con `Could not find type "GodotBrain"`.
 
 Los tests que simulan controles del jugador deben enviar **teclas físicas** (`InputEventKey` con `physical_keycode` + `Input.flush_buffered_events()`), no acciones `ui_*`: `LocalPlayerControls3D` lee `Input.is_physical_key_pressed` (A/D/W/S). Ignorar el flush deja la entrada acumulada y el vehículo no reacciona en headless.
 
@@ -62,7 +62,6 @@ Los tests que simulan controles del jugador deben enviar **teclas físicas** (`I
 | `cup` | 🏆 Modo Copa | ✅ | circuit → vehicle → team → options |
 | `spectator` | 👁️ Modo Espectador IA | ✅ | circuit → team → options |
 | `endless` | 🛣️ Supervivencia Autopista | ✅ | vehicle → team |
-| `duel` | 🏁 Carrera Rápida 1v1 | ❌ | circuit → vehicle → team → options |
 
 - **Copa**: jugador humano vs 9 IAs, puntos por ronda, evolución entre rondas con MaxHeap elitista.
 - **Espectador**: 10 IAs, cámara libre isométrica.
@@ -72,7 +71,7 @@ Los tests que simulan controles del jugador deben enviar **teclas físicas** (`I
 
 - **Catálogo editable** `scripts/catalogs/ColorCatalog.gd` (`class_name ColorCatalog`): `PLAYER_COLORS` (Rojo por defecto) alimenta los selectores del menú; `AI_COLORS` es la paleta exclusiva de las IAs. `ai_palette(reserved_colors)`/`shuffled_ai_palette(...)` excluyen los colores reservados por jugadores y nunca entregan colores de jugador a los rivales.
 - `RaceConfig` transporta `player1_color` y `player2_color` (por defecto Rojo y Azul del catálogo) con `get_player_color(slot)`/`set_player_color(slot, color)`; `GameSession.store_config()` los copia.
-- `MenuController.gd` añade la sección `PlayerColorsSection` debajo de la cantidad de jugadores cuando la modalidad define `"player_colors": true` (Copa, Autopista y Partida Rápida). El selector de P2 (`Player2ColorRow`) se muestra automáticamente sólo al elegir 2 jugadores; las vistas previas `Player*ColorPreview` reflejan el color elegido.
+- `MenuController.gd` añade la sección `PlayerColorsSection` debajo de la cantidad de jugadores cuando la modalidad define `"player_colors": true` (Copa y Autopista). El selector de P2 (`Player2ColorRow`) se muestra automáticamente sólo al elegir 2 jugadores; las vistas previas `Player*ColorPreview` reflejan el color elegido.
 - `SimulationManager3D` y `HighwayManager3D` aplican los colores humanos con `set_car_color()` después de la asignación automática; los coches IA reciben exclusivamente colores de `ColorCatalog.AI_COLORS`.
 - Test headless: `tests/test_color_personalizacion.gd` (marcador `COLOR_PERSONALIZACION_RESULT=`), que cubre catálogo, configuración, UI de Copa/Autopista, visibilidad de P2, persistencia y colores reales en ambos vehículos.
 
@@ -149,7 +148,7 @@ El motor incluye un **turbo consumible** que se restablece al 100 % al inicio 
   - `turbo_recharge_percent` (float, 25 por defecto): puntos porcentuales de turbo que recarga.
   - `destroy_disappear_delay` (float, 3 s por defecto): tiempo que permanece visible la versión destruida.
 - El código no conoce mallas ni tamaños: sólo alterna la visibilidad de los dos `Node3D`. Para reemplazar los prototipos visuales basta con editar/instanciar los hijos de `VisualIntact`/`VisualDestroyed` en la escena.
-- Integrado en `HighwayManager3D.gd`: las oleadas de obstáculos eligen ~15 % de turbo, ~12 % trampas de aceite, ~30 % reductores y ~43 % barreras. La escena es GDScript, así que se carga siempre sin depender de `ClassDB.class_exists("TurboObstacle")`.
+- Integrado en `HighwayManager3D.gd`: las oleadas de obstáculos eligen ~18 % de turbo, ~34 % reductores y ~52 % barreras; las trampas de aceite ya **no** aparecen automáticamente en las oleadas. La escena es GDScript, así que se carga siempre sin depender de `ClassDB.class_exists("TurboObstacle")`.
 - Instanciado de ejemplo en `scenes/TestWorld3D.tscn` como nodo `TurboObstacleTest` (posición (0, 0, -3)) para pruebas manuales.
 - Test headless: `tests/test_turbo_obstacle.gd` (marcador `TURBO_OBSTACLE_RESULT=`).
 
@@ -176,6 +175,17 @@ El motor incluye un **turbo consumible** que se restablece al 100 % al inicio 
   - En `OilOverlay`: `max_alpha` (0.5), `fade_out_time` (0.6 s) y `smudge_color` (tinte de la mancha).
 - Instanciado de ejemplo en `scenes/TestWorld3D.tscn` como nodo `OilTrapTest` (posición (-8.5, 0, -5.76)) con `consume_on_trigger = false` para poder repetir la prueba manual sin reiniciar la escena.
 - Test headless: `tests/test_oil_trap.gd` (marcador `OIL_TRAP_RESULT=`), que valida propiedades, doble activación, efecto en `Car3D`/IA y mancha en pantalla, y `tests/test_oil_trap_vehicle_body.gd` (marcador `OIL_TRAP_VEHICLE_BODY_RESULT=`), que comprueba la detección **real** por `Area3D` con `VehicleBody3D`: máscara de la capa de vehículos, geometría del cilindro, `body_entered` sin llamadas manuales, liberación del charco consumible, que el charco no frena al coche y que un cuerpo ajeno de la capa 1 no lo consume.
+
+## Sistema de Poderes (Bidón de Aceite)
+
+- **Base recogible**: `PowerPickupBase` nativo (GDExtension) + `scenes/Poderes/Generadores/oil_power_pickup.tscn` (hereda de `power_pickup_base.tscn`), con `power_definition = resources/powers/oil_trap_power.tres`, `pickup_logic_enabled = true`, `allow_ai_pickup = true` y `respawn_time` de 8 s en Copa / 6 s en Autopista. Al pasar por encima añade un bidón al inventario del vehículo (humano o IA), oculta sólo `PickupAnchor`, desactiva el área de forma diferida y se rearma tras salir el vehículo cuando expira el temporizador.
+- **Copa** (`SimulationManager3D`): `_rebuild_power_bases()` reconstruye `power_bases_root` con 5 bases `POWER_BASE_PLACEMENTS` repartidas por `track.centerline_points` dentro del ancho de pista; se llama desde `start_race_countdown()` (cubre `_ready`, `retry_current_race`, `advance_to_next_cup_round` y `reset_entire_simulation`).
+- **Autopista** (`HighwayManager3D`): `active_power_pickups` se genera por delante del líder y se libera detrás del rezagado (`_update_power_pickups`, `_clear_power_pickups`, `_spawn_power_pickup`), evitando obstáculos, otras bases y vehículos cercanos; se limpia/reinicia en `_start_countdown`.
+- **Inventario**: `VehiclePowerSystem` (2 ranuras) es hijo de `RaceVehicle3D` (`vehicle_body_3d.tscn`) y `Car3D` (`Car3D.tscn`). El input nativo C++ del nodo (E/K por `keycode`) se neutraliza con `set_process_unhandled_input(false)` en el `_ready` del vehículo. Los vehículos exponen `try_add_power`, `get_power_count`, `has_power` y `clear_powers`; `die()` y `reset_car()` vacían el inventario. Actualmente no hay activación manual ni uso automático por IA del bidón.
+- **Sin despliegue manual**: se retiró la activación por teclas/IA y la creación de `scenes/Trampas/oil_trap.tscn` detrás del vehículo (incluido el reposicionamiento de `Car3D`). Las trampas de aceite tampoco se generan automáticamente en Autopista.
+- **HUD**: `PowerSlotsHud` (`scripts/ui/PowerSlotsHud.gd`, 2 ranuras con icono y estado) está en `hud_carrera_3d.tscn` y `HudCarrera3D._actualizar_poderes(auto)` lo vincula con `vincular_sistema(sistema, slot)`. En Autopista 1P, `HighwayManager3D` actualiza `PowerLabel`.
+- **Atajos**: los sensores/depuración usan `F3` en `SimulationManager3D` y `HighwayManager3D`, y la velocidad de simulación de Copa usa `T`.
+- Tests headless: `tests/test_power_system.gd` (marcador `POWER_SYSTEM_TEST_RESULT=`) y `tests/test_power_integration.gd` (marcador `POWER_INTEGRATION_RESULT=`), que cubre bases en Copa/Autopista, ausencia de aceite automático en oleadas, recogida física por jugador e IA, inventario, HUD 1P y limpieza en `reset_car`.
 
 ## Reaparición, antivuelco y modo fantasma
 

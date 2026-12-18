@@ -11,6 +11,17 @@ const MaxHeap = preload("res://scripts/MaxHeap.gd")
 const SPLIT_SCREEN_SCRIPT: Script = preload("res://scripts/SplitScreenManager3D.gd")
 const DISTRIBUCION_BANNER_INFERIOR: Script = preload("res://scripts/ui/DistribucionBannerInferior.gd")
 const GO_START_SPEED_THRESHOLD: float = 1.0
+const POWER_PICKUP_SCENE_PATH: String = "res://scenes/Poderes/Generadores/oil_power_pickup.tscn"
+const POWER_PICKUP_RESPAWN_TIME: float = 8.0
+## Bases de bidón de aceite repartidas a lo largo del circuito (fracción de la
+## línea central y desplazamiento lateral respecto al centro de pista).
+const POWER_BASE_PLACEMENTS: Array[Dictionary] = [
+	{"frac": 0.12, "lane_offset": -4.5},
+	{"frac": 0.30, "lane_offset": 4.5},
+	{"frac": 0.49, "lane_offset": -3.0},
+	{"frac": 0.68, "lane_offset": 3.0},
+	{"frac": 0.86, "lane_offset": -5.0}
+]
 
 enum MatchState {
 	MENU,          # Reservado (la carrera ya no contiene menú)
@@ -44,6 +55,8 @@ var track: Track3D = null
 var car_scene: PackedScene = null
 var _exiting: bool = false
 var split_screen: SplitScreenManager3D = null
+var power_bases_root: Node3D = null
+var _power_pickup_scene: PackedScene = null
 
 # Semáforo de salida
 var countdown_time: float = 3.6
@@ -131,6 +144,50 @@ func _instantiate_track():
 	track = packed.instantiate() as Track3D
 	track_slot.add_child(track)
 
+
+## Reconstruye las bases de poderes del circuito. Se llama al iniciar cada
+## ronda/reintento para que todas las bases vuelvan a estar disponibles.
+func _rebuild_power_bases() -> void:
+	if power_bases_root == null:
+		power_bases_root = Node3D.new()
+		power_bases_root.name = "PowerBases"
+		add_child(power_bases_root)
+	for child in power_bases_root.get_children():
+		power_bases_root.remove_child(child)
+		child.queue_free()
+	if track == null or track.centerline_points.is_empty():
+		return
+	if _power_pickup_scene == null:
+		_power_pickup_scene = load(POWER_PICKUP_SCENE_PATH) as PackedScene
+		if _power_pickup_scene == null:
+			return
+	var total := track.centerline_points.size()
+	for i in range(POWER_BASE_PLACEMENTS.size()):
+		var placement: Dictionary = POWER_BASE_PLACEMENTS[i]
+		var idx := int(total * float(placement["frac"])) % total
+		var curr: Vector3 = track.centerline_points[idx]
+		var nxt: Vector3 = track.centerline_points[(idx + 1) % total]
+		var dir := nxt - curr
+		dir.y = 0.0
+		if dir.length_squared() < 0.0001:
+			continue
+		dir = dir.normalized()
+		var norm := Vector3(-dir.z, 0.0, dir.x)
+		var pickup := _power_pickup_scene.instantiate() as Node3D
+		if pickup == null:
+			continue
+		pickup.name = "OilPowerPickup_%d" % (i + 1)
+		pickup.add_to_group("power_pickups")
+		if pickup.has_method("set_allow_ai_pickup"):
+			pickup.call("set_allow_ai_pickup", true)
+		else:
+			pickup.set("allow_ai_pickup", true)
+		pickup.set("respawn_time", POWER_PICKUP_RESPAWN_TIME)
+		power_bases_root.add_child(pickup)
+		var pos := track.to_global(curr + norm * float(placement["lane_offset"]))
+		pos.y = 0.05
+		pickup.global_position = pos
+
 func _connect_hud_buttons():
 	if btn_next_round and not btn_next_round.pressed.is_connected(advance_to_next_cup_round):
 		btn_next_round.pressed.connect(advance_to_next_cup_round)
@@ -202,6 +259,7 @@ func start_race_countdown():
 		car.laps_to_finish = laps_to_win
 	apply_game_mode_to_cars()
 	_configure_local_split_screen()
+	_rebuild_power_bases()
 
 	# Configurar semáforo y congelar autos
 	countdown_time = 3.6
@@ -843,13 +901,13 @@ func _unhandled_input(event: InputEvent):
 	elif key == KEY_F11:
 		toggle_fullscreen()
 
-	# Q: Visualizar u ocultar las divisiones del Árbol Espacial (SpatialTree3D) y sensores de los autos
-	elif key == KEY_Q:
+	# F3: Visualizar u ocultar las divisiones del Árbol Espacial (SpatialTree3D) y sensores de los autos
+	elif key == KEY_F3:
 		if track:
 			show_debug_overlays = track.toggle_spatial_tree_debug()
 			for car in cars:
 				car.set_debug_rays_visible(show_debug_overlays)
-			mostrar_banner_inferior("🔲 Divisiones 3D y Sensores: " + ("ACTIVADOS (Cuadrantes + Rayos de sensores)" if show_debug_overlays else "DESACTIVADAS") + " [Tecla Q]")
+			mostrar_banner_inferior("🔲 Divisiones 3D y Sensores: " + ("ACTIVADOS (Cuadrantes + Rayos de sensores)" if show_debug_overlays else "DESACTIVADAS") + " [Tecla F3]")
 
 	# TAB: Alternar entre MODO JUGADOR y ESPECTADOR
 	if key == KEY_TAB:
@@ -888,8 +946,8 @@ func _unhandled_input(event: InputEvent):
 		camera_rig.cycle_camera_mode()
 		update_hud()
 
-	# Espacio: Velocidad de simulación
-	elif key == KEY_SPACE:
+	# T: Velocidad de simulación (Espacio queda reservado al poder del Jugador 1)
+	elif key == KEY_T:
 		time_scale_idx = (time_scale_idx + 1) % time_scales.size()
 		Engine.time_scale = time_scales[time_scale_idx]
 		update_hud()

@@ -199,6 +199,11 @@ func _ready() -> void:
 		body_entered.connect(_on_body_entered)
 	_last_safe_transform = global_transform
 	_has_last_safe_transform = true
+	var sistema_poderes := get_node_or_null("VehiclePowerSystem")
+	if sistema_poderes != null:
+		# El input nativo de C++ (E/K por keycode) se desactiva: el inventario
+		# sólo se gestiona mediante la recogida de bases, sin despliegue manual.
+		sistema_poderes.set_process_unhandled_input(false)
 
 
 func try_add_power(power: Variant) -> bool:
@@ -213,6 +218,23 @@ func try_use_power() -> bool:
 	if sistema != null and sistema.has_method("try_use_power"):
 		return sistema.call("try_use_power")
 	return false
+
+
+func get_power_count() -> int:
+	var sistema := get_node_or_null("VehiclePowerSystem")
+	if sistema != null and sistema.has_method("get_power_count"):
+		return int(sistema.call("get_power_count"))
+	return 0
+
+
+func has_power() -> bool:
+	return get_power_count() > 0
+
+
+func clear_powers() -> void:
+	var sistema := get_node_or_null("VehiclePowerSystem")
+	if sistema != null and sistema.has_method("clear_powers"):
+		sistema.call("clear_powers")
 
 
 func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
@@ -853,6 +875,7 @@ func die() -> void:
 	_detener_audio_motor()
 	_sync_sensor_rays_enabled()
 	_flipped_time = 0.0
+	clear_powers()
 	if respawn_enabled:
 		is_respawning = true
 		_respawn_timer = maxf(respawn_delay, 0.0)
@@ -1044,6 +1067,7 @@ func reset_car(spawn_transform: Transform3D) -> void:
 	_respawn_timer = 0.0
 	_flipped_time = 0.0
 	_respawn_key_was_down = false
+	clear_powers()
 	if is_instance_valid(body_visual):
 		body_visual.transparency = 0.0
 	is_frozen = false

@@ -42,9 +42,7 @@ func actualizar_datos(
 ) -> void:
 	if not is_instance_valid(auto):
 		return
-	var sistema_poderes := auto.get_node_or_null("VehiclePowerSystem")
-	if is_instance_valid(sistema_poderes) and is_instance_valid(power_slots):
-		power_slots.vincular_sistema(sistema_poderes)
+	_actualizar_poderes(auto)
 
 	etiqueta_equipo.text = "Rival: %s" % nombre_equipo
 	etiqueta_vueltas.text = "Vuelta: %d/%d" % [auto.current_lap, vueltas_totales]
@@ -70,6 +68,8 @@ func actualizar_autopista(
 	if not is_instance_valid(auto):
 		return
 
+	_actualizar_poderes(auto)
+
 	etiqueta_equipo.text = "Autopista · Nivel %d" % nivel
 	etiqueta_vueltas.text = "🤖 %s" % nombre_equipo
 	etiqueta_velocidad.text = "Velocidad: %.0f km/h" % absf(auto.speed * 3.6)
@@ -80,6 +80,18 @@ func actualizar_autopista(
 	etiqueta_turbo.modulate = Color(0.35, 0.85, 1.0) if auto.turbo_active else Color.WHITE
 	_actualizar_vidas(vidas, eliminado)
 	_actualizar_clasificacion(clasificacion)
+
+
+## Vincula las ranuras de poder con el inventario del vehículo y le indica la
+## tecla correspondiente a su ranura de control (J1 o J2).
+func _actualizar_poderes(auto: RaceVehicle3D) -> void:
+	if not is_instance_valid(auto) or not is_instance_valid(power_slots):
+		return
+	var sistema_poderes := auto.get_node_or_null("VehiclePowerSystem")
+	if not is_instance_valid(sistema_poderes):
+		return
+	var slot := auto.manual_control_slot if auto.manual_control_slot >= 0 else 0
+	power_slots.vincular_sistema(sistema_poderes, slot)
 
 
 func _actualizar_vidas(vidas: int, eliminado: bool) -> void:

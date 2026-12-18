@@ -27,14 +27,6 @@ const MODES := [
 		"available": true,
 		"steps": ["vehicle", "team", "players"],
 		"player_colors": true
-	},
-	{
-		"id": "duel",
-		"name": "🏁 Carrera Rápida 1v1",
-		"description": "Duelo directo jugador contra una red neuronal. Todavía no implementada.",
-		"available": false,
-		"steps": ["circuit", "vehicle", "team", "options"],
-		"player_colors": true
 	}
 ]
 

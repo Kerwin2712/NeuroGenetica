@@ -162,8 +162,46 @@ func _ready():
 	_previous_global_position = global_position
 	_last_safe_transform = global_transform
 	_has_last_safe_transform = true
+	_ensure_power_system()
 
 	update_label(true)
+
+
+func _ensure_power_system() -> Node:
+	var sistema := get_node_or_null("VehiclePowerSystem")
+	if sistema == null:
+		sistema = VehiclePowerSystem.new()
+		sistema.name = "VehiclePowerSystem"
+		add_child(sistema)
+	# El input nativo de C++ (E/K por keycode) se desactiva: el inventario sólo
+	# se gestiona mediante la recogida de bases, sin despliegue manual.
+	sistema.set_process_unhandled_input(false)
+	return sistema
+
+
+func try_add_power(power: Variant) -> bool:
+	var sistema := _ensure_power_system()
+	if sistema.has_method("try_add_power"):
+		return sistema.call("try_add_power", power)
+	return false
+
+
+func get_power_count() -> int:
+	var sistema := get_node_or_null("VehiclePowerSystem")
+	if sistema != null and sistema.has_method("get_power_count"):
+		return int(sistema.call("get_power_count"))
+	return 0
+
+
+func has_power() -> bool:
+	return get_power_count() > 0
+
+
+func clear_powers() -> void:
+	var sistema := get_node_or_null("VehiclePowerSystem")
+	if sistema != null and sistema.has_method("clear_powers"):
+		sistema.call("clear_powers")
+
 
 func _build_fallback_visual_car() -> Node3D:
 	var visual_root := Node3D.new()
@@ -787,6 +825,7 @@ func die():
 	if fallback_chassis_material:
 		fallback_chassis_material.albedo_color = Color(0.18, 0.18, 0.18)
 	_flipped_time = 0.0
+	clear_powers()
 	if respawn_enabled:
 		is_respawning = true
 		_respawn_timer = maxf(respawn_delay, 0.0)
@@ -998,6 +1037,7 @@ func reset_car(spawn_transform: Transform3D):
 	_respawn_timer = 0.0
 	_flipped_time = 0.0
 	_respawn_key_was_down = false
+	clear_powers()
 	if is_instance_valid(sports_car):
 		_apply_ghost_visual(0.0)
 	var grounded_transform = spawn_transform

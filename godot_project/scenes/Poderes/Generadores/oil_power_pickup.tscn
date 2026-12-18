@@ -7,4 +7,4 @@
 power_definition = ExtResource("2_power")
 pickup_logic_enabled = true
 respawn_time = 5.0
-allow_ai_pickup = false
+allow_ai_pickup = true

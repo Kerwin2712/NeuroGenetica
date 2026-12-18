@@ -182,10 +182,22 @@ theme_override_font_sizes/font_size = 10
 text = "[I]: Telemetría"
 mouse_filter = 2
 
+[node name="PoderJ1Label" type="Label" parent="PanelAtajos/ContenidoAtajos/PanelExpandido/Atajos"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 10
+text = "[Espacio / E]: Bidón de aceite (J1)"
+mouse_filter = 2
+
+[node name="PoderJ2Label" type="Label" parent="PanelAtajos/ContenidoAtajos/PanelExpandido/Atajos"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 10
+text = "[Ctrl / Q]: Bidón de aceite (J2)"
+mouse_filter = 2
+
 [node name="SensoresLabel" type="Label" parent="PanelAtajos/ContenidoAtajos/PanelExpandido/Atajos"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 10
-text = "[Q]: Árbol 3D / Sensores"
+text = "[F3]: Árbol 3D / Sensores"
 mouse_filter = 2
 
 [node name="PantallaLabel" type="Label" parent="PanelAtajos/ContenidoAtajos/PanelExpandido/Atajos"]
