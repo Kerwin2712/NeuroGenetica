@@ -79,6 +79,7 @@ func _process(delta: float) -> bool:
 	var atajos := [
 		"[WASD]: Conducir",
 		"[Shift]: Turbo",
+		"[R / P]: Reaparecer (J1/J2)",
 		"[TAB]: Modo Espectador",
 		"[ESC]: Menú",
 		"[G]: Guardar",

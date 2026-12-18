@@ -118,7 +118,7 @@ func _construir_tabla(
 		var valores: Array[String] = [
 			"%dº" % (indice_auto + 1),
 			auto.car_name,
-			"%d/%d" % [auto.current_lap, vueltas_totales],
+			"%d/%d" % [auto.current_lap, vueltas_totales] if vueltas_totales > 0 else "—",
 			"%.0f km/h" % auto.top_speed_kmh,
 			"%.0f%%" % auto.health if auto.is_alive else "DEAD",
 			"%d pts" % int(puntos_copa.get(auto.car_id, 0)),
