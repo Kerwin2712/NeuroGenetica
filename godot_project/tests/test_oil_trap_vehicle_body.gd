@@ -144,6 +144,20 @@ func _run() -> void:
 		var avanzado := is_instance_valid(vehicle) and (vehicle.global_position.z - start_z) > 1.0
 		_check(avanzado, "El vehículo atraviesa el charco sin quedarse frenado")
 
+	# El emisor queda protegido al soltar el charco, pero puede afectarse si
+	# vuelve a pisarlo después del margen inicial.
+	vehicle.clear_oil_effect()
+	var emitter_trap := trap_scene.instantiate() as Node3D
+	emitter_trap.set_meta("source_vehicle_id", vehicle.get_instance_id())
+	world.add_child(emitter_trap)
+	emitter_trap.global_position = vehicle.global_position + Vector3(20.0, 0.0, 0.0)
+	await process_frame
+	emitter_trap.call("_on_body_entered", vehicle)
+	_check(not vehicle.is_under_oil_effect(), "El emisor conserva inmunidad durante el margen inicial.")
+	OS.delay_msec(800)
+	emitter_trap.call("_on_body_entered", vehicle)
+	_check(vehicle.is_under_oil_effect(), "El emisor puede recibir el efecto al volver tras la inmunidad.")
+
 	# ---------------------------------------------------------------
 	# 4) Un cuerpo ajeno en la capa de vehículos no rompe el charco.
 	# ---------------------------------------------------------------

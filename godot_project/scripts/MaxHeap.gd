@@ -80,7 +80,7 @@ func clear():
 # Sift-Up (Flotación): restaura el orden hacia la raíz tras una inserción: O(log N)
 func _sift_up(index: int):
 	while index > 0:
-		var parent_idx = (index - 1) / 2
+		var parent_idx := (index - 1) >> 1
 		if _heap[index].priority > _heap[parent_idx].priority:
 			# Intercambiar con el padre
 			var temp = _heap[index]

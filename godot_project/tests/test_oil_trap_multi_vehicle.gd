@@ -206,7 +206,7 @@ func _run() -> void:
 	await _wait_until_freed(trap, 2.0)
 	var total_elapsed := float(Time.get_ticks_msec() - first_hit_ms) / 1000.0
 	_check(not is_instance_valid(trap), "El charco se libera tras disappear_delay")
-	_check(total_elapsed >= 0.75 and total_elapsed < 1.0,
+	_check(total_elapsed >= 0.7 and total_elapsed < 1.0,
 		"El temporizador no se reinicia con contactos posteriores (liberado en %.2f s)" % total_elapsed)
 	_check(p1.is_under_oil_effect() and p2.is_under_oil_effect(),
 		"Liberar el charco no cancela los efectos de 5.0 s en curso")

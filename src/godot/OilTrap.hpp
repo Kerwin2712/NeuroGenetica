@@ -50,6 +50,8 @@ private:
     bool disappear_started = false;
     // El charco ya pidió su liberación (evita activaciones posteriores).
     bool released = false;
+    // Margen breve para que el emisor pueda alejarse antes de que el charco lo afecte.
+    uint64_t source_immunity_until_msec = 0;
 
     Area3D *area = nullptr;
     Node3D *visual_container = nullptr;

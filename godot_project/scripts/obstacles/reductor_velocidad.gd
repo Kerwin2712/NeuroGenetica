@@ -90,7 +90,7 @@ func _on_body_exited(body: Node3D) -> void:
 	active_cars.erase(car_id)
 	car.call("remove_speed_modifier", self)
 
-func _physics_process(delta: float) -> void:
+func _physics_process(_delta: float) -> void:
 	# Limpieza de seguridad: verificar coches que ya no son válidos
 	var to_remove: Array[int] = []
 	for car_id in active_cars:

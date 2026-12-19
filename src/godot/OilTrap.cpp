@@ -1,6 +1,7 @@
 #include "OilTrap.hpp"
 
 #include <godot_cpp/classes/node.hpp>
+#include <godot_cpp/classes/time.hpp>
 #include <godot_cpp/core/error_macros.hpp>
 #include <godot_cpp/core/math.hpp>
 #include <godot_cpp/core/memory.hpp>
@@ -14,6 +15,7 @@ using namespace godot;
 // `Car3D` viven en la capa 1; la capa 2 se reserva para suelo, muros y
 // obstáculos sólidos. El Area3D del charco sólo debe ver la capa 1.
 static constexpr int VEHICLE_COLLISION_LAYER = 1;
+static constexpr uint64_t SOURCE_IMMUNITY_DURATION_MSEC = 750;
 
 void OilTrap::_bind_methods() {
     ClassDB::bind_method(D_METHOD("set_effect_duration", "value"), &OilTrap::set_effect_duration);
@@ -62,6 +64,11 @@ void OilTrap::_notification(int p_what) {
     disappear_timer->set_wait_time(MAX(disappear_delay, 0.01f));
     add_child(disappear_timer);
     disappear_timer->connect("timeout", callable_mp(this, &OilTrap::_on_disappear_timeout));
+
+    const Variant source_id_value = get_meta("source_vehicle_id", 0);
+    if (source_id_value.get_type() == Variant::INT && static_cast<int64_t>(source_id_value) != 0) {
+        source_immunity_until_msec = Time::get_singleton()->get_ticks_msec() + SOURCE_IMMUNITY_DURATION_MSEC;
+    }
 }
 
 void OilTrap::set_effect_duration(float p_value) {
@@ -148,7 +155,8 @@ void OilTrap::_on_body_entered(Node3D *p_body) {
     Variant source_id_value = get_meta("source_vehicle_id", 0);
     if (source_id_value.get_type() == Variant::INT) {
         const uint64_t source_id = static_cast<uint64_t>((int64_t)source_id_value);
-        if (source_id != 0 && car->get_instance_id() == source_id) {
+        if (source_id != 0 && car->get_instance_id() == source_id &&
+            Time::get_singleton()->get_ticks_msec() < source_immunity_until_msec) {
             return;
         }
     }

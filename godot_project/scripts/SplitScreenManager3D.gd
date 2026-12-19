@@ -299,7 +299,6 @@ func _actualizar_posiciones_componentes() -> void:
 	):
 		return
 
-	var tamano_vista := get_viewport().get_visible_rect().size
 	var borde_inferior_superior := 0.0
 	var borde_superior_inferior := INF
 	for hud in _huds:

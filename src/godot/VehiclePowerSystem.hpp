@@ -28,7 +28,7 @@ public:
     int get_power_count() const;
     void clear_powers();
 
-    void _unhandled_input(InputEvent *p_event);
+    void _input(const Ref<InputEvent> &p_event) override;
 };
 
 } // namespace godot
