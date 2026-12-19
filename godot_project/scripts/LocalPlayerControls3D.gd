@@ -41,6 +41,12 @@ static func is_turbo_pressed(slot: int) -> bool:
 	return Input.is_physical_key_pressed(KEY_M)
 
 
+static func is_power_pressed(slot: int) -> bool:
+	if slot == PlayerSlot.JUGADOR_1:
+		return Input.is_physical_key_pressed(KEY_SPACE) or Input.is_physical_key_pressed(KEY_E)
+	return Input.is_physical_key_pressed(KEY_CTRL) or Input.is_physical_key_pressed(KEY_Q)
+
+
 ## Tecla de reaparición manual: [R] para el Jugador 1 y [P] para el Jugador 2.
 ## El Jugador 1 ignora Shift+R para no chocar con el atajo de reinicio.
 static func is_respawn_pressed(slot: int) -> bool:

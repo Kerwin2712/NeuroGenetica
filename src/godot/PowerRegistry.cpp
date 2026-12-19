@@ -1,4 +1,5 @@
 #include "PowerRegistry.hpp"
+#include "FreezePowerBehavior.hpp"
 #include "OilTrapPowerBehavior.hpp"
 
 using namespace godot;
@@ -16,6 +17,7 @@ void PowerRegistry::initialize() {
     }
     initialized = true;
     register_behavior(StringName("oil_trap"), new OilTrapPowerBehavior());
+    register_behavior(StringName("freeze_effect"), new FreezePowerBehavior());
 }
 
 void PowerRegistry::register_behavior(const StringName &p_power_id, PowerBehavior *p_behavior) {

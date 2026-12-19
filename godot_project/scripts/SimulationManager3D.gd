@@ -11,6 +11,7 @@ const SPLIT_SCREEN_SCRIPT: Script = preload("res://scripts/SplitScreenManager3D.
 const DISTRIBUCION_BANNER_INFERIOR: Script = preload("res://scripts/ui/DistribucionBannerInferior.gd")
 const GO_START_SPEED_THRESHOLD: float = 1.0
 const POWER_PICKUP_SCENE_PATH: String = "res://scenes/Poderes/Generadores/oil_power_pickup.tscn"
+const FREEZE_POWER_PICKUP_SCENE_PATH: String = "res://scenes/Poderes/Generadores/freeze_power_pickup.tscn"
 const POWER_PICKUP_RESPAWN_TIME: float = 8.0
 ## Bases de bidón de aceite repartidas a lo largo del circuito (fracción de la
 ## línea central y desplazamiento lateral respecto al centro de pista).
@@ -56,6 +57,7 @@ var _exiting: bool = false
 var split_screen: SplitScreenManager3D = null
 var power_bases_root: Node3D = null
 var _power_pickup_scene: PackedScene = null
+var _freeze_power_pickup_scene: PackedScene = null
 
 # Semáforo de salida
 var countdown_time: float = 3.6
@@ -172,20 +174,73 @@ func _rebuild_power_bases() -> void:
 			continue
 		dir = dir.normalized()
 		var norm := Vector3(-dir.z, 0.0, dir.x)
-		var pickup := _power_pickup_scene.instantiate() as Node3D
+		var is_freeze_power := i % 2 == 1
+		var pickup_scene := _get_power_pickup_scene(is_freeze_power)
+		if pickup_scene == null:
+			continue
+		var pickup := pickup_scene.instantiate() as Node3D
 		if pickup == null:
 			continue
-		pickup.name = "OilPowerPickup_%d" % (i + 1)
+		pickup.name = "PowerPickup_%d" % (i + 1)
 		pickup.add_to_group("power_pickups")
+		var allow_ai_pickup := not is_freeze_power
 		if pickup.has_method("set_allow_ai_pickup"):
-			pickup.call("set_allow_ai_pickup", true)
+			pickup.call("set_allow_ai_pickup", allow_ai_pickup)
 		else:
-			pickup.set("allow_ai_pickup", true)
+			pickup.set("allow_ai_pickup", allow_ai_pickup)
 		pickup.set("respawn_time", POWER_PICKUP_RESPAWN_TIME)
 		power_bases_root.add_child(pickup)
 		var pos := track.to_global(curr + norm * float(placement["lane_offset"]))
 		pos.y = 0.05
 		pickup.global_position = pos
+
+
+func _get_power_pickup_scene(is_freeze_power: bool) -> PackedScene:
+	if is_freeze_power:
+		if _freeze_power_pickup_scene == null:
+			_freeze_power_pickup_scene = load(FREEZE_POWER_PICKUP_SCENE_PATH) as PackedScene
+		if _freeze_power_pickup_scene == null:
+			push_error("No se pudo cargar la base de poder de congelación.")
+		return _freeze_power_pickup_scene
+	if _power_pickup_scene == null:
+		_power_pickup_scene = load(POWER_PICKUP_SCENE_PATH) as PackedScene
+	if _power_pickup_scene == null:
+		push_error("No se pudo cargar la base de poder de aceite.")
+	return _power_pickup_scene
+
+
+func execute_freeze_power(source: RaceVehicle3D, duration: float) -> bool:
+	if (
+		match_state != MatchState.RACING
+		or current_game_mode != GameMode.CUP_PLAYER
+		or not is_instance_valid(source)
+		or not source.is_player
+		or not source.is_alive
+		or source.is_respawning
+		or source.is_ghost
+		or duration <= 0.0
+		or not cars.has(source)
+	):
+		return false
+	var ordenados := sort_cars_by_race_position(cars)
+	var source_index: int = ordenados.find(source)
+	if source_index <= 0:
+		return false
+	var target := ordenados[source_index - 1] as RaceVehicle3D
+	if (
+		not is_instance_valid(target)
+		or not target.is_alive
+		or target.is_respawning
+		or target.is_ghost
+		or target.race_finished
+	):
+		return false
+	return target.apply_temporary_freeze(duration)
+
+
+func can_expire_power_freeze() -> bool:
+	return match_state == MatchState.RACING
+
 
 func _connect_hud_buttons():
 	if btn_next_round and not btn_next_round.pressed.is_connected(advance_to_next_cup_round):

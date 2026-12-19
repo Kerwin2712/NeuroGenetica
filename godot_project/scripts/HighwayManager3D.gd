@@ -7,8 +7,7 @@ class_name HighwayManager3D
 # - Autopista recta infinita de 4 carriles con reciclaje de segmentos en O(1).
 # - Obstáculos dinámicos: Reductores de Velocidad (reductor_velocidad.tscn), Barreras
 #   de tráfico colisionables y Obstáculos de Turbo destructibles (turbo_obstacle.tscn).
-# - Bases de poderes reciclables: al cruzarlas se obtiene un bidón de aceite que
-#   queda guardado en el inventario del vehículo.
+# - Bases de poderes reciclables: aceite y congelación para el inventario local.
 # - Tráfico de vehículos controlados por Redes Neuronales C++ (GodotBrain).
 # - Progresión continua de velocidad y densidad de obstáculos con el tiempo.
 # - Al morir el jugador (HP = 0) termina la partida con tabla de supervivencia.
@@ -40,6 +39,7 @@ const DISTANCIA_REAPARICION_LIDER_2P: float = 18.0
 const SPEED_REDUCER_SCENE: PackedScene = preload("res://scenes/obstacles/reductor_velocidad.tscn")
 const TURBO_OBSTACLE_SCENE_PATH: String = "res://scenes/obstacles/turbo_obstacle.tscn"
 const POWER_PICKUP_SCENE_PATH: String = "res://scenes/Poderes/Generadores/oil_power_pickup.tscn"
+const FREEZE_POWER_PICKUP_SCENE_PATH: String = "res://scenes/Poderes/Generadores/freeze_power_pickup.tscn"
 const POWER_PICKUP_RESPAWN_TIME: float = 6.0
 const SPLIT_SCREEN_SCRIPT: Script = preload("res://scripts/SplitScreenManager3D.gd")
 const DISTRIBUCION_BANNER_INFERIOR: Script = preload("res://scripts/ui/DistribucionBannerInferior.gd")
@@ -50,6 +50,7 @@ var _turbo_obstacle_scene: PackedScene = null
 # La base de poderes usa clases nativas (GDExtension); se carga de forma
 # perezosa y protegida para no romper el modo si el DLL no está disponible.
 var _power_pickup_scene: PackedScene = null
+var _freeze_power_pickup_scene: PackedScene = null
 
 const AI_NAMES: Array[String] = [
 	"IA Interceptor",
@@ -79,6 +80,7 @@ var active_obstacles: Array[Node3D] = []
 var power_pickups_root: Node3D = null
 var active_power_pickups: Array[Node3D] = []
 var next_power_pickup_z: float = -90.0
+var _power_pickup_spawn_index: int = 0
 
 # Progresión y spawn
 var countdown_time: float = 3.2
@@ -896,7 +898,7 @@ func _spawn_turbo_obstacle(pos: Vector3) -> void:
 	active_obstacles.append(obstacle)
 
 # ------------------------------------------------------------------------------
-# Bases de Poderes Reciclables (Bidón de Aceite)
+# Bases de Poderes Reciclables
 # ------------------------------------------------------------------------------
 
 func _clear_power_pickups() -> void:
@@ -905,6 +907,7 @@ func _clear_power_pickups() -> void:
 			pickup.queue_free()
 	active_power_pickups.clear()
 	next_power_pickup_z = -90.0
+	_power_pickup_spawn_index = 0
 
 
 ## Genera bases de poderes por delante del líder y libera las que ya quedaron
@@ -935,10 +938,10 @@ func _update_power_pickups() -> void:
 
 
 func _spawn_power_pickup(z_pos: float) -> void:
-	if _power_pickup_scene == null:
-		_power_pickup_scene = load(POWER_PICKUP_SCENE_PATH) as PackedScene
-		if _power_pickup_scene == null:
-			return
+	var is_freeze_power := _power_pickup_spawn_index % 2 == 1
+	var pickup_scene := _get_power_pickup_scene(is_freeze_power)
+	if pickup_scene == null:
+		return
 	var lanes := LANE_CENTERS.duplicate()
 	lanes.shuffle()
 	var spawn_z := z_pos
@@ -951,18 +954,70 @@ func _spawn_power_pickup(z_pos: float) -> void:
 		if intento == lanes.size() - 1:
 			# Si los cuatro carriles están ocupados, adelantar la base un tramo.
 			spawn_z -= 22.0
-	var pickup := _power_pickup_scene.instantiate() as Node3D
+	var pickup := pickup_scene.instantiate() as Node3D
 	if pickup == null:
 		return
+	_power_pickup_spawn_index += 1
 	pickup.add_to_group("power_pickups")
+	var allow_ai_pickup := not is_freeze_power
 	if pickup.has_method("set_allow_ai_pickup"):
-		pickup.call("set_allow_ai_pickup", true)
+		pickup.call("set_allow_ai_pickup", allow_ai_pickup)
 	else:
-		pickup.set("allow_ai_pickup", true)
+		pickup.set("allow_ai_pickup", allow_ai_pickup)
 	pickup.set("respawn_time", POWER_PICKUP_RESPAWN_TIME)
 	power_pickups_root.add_child(pickup)
 	pickup.position = Vector3(lane_x, 0.0, spawn_z)
 	active_power_pickups.append(pickup)
+
+
+func _get_power_pickup_scene(is_freeze_power: bool) -> PackedScene:
+	if is_freeze_power:
+		if _freeze_power_pickup_scene == null:
+			_freeze_power_pickup_scene = load(FREEZE_POWER_PICKUP_SCENE_PATH) as PackedScene
+		if _freeze_power_pickup_scene == null:
+			push_error("No se pudo cargar la base de poder de congelación.")
+		return _freeze_power_pickup_scene
+	if _power_pickup_scene == null:
+		_power_pickup_scene = load(POWER_PICKUP_SCENE_PATH) as PackedScene
+	if _power_pickup_scene == null:
+		push_error("No se pudo cargar la base de poder de aceite.")
+	return _power_pickup_scene
+
+
+func execute_freeze_power(source: RaceVehicle3D, duration: float) -> bool:
+	if (
+		state != State.RUNNING
+		or not is_instance_valid(source)
+		or not source.is_player
+		or not source.is_alive
+		or source.is_respawning
+		or source.is_ghost
+		or duration <= 0.0
+	):
+		return false
+	var source_z := source.global_position.z
+	var target: RaceVehicle3D = null
+	for candidate in [player_car, second_player_car]:
+		if (
+			not is_instance_valid(candidate)
+			or candidate == source
+			or not candidate.is_player
+			or not candidate.is_alive
+			or candidate.is_respawning
+			or candidate.is_ghost
+			or candidate.race_finished
+			or candidate.global_position.z >= source_z
+		):
+			continue
+		if target == null or candidate.global_position.z > target.global_position.z:
+			target = candidate
+	if target == null:
+		return false
+	return target.apply_temporary_freeze(duration)
+
+
+func can_expire_power_freeze() -> bool:
+	return state == State.RUNNING
 
 
 func _power_pickup_lane_free(lane_x: float, z_pos: float) -> bool:
@@ -1277,12 +1332,12 @@ func _update_hud() -> void:
 				hud_turbo_label.text = "Turbo [Shift]: %.0f%%" % player_car.turbo
 				hud_turbo_label.modulate = Color.WHITE
 		if hud_power_label:
-			var cantidad_bidones: int = player_car.get_power_count() if player_car.has_method("get_power_count") else 0
-			if cantidad_bidones > 0:
-				hud_power_label.text = "🛢️ Bidón listo [Espacio / E] x%d" % cantidad_bidones
+			var cantidad_poderes: int = player_car.get_power_count() if player_car.has_method("get_power_count") else 0
+			if cantidad_poderes > 0:
+				hud_power_label.text = "✨ Poder listo [Espacio / E] x%d" % cantidad_poderes
 				hud_power_label.modulate = Color(1.0, 0.86, 0.3)
 			else:
-				hud_power_label.text = "🛢️ Sin bidón (recoge las bases)"
+				hud_power_label.text = "✨ Sin poder (recoge las bases)"
 				hud_power_label.modulate = Color(0.72, 0.76, 0.82)
 		if hud_speed_label:
 			hud_speed_label.text = "Velocidad: %.0f km/h  |  Máx: %.0f km/h" % [absf(player_car.speed * 3.6), best_speed_kmh]

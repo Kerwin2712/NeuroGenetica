@@ -1,10 +1,10 @@
 extends SceneTree
 
-# Integración del sistema de Poderes (Bidón de Aceite):
-# - Bases de poderes en Copa (Race3D) y Autopista (Highway3D), con IA permitida.
+# Integración del sistema de poderes:
+# - Bases de aceite y congelación en Copa (Race3D) y Autopista (Highway3D).
 # - La Autopista ya no genera charcos de aceite automáticos en sus oleadas.
 # - Recogida física por jugador y por IA, inventario y HUD 1P.
-# - Sin despliegue manual: el input nativo de poderes queda desactivado en los vehículos.
+# - El input nativo queda desactivado; cada vehículo atiende sus teclas por ranura.
 
 var all_ok := true
 
@@ -51,14 +51,27 @@ func _probar_copa() -> void:
 	_check(bases.size() == SimulationManager3D.POWER_BASE_PLACEMENTS.size(), "La Copa coloca todas las bases previstas (real=%d)" % bases.size())
 	var todas_validas := true
 	var todas_en_pista := true
+	var hay_aceite := false
+	var hay_congelacion := false
 	for base_variant in bases:
 		var base := base_variant as Node3D
 		if base == null or not base.is_in_group("power_pickups"):
 			todas_validas = false
 			continue
-		if not bool(base.get("allow_ai_pickup")) or not bool(base.get("pickup_logic_enabled")):
+		if not bool(base.get("pickup_logic_enabled")):
 			todas_validas = false
-		if base.get_power_definition() == null:
+		var definition: PowerDefinition = base.get_power_definition()
+		if definition == null:
+			todas_validas = false
+		elif definition.get_power_id() == &"oil_trap":
+			hay_aceite = true
+			if not bool(base.get("allow_ai_pickup")):
+				todas_validas = false
+		elif definition.get_power_id() == &"freeze_effect":
+			hay_congelacion = true
+			if bool(base.get("allow_ai_pickup")):
+				todas_validas = false
+		else:
 			todas_validas = false
 		var punto: Vector3 = base.global_position
 		var min_dist := INF
@@ -68,7 +81,10 @@ func _probar_copa() -> void:
 				min_dist = minf(min_dist, d)
 			if min_dist > carrera.track.track_width * 0.5 + 0.5:
 				todas_en_pista = false
-	_check(todas_validas, "Las bases de Copa permiten IA, están armadas y usan el poder de aceite")
+	_check(
+		todas_validas and hay_aceite and hay_congelacion,
+		"La Copa mezcla bases de aceite (recogibles por IA) y congelación (solo jugadores)"
+	)
 	_check(todas_en_pista, "Todas las bases de Copa quedan dentro del ancho de pista")
 
 	# Reintentar una ronda debe reconstruir las bases desde cero.
@@ -100,14 +116,30 @@ func _probar_autopista() -> void:
 
 	_check(autopista.active_power_pickups.size() >= 1, "La Autopista genera bases de poderes por delante")
 	var base_valida := true
+	var hay_aceite := false
+	var hay_congelacion := false
 	for pickup in autopista.active_power_pickups:
 		if not is_instance_valid(pickup) or not pickup.is_in_group("power_pickups"):
 			base_valida = false
-		if bool(pickup.get("allow_ai_pickup")) == false or bool(pickup.get("pickup_logic_enabled")) == false:
+		if bool(pickup.get("pickup_logic_enabled")) == false:
 			base_valida = false
-		if pickup.get_power_definition() == null:
+		var definition: PowerDefinition = pickup.get_power_definition()
+		if definition == null:
 			base_valida = false
-	_check(base_valida, "Las bases de Autopista permiten IA, están armadas y usan el aceite")
+		elif definition.get_power_id() == &"oil_trap":
+			hay_aceite = true
+			if not bool(pickup.get("allow_ai_pickup")):
+				base_valida = false
+		elif definition.get_power_id() == &"freeze_effect":
+			hay_congelacion = true
+			if bool(pickup.get("allow_ai_pickup")):
+				base_valida = false
+		else:
+			base_valida = false
+	_check(
+		base_valida and hay_aceite and hay_congelacion,
+		"Las bases de Autopista mezclan aceite y congelación con permisos de recogida correctos"
+	)
 
 	# 1) Ninguna oleada automática debe crear OilTrap.
 	var hay_aceite_automatico := false
@@ -141,9 +173,23 @@ func _probar_autopista() -> void:
 	if not autopista.ai_cars.is_empty() and autopista.active_power_pickups.size() >= 2:
 		var base_ia: Node3D = null
 		for pickup in autopista.active_power_pickups:
-			if pickup != base_jugador and is_instance_valid(pickup):
+			if (
+				pickup != base_jugador
+				and is_instance_valid(pickup)
+				and bool(pickup.get("allow_ai_pickup"))
+			):
 				var anchor := pickup.get_node_or_null("PickupAnchor")
 				if anchor != null and anchor.visible:
+					base_ia = pickup
+					break
+		if base_ia == null:
+			autopista._spawn_power_pickup(-350.0)
+			for pickup in autopista.active_power_pickups:
+				if (
+					pickup != base_jugador
+					and is_instance_valid(pickup)
+					and bool(pickup.get("allow_ai_pickup"))
+				):
 					base_ia = pickup
 					break
 		if base_ia != null:
@@ -160,14 +206,14 @@ func _probar_autopista() -> void:
 					break
 	_check(recogio_ia, "Un auto IA recoge el bidón de una base de Autopista")
 
-	# 4) El HUD 1P informa del estado del bidón.
+	# 4) El HUD 1P informa del estado del inventario de poderes.
 	player.try_add_power("oil_trap")
 	autopista._update_hud()
 	var etiqueta := autopista.get_node_or_null("CanvasLayer/HUD/RightPanel/VBox/PowerLabel") as Label
-	_check(etiqueta != null and etiqueta.text.contains("Bidón listo") and etiqueta.text.contains("Espacio / E"), "El HUD 1P indica bidón listo y la tecla J1")
+	_check(etiqueta != null and etiqueta.text.contains("Poder listo") and etiqueta.text.contains("Espacio / E"), "El HUD 1P indica poder listo y la tecla J1")
 	player.clear_powers()
 	autopista._update_hud()
-	_check(etiqueta != null and etiqueta.text.contains("Sin bidón"), "El HUD 1P indica cuando no hay bidón")
+	_check(etiqueta != null and etiqueta.text.contains("Sin poder"), "El HUD 1P indica cuando no hay poderes")
 
 	autopista.queue_free()
 	await process_frame

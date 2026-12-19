@@ -80,8 +80,8 @@ func _actualizar_estado() -> void:
 		cantidad = int(sistema_poderes.call("get_power_count"))
 	if cantidad > 0:
 		var tecla := "Ctrl / Q" if jugador_slot == 1 else "Espacio / E"
-		estado_label.text = "🛢️ Bidón listo [%s] x%d" % [tecla, cantidad]
+		estado_label.text = "✨ Poder listo [%s] x%d" % [tecla, cantidad]
 		estado_label.modulate = Color(1.0, 0.86, 0.3)
 	else:
-		estado_label.text = "🛢️ Sin bidón"
+		estado_label.text = "✨ Sin poder"
 		estado_label.modulate = Color(0.72, 0.76, 0.82)

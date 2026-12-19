@@ -26,6 +26,9 @@ var max_health: float = 100.0
 var health: float = 100.0
 var is_alive: bool = true
 var is_frozen: bool = false
+var _power_freeze_remaining: float = 0.0
+var _power_freeze_total: float = 0.0
+var _power_key_was_down: bool = false
 var is_in_grass: bool = false
 var track_ref: Track3D = null
 
@@ -46,6 +49,7 @@ var oil_effect_remaining: float = 0.0    # Segundos restantes del efecto de acei
 var oil_effect_total: float = 0.0        # Duración total aplicada (para el fundido del overlay)
 var oil_controls_inverted: bool = false  # Verdadero mientras el giro está invertido
 var _oil_overlay: CanvasLayer = null     # Overlay de mancha resuelto por grupo
+var _freeze_overlay: CanvasLayer = null
 
 # Reaparición, invulnerabilidad temporal y antivuelco
 @export_group("Reaparición y modo fantasma")
@@ -173,8 +177,7 @@ func _ensure_power_system() -> Node:
 		sistema = VehiclePowerSystem.new()
 		sistema.name = "VehiclePowerSystem"
 		add_child(sistema)
-	# El input nativo de C++ (E/K por keycode) se desactiva: el inventario sólo
-	# se gestiona mediante la recogida de bases, sin despliegue manual.
+	# El input nativo se desactiva; la activación por jugador usa teclas físicas.
 	sistema.set_process_unhandled_input(false)
 	return sistema
 
@@ -183,6 +186,13 @@ func try_add_power(power: Variant) -> bool:
 	var sistema := _ensure_power_system()
 	if sistema.has_method("try_add_power"):
 		return sistema.call("try_add_power", power)
+	return false
+
+
+func try_use_power() -> bool:
+	var sistema := get_node_or_null("VehiclePowerSystem")
+	if sistema != null and sistema.has_method("try_use_power"):
+		return sistema.call("try_use_power")
 	return false
 
 
@@ -201,6 +211,88 @@ func clear_powers() -> void:
 	var sistema := get_node_or_null("VehiclePowerSystem")
 	if sistema != null and sistema.has_method("clear_powers"):
 		sistema.call("clear_powers")
+
+
+func execute_freeze_power(definition: Resource) -> bool:
+	if definition == null or definition.get("power_id") != &"freeze_effect":
+		return false
+	var duration_value: Variant = definition.get("effect_duration")
+	if typeof(duration_value) != TYPE_FLOAT and typeof(duration_value) != TYPE_INT:
+		return false
+	var manager := get_parent()
+	if manager == null or not manager.has_method("execute_freeze_power"):
+		return false
+	return bool(manager.call("execute_freeze_power", self, float(duration_value)))
+
+
+func apply_temporary_freeze(duration: float) -> bool:
+	if duration <= 0.0 or not is_alive or is_respawning or is_ghost or race_finished:
+		return false
+	_power_freeze_remaining = maxf(_power_freeze_remaining, duration)
+	_power_freeze_total = maxf(_power_freeze_total, _power_freeze_remaining)
+	is_frozen = true
+	_update_freeze_overlay()
+	return true
+
+
+func _update_temporary_freeze(delta: float) -> void:
+	if _power_freeze_remaining <= 0.0:
+		return
+	_power_freeze_remaining = maxf(0.0, _power_freeze_remaining - delta)
+	_update_freeze_overlay()
+	if _power_freeze_remaining > 0.0:
+		return
+	var manager := get_parent()
+	if (
+		manager != null
+		and manager.has_method("can_expire_power_freeze")
+		and not bool(manager.call("can_expire_power_freeze"))
+	):
+		return
+	is_frozen = false
+
+
+func clear_temporary_freeze() -> void:
+	var was_power_frozen := _power_freeze_remaining > 0.0
+	_power_freeze_remaining = 0.0
+	_power_freeze_total = 0.0
+	if was_power_frozen:
+		is_frozen = false
+	_update_freeze_overlay()
+
+
+func _get_freeze_overlay() -> CanvasLayer:
+	if is_instance_valid(_freeze_overlay):
+		return _freeze_overlay
+	var tree := get_tree()
+	if tree == null:
+		return null
+	_freeze_overlay = tree.get_first_node_in_group("freeze_overlay") as CanvasLayer
+	return _freeze_overlay
+
+
+func _update_freeze_overlay() -> void:
+	var overlay := _get_freeze_overlay()
+	if overlay == null:
+		return
+	var slot := 1 if manual_control_slot == LocalPlayerControls3D.PlayerSlot.JUGADOR_2 else 0
+	if is_player and overlay.has_method("set_freeze_progress_for_slot"):
+		overlay.call(
+			"set_freeze_progress_for_slot",
+			slot,
+			_power_freeze_remaining,
+			_power_freeze_total
+		)
+	elif overlay.has_method("hide_freeze_for_slot"):
+		overlay.call("hide_freeze_for_slot", slot)
+
+
+func _update_power_input(can_use: bool) -> void:
+	var slot := manual_control_slot if manual_control_slot >= 0 else LocalPlayerControls3D.PlayerSlot.JUGADOR_1
+	var pressed := is_player and LocalPlayerControls3D.is_power_pressed(slot)
+	if can_use and pressed and not _power_key_was_down:
+		try_use_power()
+	_power_key_was_down = pressed
 
 
 func _build_fallback_visual_car() -> Node3D:
@@ -390,8 +482,12 @@ func update_debug_rays_mesh():
 func _physics_process(delta: float):
 	# El aceite se actualiza siempre, antes de los estados congelado/muerto: si
 	# el temporizador se detuviera, la mancha en pantalla quedaría atascada.
+	_update_temporary_freeze(delta)
 	_update_oil_effect(delta)
 	_update_respawn_state(delta)
+	_update_power_input(
+		is_alive and not is_frozen and not is_respawning and not is_ghost and not race_finished
+	)
 
 	if impact_controller:
 		impact_controller.capture_pre_physics_velocity()
@@ -647,10 +743,11 @@ func _update_oil_overlay() -> void:
 		overlay.call("set_oil_progress", oil_effect_remaining, oil_effect_total)
 
 func _exit_tree() -> void:
-	# Si el vehículo abandona la escena, retirar su mancha para que no se quede
-	# pegada en la pantalla de resultados ni al volver al menú.
 	if not is_player:
 		return
+	var freeze_overlay := _get_freeze_overlay()
+	if freeze_overlay != null and freeze_overlay.has_method("hide_freeze_for_slot"):
+		freeze_overlay.call("hide_freeze_for_slot", _get_oil_overlay_slot())
 	var overlay := _get_oil_overlay()
 	if overlay == null:
 		return
@@ -800,6 +897,7 @@ func take_damage(amount: float):
 func die():
 	if not is_alive:
 		return
+	clear_temporary_freeze()
 	if is_ghost:
 		_exit_ghost()
 	is_alive = false
@@ -1028,6 +1126,9 @@ func _apply_ghost_transparency(node: Node, transparency: float) -> void:
 
 
 func reset_car(spawn_transform: Transform3D):
+	clear_temporary_freeze()
+	_power_key_was_down = false
+	is_frozen = false
 	if is_ghost:
 		_exit_ghost()
 	is_ghost = false

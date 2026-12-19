@@ -12,6 +12,7 @@
 [ext_resource type="Shader" uid="uid://dk0ivenvwb2jp" path="res://resources/shaders/oil_splatter_overlay.gdshader" id="11_gaf5f"]
 [ext_resource type="PackedScene" path="res://scenes/ui/oil_splatter_overlay.tscn" id="11_splatter_scene"]
 [ext_resource type="PackedScene" path="res://scenes/Poderes/Generadores/oil_power_pickup.tscn" id="12_oil_power_pickup"]
+[ext_resource type="Script" path="res://scripts/ui/FreezeOverlay.gd" id="13_freeze_overlay"]
 
 [sub_resource type="Environment" id="Environment_test"]
 background_mode = 1
@@ -213,6 +214,10 @@ script = ExtResource("7_oiloverlay")
 
 [node name="Smudge" parent="OilOverlay" unique_id=352922555 instance=ExtResource("11_splatter_scene")]
 material = SubResource("ShaderMaterial_q4pyg")
+
+[node name="FreezeOverlay" type="CanvasLayer" parent="."]
+layer = 0
+script = ExtResource("13_freeze_overlay")
 
 [node name="DesenfoqueTurbo" type="CanvasLayer" parent="." unique_id=1071823401]
 layer = 0
