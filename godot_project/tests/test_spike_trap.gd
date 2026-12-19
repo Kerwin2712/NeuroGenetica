@@ -85,8 +85,8 @@ func _find_by_class(node: Node, target_class: String) -> Node:
 	return null
 
 
-func _spawn_trap(trap_scene: PackedScene, world: Node3D, pos: Vector3, stop_animation: bool) -> SpikeTrap:
-	var trap := trap_scene.instantiate() as SpikeTrap
+func _spawn_trap(trap_scene: PackedScene, world: Node3D, pos: Vector3, stop_animation: bool) -> Node3D:
+	var trap := trap_scene.instantiate() as Node3D
 	# Se fija la posición antes de entrar al árbol para que la alineación
 	# automática use la superficie en Y = pos.y.
 	trap.position = pos
@@ -128,7 +128,7 @@ func _run() -> void:
 	# 1) Clase nativa, animación intacta, alineación enterrada y colliders.
 	# ------------------------------------------------------------------
 	print("-- 1) Clase, animación y alineación")
-	var trap_a := _spawn_trap(trap_scene, world, Vector3.ZERO, true)
+	var trap_a: Node3D = _spawn_trap(trap_scene, world, Vector3.ZERO, true)
 	await process_frame
 	await physics_frame
 
@@ -179,7 +179,7 @@ func _run() -> void:
 	#    cooldown y golpes periódicos.
 	# ------------------------------------------------------------------
 	print("-- 2) Estados de la animación, daño y cooldown")
-	var trap_b := _spawn_trap(trap_scene, world, Vector3(15.0, 0.0, 0.0), true)
+	var trap_b: Node3D = _spawn_trap(trap_scene, world, Vector3(15.0, 0.0, 0.0), true)
 	var puas_b := _find_by_name(trap_b, "Puas") as Node3D
 	var area_b := _find_by_name(trap_b, "AreaDano") as Area3D
 	var stub_b := _make_stub_vehicle(world, Vector3(15.0, 0.8, 0.0))
@@ -233,7 +233,7 @@ func _run() -> void:
 	# 3) Entrada real de un VehicleBody3D con las púas activas (take_damage oficial).
 	# ------------------------------------------------------------------
 	print("-- 3) body_entered con VehicleBody3D real")
-	var trap_c := _spawn_trap(trap_scene, world, Vector3(30.0, 0.0, 0.0), true)
+	var trap_c: Node3D = _spawn_trap(trap_scene, world, Vector3(30.0, 0.0, 0.0), true)
 	var puas_c := _find_by_name(trap_c, "Puas") as Node3D
 	puas_c.position.y = 0.25
 	for _i in range(4):
@@ -261,7 +261,7 @@ func _run() -> void:
 		_check(vehicle.is_alive, "Vehículo sigue vivo con un solo impacto (salud=%.1f)" % vehicle.health)
 
 	# Un vehículo ausente mientras las púas suben no recibe daño hasta entrar.
-	var trap_d := _spawn_trap(trap_scene, world, Vector3(45.0, 0.0, 0.0), true)
+	var trap_d: Node3D = _spawn_trap(trap_scene, world, Vector3(45.0, 0.0, 0.0), true)
 	var puas_d := _find_by_name(trap_d, "Puas") as Node3D
 	var stub_d := _make_stub_vehicle(world, Vector3(55.0, 0.8, 0.0))
 	puas_d.position.y = 0.25
