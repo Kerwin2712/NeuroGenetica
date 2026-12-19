@@ -51,7 +51,7 @@ godot --headless --path godot_project --script tests/smoke_flow.gd
 godot --headless --path godot_project --script tests/smoke_highway.gd
 ```
 
-Archivos de prueba: `smoke_flow.gd`, `smoke_menu_ui.gd`, `smoke_race_lifecycle.gd`, `smoke_highway.gd`, `test_speed_reducer.gd`, `test_turbo_obstacle.gd`, `test_oil_trap.gd`, `test_oil_trap_vehicle_body.gd`, `test_vehicle_body_turbo.gd`, `test_efecto_visual_turbo.gd`, `test_vehicle_body_ai.gd`, `test_audio_vehiculos.gd`, `test_race_positions.gd`, `test_color_personalizacion.gd`, `test_respawn_system.gd`, `test_vidas_autopista_2p.gd`, `test_power_system.gd`, `test_power_integration.gd`. Requieren `godot_project/bin/*.dll` recién compilado; sin él GDScript falla con `Could not find type "GodotBrain"`.
+Archivos de prueba: `smoke_flow.gd`, `smoke_menu_ui.gd`, `smoke_race_lifecycle.gd`, `smoke_highway.gd`, `test_speed_reducer.gd`, `test_turbo_obstacle.gd`, `test_oil_trap.gd`, `test_oil_trap_vehicle_body.gd`, `test_vehicle_body_turbo.gd`, `test_efecto_visual_turbo.gd`, `test_vehicle_body_ai.gd`, `test_audio_vehiculos.gd`, `test_race_positions.gd`, `test_color_personalizacion.gd`, `test_respawn_system.gd`, `test_vidas_autopista_2p.gd`, `test_power_system.gd`, `test_power_integration.gd`, `test_track_turbo_boxes.gd`. Requieren `godot_project/bin/*.dll` recién compilado; sin él GDScript falla con `Could not find type "GodotBrain"`.
 
 Los tests que simulan controles del jugador deben enviar **teclas físicas** (`InputEventKey` con `physical_keycode` + `Input.flush_buffered_events()`), no acciones `ui_*`: `LocalPlayerControls3D` lee `Input.is_physical_key_pressed` (A/D/W/S). Ignorar el flush deja la entrada acumulada y el vehículo no reacciona en headless.
 
@@ -142,15 +142,16 @@ El motor incluye un **turbo consumible** que se restablece al 100 % al inicio 
 - Escena base `scenes/obstacles/turbo_obstacle.tscn` (nodo raíz `Node3D` con el script):
   - `Area3D` + `CollisionShape3D`: sólo detección, capa 0 / máscara 1 (cuerpos de vehículos). No frena físicamente al coche.
   - `VisualIntact` (instancia de `scenes/obstacles/caja_madera.tscn`): estado sano usando la caja de madera (`res://textures/Obstacules/Caja de Madera/Caja_de_madera.glb`). La escena conserva su escala, su `Area3D` y sus máscaras de colisión.
-  - `VisualDestroyed` (`Node3D`): prototipo oculto al inicio (por ahora un cubo aplastado temporal, pendiente de asset definitivo).
+  - `VisualDestroyed` (`Node3D`): oculto al inicio y con una caja de madera destruida (`scenes/obstacles/caja_madera_destruida.tscn`) del mismo tamaño, color y textura que la caja intacta.
 - Al recibir `body_entered`, el obstáculo desactiva su `Area3D`, llama a `recharge_turbo(percent)` del vehículo, alterna `VisualIntact`/`VisualDestroyed` y arranca un `Timer` interno; al expirar hace `queue_free()`. La búsqueda del coche es por `has_method("recharge_turbo")`, sin acoplarse a la clase `RaceVehicle3D`.
 - Propiedades del Inspector:
   - `turbo_recharge_percent` (float, 25 por defecto): puntos porcentuales de turbo que recarga.
   - `destroy_disappear_delay` (float, 3 s por defecto): tiempo que permanece visible la versión destruida.
 - El código no conoce mallas ni tamaños: sólo alterna la visibilidad de los dos `Node3D`. Para reemplazar los prototipos visuales basta con editar/instanciar los hijos de `VisualIntact`/`VisualDestroyed` en la escena.
 - Integrado en `HighwayManager3D.gd`: las oleadas de obstáculos eligen ~18 % de turbo, ~34 % reductores y ~52 % barreras; las trampas de aceite ya **no** aparecen automáticamente en las oleadas. La escena es GDScript, así que se carga siempre sin depender de `ClassDB.class_exists("TurboObstacle")`.
+- En la pista de Copa (`Track3D.gd`), `place_turbo_boxes()` reparte `turbo_box_count` (4 por defecto) cajas aleatorias dentro del contenedor `TurboBoxes`. Parámetros exportados: `turbo_box_count`, `turbo_box_min_distance` (55 m), `turbo_box_lateral_margin` (2.5 m), `turbo_box_safe_zone_fraction` (0.08), `turbo_box_obstacle_clearance` (16 m) y `turbo_box_random_seed` (`0` = aleatoria). Evita reductores, trampas de púas, recogibles y las posiciones reservadas para las bases de poderes; cada caja guarda `track_fraction` como metadata.
 - Instanciado de ejemplo en `scenes/TestWorld3D.tscn` como nodo `TurboObstacleTest` (posición (0, 0, -3)) para pruebas manuales.
-- Test headless: `tests/test_turbo_obstacle.gd` (marcador `TURBO_OBSTACLE_RESULT=`).
+- Tests headless: `tests/test_turbo_obstacle.gd` (marcador `TURBO_OBSTACLE_RESULT=`) y `tests/test_track_turbo_boxes.gd` (marcador `TRACK_TURBO_BOXES_RESULT=`).
 
 ### Trampa de Aceite (`OilTrap`)
 

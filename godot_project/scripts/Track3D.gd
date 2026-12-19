@@ -25,6 +25,25 @@ const SPIKE_TRAP_AVOID_FRACTIONS: Array[float] = [
 @export_range(5.0, 100.0, 1.0) var spike_trap_obstacle_clearance: float = 16.0
 @export var spike_trap_random_seed: int = 0 # 0 = semilla aleatoria en cada carrera
 
+# Cajas de recarga de turbo: se reparten al azar por la pista de Copa.
+const TURBO_BOX_SCENE_PATH: String = "res://scenes/obstacles/turbo_obstacle.tscn"
+@export_range(0, 20, 1) var turbo_box_count: int = 4
+@export_range(10.0, 300.0, 1.0) var turbo_box_min_distance: float = 55.0
+@export_range(0.0, 8.0, 0.1) var turbo_box_lateral_margin: float = 2.5
+@export_range(0.0, 0.4, 0.01) var turbo_box_safe_zone_fraction: float = 0.08
+@export_range(5.0, 100.0, 1.0) var turbo_box_obstacle_clearance: float = 16.0
+@export var turbo_box_random_seed: int = 0 # 0 = semilla aleatoria en cada carrera
+
+## Copia de los puntos donde SimulationManager3D coloca las bases de poderes.
+## Se usan sólo para que los obstáculos aleatorios no se superpongan con ellas.
+const POWER_BASE_AVOID_PLACEMENTS: Array[Dictionary] = [
+	{"frac": 0.12, "lane_offset": -4.5},
+	{"frac": 0.30, "lane_offset": 4.5},
+	{"frac": 0.49, "lane_offset": -3.0},
+	{"frac": 0.68, "lane_offset": 3.0},
+	{"frac": 0.86, "lane_offset": -5.0}
+]
+
 const PROGRESO_POR_VUELTA: float = 8000.0
 const MARGEN_LATERAL_PUERTA: float = 1.0
 
@@ -44,6 +63,9 @@ var static_body_walls: StaticBody3D
 var spatial_tree: SpatialTree3D = null
 var debug_tree_mesh_instance: MeshInstance3D = null
 var spike_traps_root: Node3D = null
+var turbo_boxes_root: Node3D = null
+var turbo_box_fractions: Array[float] = []
+var _obstacle_positions: Array[Vector3] = []
 
 func _ready():
 	build_track()
@@ -108,9 +130,11 @@ func build_track():
 	generate_barriers_and_collisions()
 	generate_lane_markings()
 	generate_start_finish_line()
+	_obstacle_positions.clear()
 	place_track_obstacles()
 	place_power_pickups()
 	place_spike_traps()
+	place_turbo_boxes()
 
 	# Construir Árbol de Partición Espacial 3D (SpatialTree3D) para consultas O(log N)
 	build_spatial_tree()
@@ -141,6 +165,7 @@ func place_track_obstacles():
 		reducer.position = curr + norm * float(placements[i]["lane_offset"]) + Vector3(0.0, 0.08, 0.0)
 		reducer.basis = Basis(norm, Vector3.UP, -dir)
 		reducer.scale = Vector3(2.4, 1.0, 1.4)
+		_obstacle_positions.append(reducer.position)
 
 func place_power_pickups() -> void:
 	if centerline_points.size() < 20:
@@ -170,6 +195,7 @@ func place_power_pickups() -> void:
 		pickup.name = "OilPowerPickup_Track_%d" % (i + 1)
 		pickup.position = curr + norm * float(placements[i]["lane_offset"])
 		add_child(pickup)
+		_obstacle_positions.append(pickup.position)
 
 ## Coloca varias trampas de púas aleatorias a lo largo de la pista, respetando
 ## el ancho útil, la zona segura de salida/meta, la distancia mínima entre
@@ -254,6 +280,130 @@ func place_spike_traps() -> void:
 		if trap.has_method("align_top_to_surface"):
 			trap.call("align_top_to_surface", surface_y)
 		placed_fractions.append(frac)
+		_obstacle_positions.append(pos)
+
+## Coloca cajas de recarga de turbo aleatorias a lo largo de la pista,
+## respetando el ancho útil, la zona segura de salida/meta, la distancia
+## mínima entre cajas y la separación respecto al resto de obstáculos y bases.
+func place_turbo_boxes() -> void:
+	turbo_box_fractions.clear()
+	if centerline_points.size() < 20 or turbo_box_count <= 0:
+		return
+
+	var scene := load(TURBO_BOX_SCENE_PATH) as PackedScene
+	if scene == null:
+		push_error("Track3D: no se pudo cargar la escena de caja de turbo: " + TURBO_BOX_SCENE_PATH)
+		return
+
+	turbo_boxes_root = Node3D.new()
+	turbo_boxes_root.name = "TurboBoxes"
+	add_child(turbo_boxes_root)
+
+	var rng := RandomNumberGenerator.new()
+	if turbo_box_random_seed != 0:
+		rng.seed = turbo_box_random_seed
+	else:
+		rng.randomize()
+
+	var total := centerline_points.size()
+	var cumulative: Array[float] = []
+	var acc := 0.0
+	for i in range(total):
+		var a: Vector3 = centerline_points[i]
+		var b: Vector3 = centerline_points[(i + 1) % total]
+		acc += Vector2(b.x - a.x, b.z - a.z).length()
+		cumulative.append(acc)
+	var total_len := acc
+	if total_len < 1.0:
+		return
+
+	var safe := clampf(turbo_box_safe_zone_fraction, 0.0, 0.4)
+	var max_offset := maxf(track_width * 0.5 - turbo_box_lateral_margin - 1.0, 0.0)
+	var avoid_positions := _get_power_base_reserved_positions()
+	var placed_positions: Array[Vector3] = []
+	var attempts := 0
+	var max_attempts := turbo_box_count * 80
+
+	while turbo_box_fractions.size() < turbo_box_count and attempts < max_attempts:
+		attempts += 1
+		var frac := rng.randf_range(safe, 1.0 - safe)
+		if not _turbo_box_frac_is_valid(frac, total_len):
+			continue
+
+		var target_len := frac * total_len
+		var idx := 0
+		for i in range(total):
+			if cumulative[i] >= target_len:
+				idx = i
+				break
+		var curr: Vector3 = centerline_points[idx]
+		var nxt: Vector3 = centerline_points[(idx + 1) % total]
+		var dir := nxt - curr
+		dir.y = 0.0
+		if dir.length_squared() < 0.0001:
+			continue
+		dir = dir.normalized()
+		var norm := Vector3(-dir.z, 0.0, dir.x).normalized()
+		var offset := rng.randf_range(-max_offset, max_offset)
+		var pos := Vector3(curr.x + norm.x * offset, curr.y, curr.z + norm.z * offset)
+
+		if not _is_position_clear(pos, turbo_box_obstacle_clearance, avoid_positions):
+			continue
+		var too_close := false
+		for placed_pos in placed_positions:
+			if _horizontal_distance(pos, placed_pos) < turbo_box_obstacle_clearance:
+				too_close = true
+				break
+		if too_close:
+			continue
+
+		var box := scene.instantiate() as Node3D
+		if box == null:
+			continue
+		box.name = "TurboBox_%d" % (turbo_box_fractions.size() + 1)
+		box.set_meta("track_fraction", frac)
+		box.transform = Transform3D(Basis(norm, Vector3.UP, -dir), pos)
+		turbo_boxes_root.add_child(box)
+		turbo_box_fractions.append(frac)
+		placed_positions.append(pos)
+		_obstacle_positions.append(pos)
+
+func _turbo_box_frac_is_valid(frac: float, total_len: float) -> bool:
+	for other in turbo_box_fractions:
+		var d := absf(frac - other) * total_len
+		if minf(d, total_len - d) < turbo_box_min_distance:
+			return false
+	return true
+
+func _get_power_base_reserved_positions() -> Array[Vector3]:
+	var positions: Array[Vector3] = []
+	var total := centerline_points.size()
+	if total < 20:
+		return positions
+	for placement in POWER_BASE_AVOID_PLACEMENTS:
+		var idx := int(total * float(placement["frac"])) % total
+		var curr: Vector3 = centerline_points[idx]
+		var nxt: Vector3 = centerline_points[(idx + 1) % total]
+		var dir := nxt - curr
+		dir.y = 0.0
+		if dir.length_squared() < 0.0001:
+			continue
+		dir = dir.normalized()
+		var norm := Vector3(-dir.z, 0.0, dir.x).normalized()
+		positions.append(curr + norm * float(placement["lane_offset"]))
+	return positions
+
+func _is_position_clear(pos: Vector3, clearance: float, extra_positions: Array[Vector3] = []) -> bool:
+	for other in _obstacle_positions:
+		if _horizontal_distance(pos, other) < clearance:
+			return false
+	for other in extra_positions:
+		if _horizontal_distance(pos, other) < clearance:
+			return false
+	return true
+
+func _horizontal_distance(a: Vector3, b: Vector3) -> float:
+	return Vector2(a.x - b.x, a.z - b.z).length()
 
 func _spike_trap_frac_is_valid(frac: float, placed: Array[float], total_len: float) -> bool:
 	for other in placed:
