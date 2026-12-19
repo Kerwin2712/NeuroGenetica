@@ -1,6 +1,7 @@
 #include "register_types.hpp"
 #include "GodotBrain.hpp"
 #include "OilTrap.hpp"
+#include "SpikeTrap.hpp"
 #include "TurboObstacle.hpp"
 #include "PowerDefinition.hpp"
 #include "PowerRegistry.hpp"
@@ -21,6 +22,7 @@ void initialize_neurogenetica_module(ModuleInitializationLevel p_level) {
     ClassDB::register_class<GodotBrain>();
     ClassDB::register_class<TurboObstacle>();
     ClassDB::register_class<OilTrap>();
+    ClassDB::register_class<SpikeTrap>();
     ClassDB::register_class<PowerDefinition>();
     ClassDB::register_class<PowerRegistry>();
     ClassDB::register_class<VehiclePowerSystem>();
