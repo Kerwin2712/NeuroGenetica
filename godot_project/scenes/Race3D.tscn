@@ -8,6 +8,7 @@
 [ext_resource type="Shader" uid="uid://dk0ivenvwb2jp" path="res://resources/shaders/oil_splatter_overlay.gdshader" id="7_d5wc3"]
 [ext_resource type="PackedScene" path="res://scenes/ui/hud_carrera_3d.tscn" id="7_hud_carrera"]
 [ext_resource type="StyleBox" path="res://resources/styles/banner_inferior.tres" id="8_estilo_banner_inferior"]
+[ext_resource type="Script" path="res://scripts/ui/FreezeOverlay.gd" id="9_freeze_overlay"]
 
 [sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_wn0sm"]
 sky_top_color = Color(0.255024, 0.37992713, 0.9267342, 1)
@@ -292,6 +293,10 @@ script = ExtResource("4_oiloverlay")
 
 [node name="Smudge" parent="OilOverlay" unique_id=1848949140 instance=ExtResource("6_splatter_scene")]
 material = SubResource("ShaderMaterial_v7c2u")
+
+[node name="FreezeOverlay" type="CanvasLayer" parent="."]
+layer = 0
+script = ExtResource("9_freeze_overlay")
 
 [node name="DesenfoqueTurbo" type="CanvasLayer" parent="." unique_id=2107317492]
 layer = 0

@@ -19,6 +19,7 @@ sources = [
     "src/godot/PowerRegistry.cpp",
     "src/godot/VehiclePowerSystem.cpp",
     "src/godot/PowerPickupBase.cpp",
+    "src/godot/FreezePowerBehavior.cpp",
     "src/godot/OilTrapPowerBehavior.cpp",
     "src/godot/register_types.cpp"
 ]

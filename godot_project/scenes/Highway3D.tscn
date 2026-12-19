@@ -6,6 +6,7 @@
 [ext_resource type="Script" path="res://scripts/ui/DesenfoqueTurbo.gd" id="4_turbo_blur"]
 [ext_resource type="PackedScene" path="res://scenes/ui/oil_splatter_overlay.tscn" id="5_splatter_scene"]
 [ext_resource type="StyleBox" path="res://resources/styles/banner_inferior.tres" id="6_estilo_banner_inferior"]
+[ext_resource type="Script" path="res://scripts/ui/FreezeOverlay.gd" id="7_freeze_overlay"]
 
 [sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_1jmae"]
 sky_top_color = Color(0.255024, 0.37992713, 0.9267342, 1)
@@ -383,6 +384,10 @@ layer = 0
 script = ExtResource("3_oiloverlay")
 
 [node name="Smudge" parent="OilOverlay" instance=ExtResource("5_splatter_scene")]
+
+[node name="FreezeOverlay" type="CanvasLayer" parent="."]
+layer = 0
+script = ExtResource("7_freeze_overlay")
 
 [node name="DesenfoqueTurbo" type="CanvasLayer" parent="."]
 layer = 0

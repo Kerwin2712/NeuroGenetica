@@ -1,0 +1,13 @@
+[gd_resource type="PowerDefinition" script_class="FreezePowerDefinition" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://scripts/powers/FreezePowerDefinition.gd" id="1_script"]
+[ext_resource type="Texture2D" path="res://textures/ui/Iconos de Poderes/freeze_effect_icon.svg" id="2_icon"]
+[ext_resource type="PackedScene" path="res://scenes/Poderes/Congelacion/freeze_pickup_visual.tscn" id="3_visual"]
+
+[resource]
+script = ExtResource("1_script")
+power_id = &"freeze_effect"
+display_name = "Congelación"
+pickup_model_scene = ExtResource("3_visual")
+hud_icon = ExtResource("2_icon")
+effect_duration = 2.0

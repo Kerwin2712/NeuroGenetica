@@ -2,6 +2,7 @@ extends Node3D
 
 const CAR3D_SCENE: PackedScene = preload("res://scenes/Car3D.tscn")
 const VEHICLE_BODY_SCENE: PackedScene = preload("res://scenes/vehicle_body_3d.tscn")
+const FREEZE_POWER_PICKUP_SCENE: PackedScene = preload("res://scenes/Poderes/Generadores/freeze_power_pickup.tscn")
 const SPLIT_SCREEN_SCRIPT: Script = preload("res://scripts/SplitScreenManager3D.gd")
 
 @onready var car: Node3D = $Car3D
@@ -48,6 +49,14 @@ func _ready() -> void:
 	split_screen.name = "SplitScreenManager3D"
 	add_child(split_screen)
 
+	var freeze_pickup := FREEZE_POWER_PICKUP_SCENE.instantiate() as Node3D
+	if freeze_pickup == null:
+		push_error("No se pudo crear la base de congelación del mundo de pruebas.")
+	else:
+		freeze_pickup.name = "FreezePowerPickupTest"
+		freeze_pickup.position = Vector3(0.0, 0.05, 0.0)
+		add_child(freeze_pickup)
+
 	camera.make_current()
 	camera.current_mode = CameraRig3D.CameraMode.CHASE_CAM
 	camera.target_car = car
@@ -93,6 +102,23 @@ func reset_car() -> void:
 			second_car.reset_car(Transform3D(Basis(Vector3.UP, PI), Vector3(3.0, 0.0, 8.0)))
 	camera.focus_on_car(car, true)
 	split_screen.update_targets([car, second_car] if is_instance_valid(second_car) else [car])
+
+
+func execute_freeze_power(source: Node3D, duration: float) -> bool:
+	if player_count < 2 or duration <= 0.0 or not is_instance_valid(source):
+		return false
+	var target: Node3D = null
+	if source == car:
+		target = second_car
+	elif source == second_car:
+		target = car
+	if not is_instance_valid(target) or not target.has_method("apply_temporary_freeze"):
+		return false
+	return bool(target.call("apply_temporary_freeze", duration))
+
+
+func can_expire_power_freeze() -> bool:
+	return true
 
 
 func _on_vehicle_selected(index: int) -> void:
