@@ -6,6 +6,25 @@ const POWER_PICKUP_SCENE_PATH := "res://scenes/Poderes/Generadores/oil_power_pic
 @export var track_width: float = 22.0  # Ancho de pista para 4-5 carriles
 @export var barrier_height: float = 2.2
 
+# Trampas de púas: pool de escenas reutilizable (basta añadir aquí la variante
+# de piedra u otra para que entren en el sorteo aleatorio sin tocar código).
+const SPIKE_TRAP_SCENE_PATHS: Array[String] = [
+	"res://scenes/Trampas/trampa_puas.tscn"
+]
+# Duración del ciclo de las púas (sólo para repartir el desfase inicial).
+const SPIKE_TRAP_CYCLE_LENGTH: float = 4.0
+# Fracciones de la pista ocupadas por reductores, bases de poderes y recogibles:
+# las trampas de púas evitan acercarse para no solaparse.
+const SPIKE_TRAP_AVOID_FRACTIONS: Array[float] = [
+	0.12, 0.22, 0.30, 0.46, 0.49, 0.54, 0.68, 0.80, 0.86
+]
+@export_range(0, 20, 1) var spike_trap_count: int = 6
+@export_range(10.0, 300.0, 1.0) var spike_trap_min_distance: float = 55.0
+@export_range(0.0, 8.0, 0.1) var spike_trap_lateral_margin: float = 2.5
+@export_range(0.0, 0.4, 0.01) var spike_trap_safe_zone_fraction: float = 0.08
+@export_range(5.0, 100.0, 1.0) var spike_trap_obstacle_clearance: float = 16.0
+@export var spike_trap_random_seed: int = 0 # 0 = semilla aleatoria en cada carrera
+
 const PROGRESO_POR_VUELTA: float = 8000.0
 const MARGEN_LATERAL_PUERTA: float = 1.0
 
@@ -24,6 +43,7 @@ var static_body_walls: StaticBody3D
 # Optimiza la localización en pista y consultas espaciales en O(log N)
 var spatial_tree: SpatialTree3D = null
 var debug_tree_mesh_instance: MeshInstance3D = null
+var spike_traps_root: Node3D = null
 
 func _ready():
 	build_track()
@@ -90,6 +110,7 @@ func build_track():
 	generate_start_finish_line()
 	place_track_obstacles()
 	place_power_pickups()
+	place_spike_traps()
 
 	# Construir Árbol de Partición Espacial 3D (SpatialTree3D) para consultas O(log N)
 	build_spatial_tree()
@@ -149,6 +170,101 @@ func place_power_pickups() -> void:
 		pickup.name = "OilPowerPickup_Track_%d" % (i + 1)
 		pickup.position = curr + norm * float(placements[i]["lane_offset"])
 		add_child(pickup)
+
+## Coloca varias trampas de púas aleatorias a lo largo de la pista, respetando
+## el ancho útil, la zona segura de salida/meta, la distancia mínima entre
+## trampas y la separación respecto a reductores, bases y recogibles.
+func place_spike_traps() -> void:
+	if centerline_points.size() < 20 or spike_trap_count <= 0:
+		return
+
+	var scenes: Array[PackedScene] = []
+	for path in SPIKE_TRAP_SCENE_PATHS:
+		var scene := load(path) as PackedScene
+		if scene != null:
+			scenes.append(scene)
+	if scenes.is_empty():
+		push_error("Track3D: no se pudo cargar ninguna escena de trampa de púas.")
+		return
+
+	spike_traps_root = Node3D.new()
+	spike_traps_root.name = "SpikeTraps"
+	add_child(spike_traps_root)
+
+	var rng := RandomNumberGenerator.new()
+	if spike_trap_random_seed != 0:
+		rng.seed = spike_trap_random_seed
+	else:
+		rng.randomize()
+
+	var total := centerline_points.size()
+	# Longitud acumulada por punto para muestrear por distancia real de pista.
+	var cumulative: Array[float] = []
+	var acc := 0.0
+	for i in range(total):
+		var a: Vector3 = centerline_points[i]
+		var b: Vector3 = centerline_points[(i + 1) % total]
+		acc += Vector2(b.x - a.x, b.z - a.z).length()
+		cumulative.append(acc)
+	var total_len := acc
+	if total_len < 1.0:
+		return
+
+	var safe := clampf(spike_trap_safe_zone_fraction, 0.0, 0.4)
+	var max_offset := maxf(track_width * 0.5 - spike_trap_lateral_margin - 1.0, 0.0)
+	var placed_fractions: Array[float] = []
+	var attempts := 0
+	var max_attempts := spike_trap_count * 80
+
+	while placed_fractions.size() < spike_trap_count and attempts < max_attempts:
+		attempts += 1
+		var frac := rng.randf_range(safe, 1.0 - safe)
+		if not _spike_trap_frac_is_valid(frac, placed_fractions, total_len):
+			continue
+
+		var target_len := frac * total_len
+		var idx := 0
+		for i in range(total):
+			if cumulative[i] >= target_len:
+				idx = i
+				break
+		var curr: Vector3 = centerline_points[idx]
+		var nxt: Vector3 = centerline_points[(idx + 1) % total]
+		var dir := nxt - curr
+		dir.y = 0.0
+		if dir.length_squared() < 0.0001:
+			continue
+		dir = dir.normalized()
+		var norm := Vector3(-dir.z, 0.0, dir.x).normalized()
+		var offset := rng.randf_range(-max_offset, max_offset)
+
+		var scene := scenes[rng.randi_range(0, scenes.size() - 1)]
+		var trap := scene.instantiate() as Node3D
+		if trap == null:
+			continue
+		trap.name = "SpikeTrap_%d" % (placed_fractions.size() + 1)
+		# Desfase aleatorio dentro del ciclo para que no salgan todas a la vez.
+		trap.set("start_delay", rng.randf_range(0.0, SPIKE_TRAP_CYCLE_LENGTH))
+		var surface_y := curr.y
+		var pos := Vector3(curr.x + norm.x * offset, surface_y, curr.z + norm.z * offset)
+		# Se orienta como la pista antes de entrar al árbol para que la
+		# alineación automática use la Y real del asfalto del tramo.
+		trap.transform = Transform3D(Basis(norm, Vector3.UP, -dir), pos)
+		spike_traps_root.add_child(trap)
+		if trap.has_method("align_top_to_surface"):
+			trap.call("align_top_to_surface", surface_y)
+		placed_fractions.append(frac)
+
+func _spike_trap_frac_is_valid(frac: float, placed: Array[float], total_len: float) -> bool:
+	for other in placed:
+		var d := absf(frac - other) * total_len
+		if minf(d, total_len - d) < spike_trap_min_distance:
+			return false
+	for avoid_frac in SPIKE_TRAP_AVOID_FRACTIONS:
+		var d := absf(frac - avoid_frac) * total_len
+		if minf(d, total_len - d) < spike_trap_obstacle_clearance:
+			return false
+	return true
 
 func build_spatial_tree():
 	var min_v = Vector3(INF, -5, INF)

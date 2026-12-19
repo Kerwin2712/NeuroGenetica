@@ -39,6 +39,9 @@ const DISTANCIA_REAPARICION_LIDER_2P: float = 18.0
 
 const SPEED_REDUCER_SCENE: PackedScene = preload("res://scenes/obstacles/reductor_velocidad.tscn")
 const TURBO_OBSTACLE_SCENE_PATH: String = "res://scenes/obstacles/turbo_obstacle.tscn"
+const SPIKE_TRAP_SCENE_PATHS: Array[String] = ["res://scenes/Trampas/trampa_puas.tscn"]
+const SPIKE_TRAP_SURFACE_Y: float = 0.02
+const SPIKE_TRAP_CYCLE_LENGTH: float = 4.0
 const POWER_PICKUP_SCENE_PATH: String = "res://scenes/Poderes/Generadores/oil_power_pickup.tscn"
 const POWER_PICKUP_RESPAWN_TIME: float = 6.0
 const SPLIT_SCREEN_SCRIPT: Script = preload("res://scripts/SplitScreenManager3D.gd")
@@ -50,6 +53,13 @@ var _turbo_obstacle_scene: PackedScene = null
 # La base de poderes usa clases nativas (GDExtension); se carga de forma
 # perezosa y protegida para no romper el modo si el DLL no está disponible.
 var _power_pickup_scene: PackedScene = null
+# Pool de escenas de trampas de púas (se carga de forma perezosa).
+var _spike_trap_scenes: Array[PackedScene] = []
+var _spike_trap_scenes_loaded: bool = false
+
+## Probabilidad de que un carril bloqueado de la oleada sea trampa de púas.
+## El resto se reparte entre turbo, reductor y barrera sólida.
+@export_range(0.0, 0.5, 0.01) var spike_trap_spawn_probability: float = 0.14
 
 const AI_NAMES: Array[String] = [
 	"IA Interceptor",
@@ -864,13 +874,17 @@ func _spawn_obstacle_wave(z_pos: float) -> void:
 
 	for i in range(count):
 		var lane_x: float = lanes[i]
-		# El aceite ya no aparece de forma automática en las oleadas. ~18% Turbo
-		# destructible, ~34% Reductores y ~48% Barreras sólidas.
+		# El aceite ya no aparece de forma automática en las oleadas. ~16% Turbo
+		# destructible, ~30% Reductores, ~14% Trampas de púas (configurable) y
+		# ~40% Barreras sólidas. La oleada siempre deja carriles libres.
 		var roll := randf()
-		if roll < 0.18:
+		var spike_upper := 0.46 + clampf(spike_trap_spawn_probability, 0.0, 0.5)
+		if roll < 0.16:
 			_spawn_turbo_obstacle(Vector3(lane_x, 0.0, z_pos))
-		elif roll < 0.52:
+		elif roll < 0.46:
 			_spawn_speed_reducer(Vector3(lane_x, 0.06, z_pos))
+		elif roll < spike_upper:
+			_spawn_spike_trap(Vector3(lane_x, 0.0, z_pos))
 		else:
 			_spawn_traffic_barrier(Vector3(lane_x, 0.0, z_pos))
 
@@ -894,6 +908,34 @@ func _spawn_turbo_obstacle(pos: Vector3) -> void:
 	obstacles_root.add_child(obstacle)
 	obstacle.position = pos
 	active_obstacles.append(obstacle)
+
+func _load_spike_trap_scenes() -> Array[PackedScene]:
+	if _spike_trap_scenes_loaded:
+		return _spike_trap_scenes
+	_spike_trap_scenes_loaded = true
+	_spike_trap_scenes.clear()
+	for path in SPIKE_TRAP_SCENE_PATHS:
+		var scene := load(path) as PackedScene
+		if scene != null:
+			_spike_trap_scenes.append(scene)
+	return _spike_trap_scenes
+
+func _spawn_spike_trap(pos: Vector3) -> void:
+	var scenes := _load_spike_trap_scenes()
+	if scenes.is_empty():
+		return
+	var trap := scenes[randi_range(0, scenes.size() - 1)].instantiate() as Node3D
+	if trap == null:
+		return
+	trap.name = "SpikeTrap"
+	trap.set("start_delay", randf_range(0.0, SPIKE_TRAP_CYCLE_LENGTH))
+	# Se fija la altura del asfalto antes de entrar al árbol para que la
+	# alineación automática entierre el cubo y deje sólo la salida al ras.
+	trap.position = Vector3(pos.x, SPIKE_TRAP_SURFACE_Y, pos.z)
+	obstacles_root.add_child(trap)
+	if trap.has_method("align_top_to_surface"):
+		trap.call("align_top_to_surface", SPIKE_TRAP_SURFACE_Y)
+	active_obstacles.append(trap)
 
 # ------------------------------------------------------------------------------
 # Bases de Poderes Reciclables (Bidón de Aceite)
