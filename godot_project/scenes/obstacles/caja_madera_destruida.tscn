@@ -1,0 +1,58 @@
+[gd_scene format=3]
+
+[ext_resource type="Texture2D" path="res://textures/Obstacules/Caja de Madera/Caja_de_madera_Wooden_box_BaseColor.png" id="1_mb82n"]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_8w7b3"]
+resource_name = "Madera_caja"
+albedo_texture = ExtResource("1_mb82n")
+roughness = 0.88
+
+[sub_resource type="BoxMesh" id="BoxMesh_nl805"]
+material = SubResource("StandardMaterial3D_8w7b3")
+size = Vector3(1, 0.18, 1)
+
+[sub_resource type="BoxMesh" id="BoxMesh_0ryeg"]
+material = SubResource("StandardMaterial3D_8w7b3")
+size = Vector3(0.96, 0.84, 0.1)
+
+[sub_resource type="BoxMesh" id="BoxMesh_3chpr"]
+material = SubResource("StandardMaterial3D_8w7b3")
+size = Vector3(0.1, 0.8, 0.92)
+
+[sub_resource type="BoxMesh" id="BoxMesh_ftlsm"]
+material = SubResource("StandardMaterial3D_8w7b3")
+size = Vector3(0.92, 0.1, 0.28)
+
+[sub_resource type="BoxMesh" id="BoxMesh_n4e0o"]
+material = SubResource("StandardMaterial3D_8w7b3")
+size = Vector3(0.42, 0.1, 0.22)
+
+[sub_resource type="BoxMesh" id="BoxMesh_urrwn"]
+material = SubResource("StandardMaterial3D_8w7b3")
+size = Vector3(0.3, 0.09, 0.18)
+
+[node name="CajaMaderaDestruida" type="Node3D" unique_id=1929808618]
+
+[node name="Base" type="MeshInstance3D" parent="." unique_id=748701506]
+transform = Transform3D(0.99680173, 0, 0.07991469, 0, 1, 0, -0.07991469, 0, 0.99680173, 0, 0.09, 0)
+mesh = SubResource("BoxMesh_nl805")
+
+[node name="TablaFrontal" type="MeshInstance3D" parent="." unique_id=1693246682]
+transform = Transform3D(1, 0, 0, 0, 0.97589745, -0.21822962, 0, 0.21822962, 0.97589745, 0, 0.42, -0.25)
+mesh = SubResource("BoxMesh_0ryeg")
+
+[node name="TablaLateral" type="MeshInstance3D" parent="." unique_id=337626154]
+transform = Transform3D(0.96891242, 0.24740396, 0, -0.24740396, 0.96891242, 0, 0, 0, 1, -0.31, 0.4, -0.02)
+mesh = SubResource("BoxMesh_3chpr")
+
+[node name="TablaCruzada" type="MeshInstance3D" parent="." unique_id=187258189]
+transform = Transform3D(0.8525245, 0, 0.52268726, 0, 1, 0, -0.52268726, 0, 0.8525245, 0.02, 0.78, -0.05)
+mesh = SubResource("BoxMesh_ftlsm")
+
+[node name="AstillaA" type="MeshInstance3D" parent="." unique_id=2002514489]
+transform = Transform3D(0.7960838, 0, -0.6051864, 0, 1, 0, 0.6051864, 0, 0.7960838, 0.24, 0.29, 0.2)
+mesh = SubResource("BoxMesh_n4e0o")
+
+[node name="AstillaB" type="MeshInstance3D" parent="." unique_id=312561182]
+transform = Transform3D(0.4535961, 0, 0.8912074, 0, 1, 0, -0.8912074, 0, 0.4535961, -0.3, 0.24, 0.3)
+mesh = SubResource("BoxMesh_urrwn")

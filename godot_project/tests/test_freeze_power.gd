@@ -20,7 +20,7 @@ func _run() -> void:
 	_test_resources()
 	await _test_cup()
 	await _test_highway()
-	await _test_car3d()
+	await _test_test_world_vehicles()
 	print("FREEZE_POWER_RESULT=%s" % ("PASS" if all_ok else "FAIL"))
 	quit(0 if all_ok else 1)
 
@@ -210,8 +210,8 @@ func _test_highway() -> void:
 	await process_frame
 
 
-func _test_car3d() -> void:
-	print("-- Mundo de pruebas: congelación con Car3D --")
+func _test_test_world_vehicles() -> void:
+	print("-- Mundo de pruebas: congelación con RaceVehicle3D --")
 	var world := load("res://scenes/TestWorld3D.tscn").instantiate() as Node3D
 	root.add_child(world)
 	await process_frame
@@ -221,10 +221,10 @@ func _test_car3d() -> void:
 	await process_frame
 	await process_frame
 
-	var source := world.get("car") as Car3D
-	var target := world.get("second_car") as Car3D
+	var source := world.get("car") as RaceVehicle3D
+	var target := world.get("second_car") as RaceVehicle3D
 	if not is_instance_valid(source) or not is_instance_valid(target):
-		_check(false, "TestWorld3D crea dos instancias de Car3D")
+		_check(false, "TestWorld3D crea dos instancias de RaceVehicle3D")
 		world.queue_free()
 		await process_frame
 		return
@@ -237,9 +237,9 @@ func _test_car3d() -> void:
 		await process_frame
 		return
 	var duration := float(definition.get("effect_duration"))
-	_check(source.try_add_power(definition), "Car3D añade congelación al inventario")
-	_check(source.try_use_power(), "Car3D ejecuta el poder contra el segundo jugador")
-	_check(target.is_frozen, "Car3D aplica el efecto al vehículo rival")
+	_check(source.try_add_power(definition), "RaceVehicle3D añade congelación al inventario")
+	_check(source.try_use_power(), "RaceVehicle3D ejecuta el poder contra el segundo jugador")
+	_check(target.is_frozen, "RaceVehicle3D aplica el efecto al vehículo rival")
 	var overlay := world.get_tree().get_first_node_in_group("freeze_overlay")
 	_check(
 		overlay != null
@@ -248,7 +248,7 @@ func _test_car3d() -> void:
 		"TestWorld3D limita el degradado a la mitad del vehículo afectado"
 	)
 	target._update_temporary_freeze(duration)
-	_check(not target.is_frozen, "Car3D termina el efecto al vencer la duración")
+	_check(not target.is_frozen, "RaceVehicle3D termina el efecto al vencer la duración")
 	world.queue_free()
 	await process_frame
 	await process_frame

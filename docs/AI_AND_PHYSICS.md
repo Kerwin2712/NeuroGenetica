@@ -1,6 +1,6 @@
 # 🧠 Física, Redes Neuronales y Neuroevolución
 
-Este documento detalla los principios matemáticos, el modelo físico vehicular y la arquitectura de aprendizaje por neuroevolución implementados en **NeuroGenetica**. Estas formulaciones rigen tanto el motor principal **3D en Godot Engine 4 (`Car3D.gd` + `GodotBrain` C++17)** —proyectado sobre el plano horizontal $(X, Z)$ con colisiones y sistema de energía de 100 HP— como el núcleo original 2D en C++.
+Este documento detalla los principios matemáticos, el modelo físico vehicular y la arquitectura de aprendizaje por neuroevolución implementados en **NeuroGenetica**. Estas formulaciones rigen tanto el motor principal **3D en Godot Engine 4 (`vehicle_body_3d.gd` / `RaceVehicle3D` + `GodotBrain` C++17)** —proyectado sobre el plano horizontal $(X, Z)$ con colisiones y sistema de energía de 100 HP— como el núcleo original 2D en C++.
 
 ---
 

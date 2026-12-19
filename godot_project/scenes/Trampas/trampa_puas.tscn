@@ -43,17 +43,20 @@ _data = {
 &"ciclo_puas": SubResource("Animation_t087x")
 }
 
-[node name="Trampa_puas" unique_id=1350493872 instance=ExtResource("1_hi1k4")]
+[node name="Trampa_puas" type="SpikeTrap" unique_id=1350493872]
 
-[node name="Puas" parent="Trampa-puas" parent_id_path=PackedInt32Array(90391690) index="1" unique_id=1595077056]
+[node name="Trampa_puas" parent="." index="0" instance=ExtResource("1_hi1k4")]
+
+[node name="Puas" parent="Trampa_puas/Trampa-puas" index="1" unique_id=1595077056]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.4, 0)
 
-[node name="AreaDano" type="Area3D" parent="Trampa-puas/Puas" index="0" unique_id=1157478295]
+[node name="AreaDano" type="Area3D" parent="Trampa_puas/Trampa-puas/Puas" index="0" unique_id=1157478295]
 
-[node name="CollisionShape3D" type="CollisionShape3D" parent="Trampa-puas/Puas/AreaDano" index="0" unique_id=720314898]
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Trampa_puas/Trampa-puas/Puas/AreaDano" index="0" unique_id=720314898]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.0012207031, 1.5, 0.00076293945)
 shape = SubResource("BoxShape3D_kenls")
 
 [node name="Ciclo_puas" type="AnimationPlayer" parent="." index="1" unique_id=128986235]
+root_node = NodePath("../Trampa_puas")
 libraries/ = SubResource("AnimationLibrary_wyppm")
 autoplay = &"ciclo_puas"

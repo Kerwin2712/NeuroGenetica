@@ -173,6 +173,7 @@ func _build_seed(cfg: Dictionary, steer_gain: float, brake_gain: float, jitter: 
 		jitter
 	)
 
+## RaceVehicle3D tiene el frente en +Z; la parrilla de Track3D apunta a -Z.
 func _body_spawn_transform(car_transform: Transform3D) -> Transform3D:
 	var body_transform := car_transform
 	body_transform.basis = Basis(Vector3.UP, PI) * body_transform.basis
@@ -201,7 +202,6 @@ func _spawn_grid_10() -> void:
 		cars.append(car)
 		car_speed_accum.append(0.0)
 		car_speed_samples.append(0)
-
 func _start_tier(idx: int) -> void:
 	tier_idx = idx
 	gen_idx = 1

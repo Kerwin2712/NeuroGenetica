@@ -14,7 +14,7 @@ namespace godot {
  * Trampa de aceite (charco en el suelo).
  *
  * Es un nodo de sólo detección: su Area3D usa la capa física de los vehículos
- * (capa 1, compartida por `VehicleBody3D` y el legado `Car3D`), de modo que el
+ * (capa 1, compartida por los vehículos), de modo que el
  * coche no frena ni choca contra el líquido. Al entrar un vehículo se delega el
  * efecto en el propio vehículo mediante el método `apply_oil_effect(duration)`,
  * manteniendo esta clase desacoplada del modelo concreto y de la interfaz (la

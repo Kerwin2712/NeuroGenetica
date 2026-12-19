@@ -29,6 +29,7 @@ sources = [
     "src/godot/GodotEvolution.cpp",
     "src/godot/TurboObstacle.cpp",
     "src/godot/OilTrap.cpp",
+    "src/godot/SpikeTrap.cpp",
     "src/godot/PowerDefinition.cpp",
     "src/godot/PowerBehavior.cpp",
     "src/godot/PowerRegistry.cpp",

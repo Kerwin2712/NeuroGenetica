@@ -13,6 +13,7 @@
 [ext_resource type="PackedScene" path="res://scenes/ui/oil_splatter_overlay.tscn" id="11_splatter_scene"]
 [ext_resource type="PackedScene" path="res://scenes/Poderes/Generadores/oil_power_pickup.tscn" id="12_oil_power_pickup"]
 [ext_resource type="Script" path="res://scripts/ui/FreezeOverlay.gd" id="13_freeze_overlay"]
+[ext_resource type="PackedScene" uid="uid://cbqfcb0hao5u5" path="res://scenes/Trampas/trampa_puas.tscn" id="13_spike_trap"]
 
 [sub_resource type="Environment" id="Environment_test"]
 background_mode = 1
@@ -72,7 +73,7 @@ mesh = SubResource("Mesh_ground")
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.5, 0)
 shape = SubResource("Shape_ground")
 
-[node name="Car3D" parent="." unique_id=867176345 instance=ExtResource("9_vehicle_body")]
+[node name="Vehicle" parent="." unique_id=867176345 instance=ExtResource("9_vehicle_body")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 8)
 car_name = "Auto de prueba"
 is_player = true
@@ -199,6 +200,9 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8, 0, -5.760949)
 
 [node name="OilTrap" parent="." unique_id=1558393466 instance=ExtResource("7_angbq")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -15.55081, 0, 0)
+
+[node name="SpikeTrapTest" parent="." unique_id=1558393467 instance=ExtResource("13_spike_trap")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -14)
 
 [node name="PowerPickups" type="Node3D" parent="." unique_id=19128453]
 
