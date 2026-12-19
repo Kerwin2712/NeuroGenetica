@@ -56,8 +56,8 @@ func _wait_until_freed(node: Node, timeout: float) -> float:
 	return float(Time.get_ticks_msec() - start) / 1000.0
 
 
-func _make_car(scene: PackedScene, is_player: bool, slot: int) -> Car3D:
-	var car := scene.instantiate() as Car3D
+func _make_car(scene: PackedScene, is_player: bool, slot: int) -> RaceVehicle3D:
+	var car := scene.instantiate() as RaceVehicle3D
 	car.is_player = is_player
 	car.manual_control_slot = slot if is_player else 0
 	root.add_child(car)
@@ -139,7 +139,7 @@ func _run() -> void:
 	split_manager.name = "SplitScreenManager3D"
 	root.add_child(split_manager)
 
-	var car_scene := load("res://scenes/Car3D.tscn") as PackedScene
+	var car_scene := load("res://scenes/vehicle_body_3d.tscn") as PackedScene
 	var trap_scene := load("res://scenes/Trampas/oil_trap.tscn") as PackedScene
 	var p1 := _make_car(car_scene, true, 0)
 	var p2 := _make_car(car_scene, true, 1)
@@ -162,7 +162,7 @@ func _run() -> void:
 
 	# J1 pisa primero: empieza la cuenta de 0.8 s sin ocultar el charco.
 	var first_hit_ms := Time.get_ticks_msec()
-	trap.call("_on_body_entered", p1.ball)
+	trap.call("_on_body_entered", p1)
 	_check(p1.is_under_oil_effect() and p1.oil_controls_inverted, "J1 recibe el efecto completo")
 	_check(is_equal_approx(p1.oil_effect_remaining, 5.0), "J1 tiene duración 5.0 s")
 	_check(bool(overlay.call("is_smudge_visible_for_slot", 0)), "Mancha visible en pantalla de J1")
@@ -179,14 +179,14 @@ func _run() -> void:
 	# Rebote del mismo vehículo: no reinicia su temporizador.
 	await create_timer(0.12).timeout
 	var remaining_before_rehit: float = p1.oil_effect_remaining
-	trap.call("_on_body_entered", p1.ball)
+	trap.call("_on_body_entered", p1)
 	_check(p1.oil_effect_remaining < remaining_before_rehit + 0.01 and
 		p1.oil_effect_remaining < 4.99,
 		"El mismo vehículo no re-aplica ni reinicia el efecto")
 
 	# J2 y la IA pisan dentro de la permanencia (sin reiniciar la cuenta).
 	await create_timer(0.13).timeout
-	trap.call("_on_body_entered", p2.ball)
+	trap.call("_on_body_entered", p2)
 	_check(p2.is_under_oil_effect() and p2.oil_controls_inverted,
 		"J2 recibe el efecto completo dentro de disappear_delay")
 	_check(p2.oil_effect_remaining > 4.8, "J2 arranca con sus 5.0 s propios")
@@ -195,7 +195,7 @@ func _run() -> void:
 	_check(bool(overlay.call("is_smudge_visible_for_slot", 0)),
 		"La mancha de J1 sigue visible")
 
-	trap.call("_on_body_entered", ai.ball)
+	trap.call("_on_body_entered", ai)
 	_check(ai.is_under_oil_effect() and ai.oil_controls_inverted,
 		"La IA también recibe el efecto dentro de disappear_delay")
 	_check(bool(overlay.call("is_smudge_visible_for_slot", 0)) and
@@ -244,7 +244,7 @@ func _run() -> void:
 	# ---------------------------------------------------------------
 	var trap_ai := _make_trap(trap_scene, 120.0)
 	trap_ai.set("disappear_delay", 0.5)
-	trap_ai.call("_on_body_entered", ai.ball)
+	trap_ai.call("_on_body_entered", ai)
 	_check(ai.is_under_oil_effect() and ai.oil_controls_inverted,
 		"IA pisa primero y sufre el aceite")
 	_check(not bool(overlay.call("is_smudge_visible")),
@@ -253,7 +253,7 @@ func _run() -> void:
 		"La IA inicia la cuenta de disappear_delay sin ocultar el charco")
 
 	await create_timer(0.15).timeout
-	trap_ai.call("_on_body_entered", p2.ball)
+	trap_ai.call("_on_body_entered", p2)
 	_check(p2.is_under_oil_effect() and p2.oil_controls_inverted,
 		"J2 llega después de la IA y recibe el efecto completo")
 	_check(bool(overlay.call("is_smudge_visible_for_slot", 1)),
@@ -272,12 +272,12 @@ func _run() -> void:
 	# ---------------------------------------------------------------
 	var trap_p2 := _make_trap(trap_scene, 140.0)
 	trap_p2.set("disappear_delay", 0.4)
-	trap_p2.call("_on_body_entered", p2.ball)
+	trap_p2.call("_on_body_entered", p2)
 	_check(bool(overlay.call("is_smudge_visible_for_slot", 1)) and
 		not bool(overlay.call("is_smudge_visible_for_slot", 0)),
 		"J2 pisa primero y sólo su pantalla muestra la mancha")
 	await create_timer(0.1).timeout
-	trap_p2.call("_on_body_entered", p1.ball)
+	trap_p2.call("_on_body_entered", p1)
 	_check(bool(overlay.call("is_smudge_visible_for_slot", 0)) and
 		bool(overlay.call("is_smudge_visible_for_slot", 1)),
 		"J1 llega después y ambos ven su mancha independiente")
@@ -293,15 +293,15 @@ func _run() -> void:
 	var trap_persistent := _make_trap(trap_scene, 160.0)
 	trap_persistent.set("consume_on_trigger", false)
 	trap_persistent.set("effect_duration", 1.0)
-	trap_persistent.call("_on_body_entered", p1.ball)
+	trap_persistent.call("_on_body_entered", p1)
 	_check(p1.is_under_oil_effect() and p1.oil_controls_inverted,
 		"El charco persistente afecta al vehículo")
 	p1.clear_oil_effect()
-	trap_persistent.call("_on_body_entered", p1.ball)
+	trap_persistent.call("_on_body_entered", p1)
 	_check(not p1.is_under_oil_effect(),
 		"El mismo vehículo no se re-aplica mientras no haya salido")
-	trap_persistent.call("_on_body_exited", p1.ball)
-	trap_persistent.call("_on_body_entered", p1.ball)
+	trap_persistent.call("_on_body_exited", p1)
+	trap_persistent.call("_on_body_entered", p1)
 	_check(p1.is_under_oil_effect(),
 		"Tras body_exited el charco persistente puede volver a afectarle")
 	_check(is_instance_valid(trap_persistent), "El charco con consume_on_trigger=false no se elimina")

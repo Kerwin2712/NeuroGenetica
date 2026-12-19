@@ -191,8 +191,6 @@ func _get_vehicle_forward(car: Node3D) -> Vector3:
 
 
 func _get_target_speed() -> float:
-	if target_car is Car3D:
-		return absf(target_car.speed)
 	if target_car is VehicleBody3D:
 		return target_car.linear_velocity.length()
 	return 0.0

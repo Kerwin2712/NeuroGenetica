@@ -788,9 +788,9 @@ func get_respawn_transform(car: Node3D) -> Transform3D:
 	return _facing_transform_for_vehicle(car, spawn_position, forward)
 
 
-func _facing_transform_for_vehicle(car: Node, position: Vector3, forward: Vector3) -> Transform3D:
-	# RaceVehicle3D tiene el frente en +Z; Car3D lo tiene en -Z.
-	var z_axis := forward if car is RaceVehicle3D else -forward
+func _facing_transform_for_vehicle(_car: Node, position: Vector3, forward: Vector3) -> Transform3D:
+	# RaceVehicle3D tiene el frente en +Z.
+	var z_axis := forward
 	var x_axis := Vector3.UP.cross(z_axis)
 	if x_axis.length_squared() < 0.000001:
 		x_axis = Vector3.RIGHT

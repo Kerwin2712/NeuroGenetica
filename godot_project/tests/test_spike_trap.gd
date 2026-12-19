@@ -18,7 +18,7 @@ var all_ok := true
 
 # Cuerpo activo (no estático): en Godot 4.7 un StaticBody3D que entra a un
 # Area3D ya existente no dispara body_entered; los vehículos reales son
-# RigidBody3D activos (VehicleBody3D/Car3D), así que se usa CharacterBody3D.
+# RigidBody3D activos (VehicleBody3D), así que se usa CharacterBody3D.
 class StubVehicle extends CharacterBody3D:
 	var damage_calls: int = 0
 	var total_damage: float = 0.0

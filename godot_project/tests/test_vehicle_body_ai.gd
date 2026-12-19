@@ -49,7 +49,7 @@ func _test_vehicle_body_ai() -> void:
 	await physics_frame
 
 	var sensor_inputs: PackedFloat32Array = vehicle.call("read_sensors")
-	_check(sensor_inputs.size() == 6, "Los sensores entregan el formato compatible con Car3D")
+	_check(sensor_inputs.size() == 6, "Los sensores entregan las 6 entradas de la red neuronal")
 	_check(sensor_inputs[2] < 1.0, "El sensor frontal detecta un obstáculo")
 	vehicle.linear_velocity = Vector3(0.0, 0.0, -21.0)
 	sensor_inputs = vehicle.call("read_sensors")

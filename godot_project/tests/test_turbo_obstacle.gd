@@ -6,7 +6,7 @@ var stage := 0
 var t := 0.0
 var all_ok := true
 var obstacle: Node
-var car: Car3D
+var car: RaceVehicle3D
 var area: Area3D
 var intact: Node3D
 var destroyed: Node3D
@@ -51,15 +51,15 @@ func _initialize() -> void:
 	obstacle.set("destroy_disappear_delay", 0.2)
 	_check(is_equal_approx(float(obstacle.get("turbo_recharge_percent")), 40.0), "Propiedad turbo_recharge_percent editable")
 
-	var car_packed: PackedScene = load("res://scenes/Car3D.tscn")
-	_check(car_packed != null, "Car3D.tscn carga")
+	var car_packed: PackedScene = load("res://scenes/vehicle_body_3d.tscn")
+	_check(car_packed != null, "vehicle_body_3d.tscn carga")
 	if car_packed == null:
 		_finish()
 		return
 
-	car = car_packed.instantiate() as Car3D
+	car = car_packed.instantiate() as RaceVehicle3D
+	car.position = Vector3(50.0, 0.0, 0.0)
 	root.add_child(car)
-	car.turbo = 30.0
 	car.is_player = true
 	stage = 1
 
@@ -68,8 +68,9 @@ func _process(delta: float) -> bool:
 
 	if stage == 1 and t > 0.1:
 		stage = 2
-		_check(car.ball != null, "Ball del coche listo para el choque")
-		obstacle.call("_on_body_entered", car.ball)
+		car.turbo = 30.0
+		_check(car.has_method("recharge_turbo"), "El vehículo expone recharge_turbo para el choque")
+		obstacle.call("_on_body_entered", car)
 		_check(is_equal_approx(car.turbo, 70.0), "Turbo recargado +40 (30 -> 70)")
 		_check(not intact.visible, "VisualIntact oculto tras choque")
 		_check(destroyed.visible, "VisualDestroyed visible tras choque")
@@ -78,7 +79,7 @@ func _process(delta: float) -> bool:
 		stage = 3
 		_check(not area.monitoring, "Detección desactivada tras choque")
 		# Evitar doble activación.
-		obstacle.call("_on_body_entered", car.ball)
+		obstacle.call("_on_body_entered", car)
 		_check(is_equal_approx(car.turbo, 70.0), "No se recarga dos veces")
 
 	elif stage == 3 and t > 0.5:

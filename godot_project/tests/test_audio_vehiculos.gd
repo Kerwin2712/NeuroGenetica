@@ -4,8 +4,8 @@ extends SceneTree
 # - El motor (AudioStreamPlayer) sólo suena para el jugador, en bucle y con
 #   pitch/volumen que suben con aceleración, velocidad y turbo.
 # - El impacto (AudioStreamPlayer3D) se dispara en colisiones físicas reales
-#   tanto en RaceVehicle3D (VehicleBody3D) como en Car3D.
-# - Ambos vehículos conservan el nodo AudioVehiculo3D en su escena.
+#   en RaceVehicle3D (VehicleBody3D).
+# - El vehículo conserva el nodo AudioVehiculo3D en su escena.
 
 var all_ok := true
 
@@ -35,7 +35,6 @@ func _set_physical_key(key: Key, pressed: bool) -> void:
 func _run_tests() -> void:
 	await _test_audio_unitario()
 	await _test_vehicle_body_audio()
-	await _test_car3d_audio()
 	print("VEHICLE_AUDIO_RESULT=", all_ok)
 	print("VEHICLE_AUDIO_END")
 	quit(0 if all_ok else 1)
@@ -186,52 +185,6 @@ func _test_vehicle_body_audio() -> void:
 	ai.queue_free()
 	barrier.queue_free()
 	ground.queue_free()
-	await process_frame
-
-
-func _test_car3d_audio() -> void:
-	var car_scene := load("res://scenes/Car3D.tscn") as PackedScene
-	_check(car_scene != null, "Carga Car3D.tscn")
-	var car := car_scene.instantiate() as Car3D
-	car.is_player = true
-	root.add_child(car)
-	await physics_frame
-	await physics_frame
-
-	var audio: Node = car.get_node_or_null("AudioVehiculo3D")
-	_check(audio != null, "Car3D.tscn incluye AudioVehiculo3D")
-	if audio == null:
-		car.queue_free()
-		return
-	_check(audio.reproductor_motor is AudioStreamPlayer, "Car3D usa AudioStreamPlayer para el motor")
-	_check(audio.reproductor_impacto is AudioStreamPlayer3D, "Car3D usa AudioStreamPlayer3D para el impacto")
-	_check(audio.reproductor_motor.playing, "El motor del Car3D jugador arranca con la física")
-
-	# Impacto genérico contra muro/obstáculo con daño
-	var obstacle := StaticBody3D.new()
-	obstacle.add_to_group("damage_obstacle")
-	root.add_child(obstacle)
-	await process_frame
-	car.ball.linear_velocity = Vector3(20.0, 0.0, 0.0)
-	car.register_body_impact(obstacle)
-	_check(audio.reproductor_impacto.playing, "Car3D reproduce el impacto 3D al chocar con un obstáculo")
-
-	# Impacto resuelto por VehicleImpactController (perfil de interacción)
-	audio.reproductor_impacto.stop()
-	var profile_vehicle := car_scene.instantiate() as Car3D
-	profile_vehicle.position = Vector3(50.0, 0.0, 50.0)
-	root.add_child(profile_vehicle)
-	await physics_frame
-	car.impact_controller.damage_cooldowns.clear()
-	car.impact_controller.previous_ball_velocity = Vector3(20.0, 0.0, 0.0)
-	car.impact_controller._on_ball_body_entered(profile_vehicle.ball)
-	_check(audio.reproductor_impacto.playing, "VehicleImpactController dispara el impacto 3D del Car3D")
-
-	car.die()
-	_check(not audio.reproductor_motor.playing, "Car3D destruido detiene el motor")
-	car.queue_free()
-	profile_vehicle.queue_free()
-	obstacle.queue_free()
 	await process_frame
 
 

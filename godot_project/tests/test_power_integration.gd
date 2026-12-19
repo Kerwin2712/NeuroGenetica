@@ -201,23 +201,6 @@ func _probar_vehiculos() -> void:
 	j1.reset_car(Transform3D(Basis.IDENTITY, Vector3(0.0, 0.5, 0.0)))
 	_check(j1.get_power_count() == 0, "reset_car vacía el inventario de RaceVehicle3D")
 
-	var car_scene := load("res://scenes/Car3D.tscn") as PackedScene
-	var car := car_scene.instantiate() as Car3D
-	car.is_player = true
-	car.manual_control_slot = 0
-	car.is_frozen = true
-	arena.add_child(car)
-	car.global_transform = Transform3D(Basis.IDENTITY, Vector3(70.0, 0.0, 0.0))
-	await process_frame
-	var sistema_car := car.get_node_or_null("VehiclePowerSystem")
-	_check(sistema_car != null, "Car3D integra su nodo VehiclePowerSystem")
-	if sistema_car != null:
-		_check(not sistema_car.is_processing_unhandled_input(), "El input nativo de poderes está desactivado en Car3D")
-	_check(car.try_add_power("oil_trap"), "Car3D puede recoger un bidón")
-	_check(car.get_power_count() == 1 and car.has_power(), "Car3D refleja el bidón en su inventario")
-	car.reset_car(Transform3D(Basis.IDENTITY, Vector3(70.0, 0.0, 0.0)))
-	_check(car.get_power_count() == 0, "reset_car vacía el inventario de Car3D")
-
 	arena.queue_free()
 	await process_frame
 	await process_frame

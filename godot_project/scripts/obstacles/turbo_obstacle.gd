@@ -57,7 +57,7 @@ func _ready() -> void:
 	_disappear_timer.timeout.connect(_on_disappear_timeout)
 
 func _find_car(body: Node) -> Node:
-	# Sin acoplarse a la clase Car3D: se acepta cualquier nodo con recharge_turbo.
+	# Sin acoplarse a RaceVehicle3D: se acepta cualquier nodo con recharge_turbo.
 	var node := body
 	while node != null:
 		if node.has_method("recharge_turbo"):

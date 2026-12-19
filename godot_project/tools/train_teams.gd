@@ -106,7 +106,7 @@ var mode: Mode = Mode.INIT
 var arena: Node3D = null
 var track: Track3D = null
 var car_scene: PackedScene = null
-var cars: Array[Car3D] = []
+var cars: Array[RaceVehicle3D] = []
 var car_speed_accum: Array[float] = []
 var car_speed_samples: Array[int] = []
 
@@ -144,7 +144,7 @@ func _initialize() -> void:
 	track = track_packed.instantiate() as Track3D
 	arena.add_child(track)
 
-	car_scene = load("res://scenes/Car3D.tscn") as PackedScene
+	car_scene = load("res://scenes/vehicle_body_3d.tscn") as PackedScene
 
 func _load_weights_from_json(path: String) -> Array[PackedFloat32Array]:
 	var out: Array[PackedFloat32Array] = []
@@ -162,7 +162,7 @@ func _load_weights_from_json(path: String) -> Array[PackedFloat32Array]:
 	return out
 
 func _build_seed(cfg: Dictionary, steer_gain: float, brake_gain: float, jitter: float) -> PackedFloat32Array:
-	# 6 -> 8 -> 2 (74 pesos) alineados con Car3D.gd:
+	# 6 -> 8 -> 2 (74 pesos) alineados con RaceVehicle3D (vehicle_body_3d.gd):
 	# Entradas: [0:left_far, 1:left, 2:front, 3:right, 4:right_far, 5:speed_norm]
 	# Salidas:  [0:steer (+ izq / - der), 1:throttle]
 	var w := PackedFloat32Array()
@@ -221,18 +221,25 @@ func _spawn_grid_10() -> void:
 
 	var transforms := track.get_starting_grid_transforms(POP_SIZE)
 	for i in range(POP_SIZE):
-		var car := car_scene.instantiate() as Car3D
+		var car := car_scene.instantiate() as RaceVehicle3D
 		arena.add_child(car)
 		car.track_ref = track
 		car.car_id = i + 1
 		car.car_name = DRIVER_NAMES[i]
 		car.is_player = false
 		car.brain = GodotBrain.new()
-		car.reset_car(transforms[i])
+		car.reset_car(_body_spawn_transform(transforms[i]))
 		car.is_frozen = false
 		cars.append(car)
 		car_speed_accum.append(0.0)
 		car_speed_samples.append(0)
+
+
+## RaceVehicle3D tiene el frente en +Z; la parrilla de Track3D apunta a -Z.
+func _body_spawn_transform(car_transform: Transform3D) -> Transform3D:
+	var body_transform := car_transform
+	body_transform.basis = Basis(Vector3.UP, PI) * body_transform.basis
+	return body_transform
 
 func _start_tier(idx: int) -> void:
 	tier_idx = idx
@@ -278,13 +285,13 @@ func _reset_grid() -> void:
 	sim_elapsed = 0.0
 	var transforms := track.get_starting_grid_transforms(POP_SIZE)
 	for i in range(POP_SIZE):
-		cars[i].reset_car(transforms[i])
+		cars[i].reset_car(_body_spawn_transform(transforms[i]))
 		cars[i].is_frozen = false
 		car_speed_accum[i] = 0.0
 		car_speed_samples[i] = 0
 
 func _compute_car_fitness(i: int, cfg: Dictionary) -> float:
-	var c: Car3D = cars[i]
+	var c: RaceVehicle3D = cars[i]
 	var avg_kmh: float = (car_speed_accum[i] / float(maxi(1, car_speed_samples[i]))) * 3.6
 	var min_kmh: float = cfg["min_kmh"]
 	var target_kmh: float = cfg["target_kmh"]
@@ -344,7 +351,7 @@ func _physics_process(delta: float) -> bool:
 		var alive := 0
 		var finished_2 := 0
 		for i in range(cars.size()):
-			var c: Car3D = cars[i]
+			var c: RaceVehicle3D = cars[i]
 			if c.is_alive:
 				alive += 1
 				car_speed_accum[i] += maxf(0.0, c.speed)
@@ -359,7 +366,7 @@ func _physics_process(delta: float) -> bool:
 		var alive := 0
 		var finished_2 := 0
 		for i in range(cars.size()):
-			var c: Car3D = cars[i]
+			var c: RaceVehicle3D = cars[i]
 			if c.is_alive:
 				alive += 1
 				car_speed_accum[i] += maxf(0.0, c.speed)
@@ -387,7 +394,7 @@ func _finish_generation() -> void:
 	var current_stats: Array[Dictionary] = []
 
 	for i in range(POP_SIZE):
-		var c: Car3D = cars[i]
+		var c: RaceVehicle3D = cars[i]
 		var avg_kmh: float = (car_speed_accum[i] / float(maxi(1, car_speed_samples[i]))) * 3.6
 		var score: float = _compute_car_fitness(i, cfg)
 		var w_copy := c.brain.get_weights().duplicate()
@@ -553,7 +560,7 @@ func _finish_benchmark_tier() -> void:
 	var total_cols := 0
 
 	for i in range(POP_SIZE):
-		var c: Car3D = cars[i]
+		var c: RaceVehicle3D = cars[i]
 		if c.is_alive:
 			alive += 1
 		if c.current_lap > max_laps:
