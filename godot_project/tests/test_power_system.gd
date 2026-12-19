@@ -26,11 +26,7 @@ func _ejecutar() -> void:
 		root.add_child(track)
 		await process_frame
 		var track_pickups := track.find_children("OilPowerPickup_*", "PowerPickupBase", true, false)
-		_check(track_pickups.size() == 2, "El circuito de carrera genera dos bidones sobre la pista.")
-		for pickup in track_pickups:
-			_check(pickup.get("pickup_logic_enabled") == true, "Cada generador del circuito permite recoger poderes.")
-			_check(pickup.get_node("BaseVisualContainer").visible, "La base del generador queda visible en carrera.")
-			_check(pickup.get_node("PickupAnchor").visible, "El bidón del generador queda visible en carrera.")
+		_check(track_pickups.is_empty(), "El circuito no añade bidones duplicados; las bases de Copa las gestiona SimulationManager3D.")
 		track.queue_free()
 		await process_frame
 

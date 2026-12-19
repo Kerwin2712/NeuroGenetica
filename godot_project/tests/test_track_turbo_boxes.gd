@@ -82,6 +82,10 @@ func _run() -> void:
 			for trap in child.get_children():
 				if trap is Node3D:
 					obstacles.append((trap as Node3D).position)
+		if child is Node3D and child.name == "StartStraightObstacles":
+			for extra in child.get_children():
+				if extra is Node3D:
+					obstacles.append((extra as Node3D).position)
 	for point in _reserved_power_base_positions(track_a):
 		obstacles.append(point)
 	for box in boxes:
@@ -140,6 +144,7 @@ func _spawn_track(seed_value: int, box_count: int = -1) -> Track3D:
 	var packed := load("res://scenes/tracks/ClassicTrack.tscn") as PackedScene
 	var track := packed.instantiate() as Track3D
 	track.set("spike_trap_random_seed", 4242)
+	track.set("start_straight_random_seed", 777)
 	track.set("turbo_box_random_seed", seed_value)
 	if box_count >= 0:
 		track.set("turbo_box_count", box_count)

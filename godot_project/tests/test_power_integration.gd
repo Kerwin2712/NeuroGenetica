@@ -49,8 +49,12 @@ func _probar_copa() -> void:
 
 	var bases := carrera.power_bases_root.get_children()
 	_check(bases.size() == SimulationManager3D.POWER_BASE_PLACEMENTS.size(), "La Copa coloca todas las bases previstas (real=%d)" % bases.size())
+	var track_pickups := carrera.track.find_children("OilPowerPickup_*", "PowerPickupBase", true, false)
+	_check(track_pickups.is_empty(), "La pista no duplica bidones aparte de las bases de Copa")
 	var todas_validas := true
 	var todas_en_pista := true
+	var sin_solapamientos := true
+	var posiciones_bases: Array[Vector3] = []
 	for base_variant in bases:
 		var base := base_variant as Node3D
 		if base == null or not base.is_in_group("power_pickups"):
@@ -61,6 +65,10 @@ func _probar_copa() -> void:
 		if base.get_power_definition() == null:
 			todas_validas = false
 		var punto: Vector3 = base.global_position
+		for previa in posiciones_bases:
+			if Vector2(previa.x - punto.x, previa.z - punto.z).length() < 5.0:
+				sin_solapamientos = false
+		posiciones_bases.append(punto)
 		var min_dist := INF
 		if carrera.track != null:
 			for cp in carrera.track.centerline_points:
@@ -70,6 +78,7 @@ func _probar_copa() -> void:
 				todas_en_pista = false
 	_check(todas_validas, "Las bases de Copa permiten IA, están armadas y usan el poder de aceite")
 	_check(todas_en_pista, "Todas las bases de Copa quedan dentro del ancho de pista")
+	_check(sin_solapamientos, "Las bases de Copa no se solapan entre sí (incluida la salida)")
 
 	# Reintentar una ronda debe reconstruir las bases desde cero.
 	carrera._rebuild_power_bases()
