@@ -6,8 +6,8 @@ struct FitnessEntry {
     float fitness;
     int index;
 
-    bool operator<(const FitnessEntry& other) const {
-        return fitness < other.fitness;
+    bool operator>(const FitnessEntry& other) const {
+        return fitness > other.fitness;
     }
 };
 
@@ -111,10 +111,10 @@ int GeneticAlgorithm::GetAliveCount() const {
 }
 
 void GeneticAlgorithm::EvolveNextGeneration() {
-    // 1. Estructura de Datos Avanzada: Max-Heap para ordenar y seleccionar en O(k log n)
-    MaxHeap<FitnessEntry> maxHeap;
+    // 1. Estructura de Datos Avanzada: Max-Heap (Designar::DynHeap) para ordenar y seleccionar en O(k log n)
+    Designar::DynHeap<FitnessEntry, std::greater<FitnessEntry>> maxHeap;
     for (int i = 0; i < populationSize; ++i) {
-        maxHeap.Push({ population[i].GetFitness(), i });
+        maxHeap.insert({ population[i].GetFitness(), i });
     }
 
     // 2. Extraer a los mejores individuos (Top Elitismo)
@@ -122,8 +122,8 @@ void GeneticAlgorithm::EvolveNextGeneration() {
     std::vector<NeuralNetwork> eliteBrains;
     eliteBrains.reserve(eliteCount);
 
-    for (int e = 0; e < eliteCount && !maxHeap.IsEmpty(); ++e) {
-        FitnessEntry best = maxHeap.PopMax();
+    for (int e = 0; e < eliteCount && !maxHeap.is_empty(); ++e) {
+        FitnessEntry best = maxHeap.get();
         eliteBrains.push_back(population[best.index].GetBrain());
 
         if (e == 0 && best.fitness > bestFitnessAllTime) {

@@ -6,16 +6,13 @@
 NeuralNetwork::NeuralNetwork(int inputs, int hidden, int outputs)
     : numInputs(inputs),
       numHidden(hidden),
-      numOutputs(outputs)
+      numOutputs(outputs),
+      weightsInputHidden(static_cast<Designar::nat_t>(hidden), static_cast<Designar::nat_t>(inputs), 0.0f),
+      biasesHidden(static_cast<Designar::nat_t>(hidden), 0.0f),
+      weightsHiddenOutput(static_cast<Designar::nat_t>(outputs), static_cast<Designar::nat_t>(hidden), 0.0f),
+      biasesOutput(static_cast<Designar::nat_t>(outputs), 0.0f),
+      rng(Designar::get_random_seed())
 {
-    // Dimensionar matrices de pesos y sesgos
-    weightsInputHidden.resize(numHidden, std::vector<float>(numInputs, 0.0f));
-    biasesHidden.resize(numHidden, 0.0f);
-
-    weightsHiddenOutput.resize(numOutputs, std::vector<float>(numHidden, 0.0f));
-    biasesOutput.resize(numOutputs, 0.0f);
-
-    // Por defecto inicializar con pesos 100% aleatorios (red sin entrenar)
     RandomizeWeights(-1.0f, 1.0f);
 }
 
@@ -24,106 +21,133 @@ float NeuralNetwork::ActivationFunction(float x) {
     return std::tanh(x);
 }
 
-std::vector<float> NeuralNetwork::FeedForward(const std::vector<float>& inputs) const {
-    if ((int)inputs.size() < numInputs) {
-        return std::vector<float>(numOutputs, 0.0f);
+void NeuralNetwork::FeedForwardInPlace(const float* inputs, int inputCount, float* outputs, int outputCount) const {
+    if (inputs == nullptr || outputs == nullptr || inputCount < numInputs || outputCount < numOutputs) {
+        if (outputs != nullptr) {
+            for (int k = 0; k < outputCount; ++k) {
+                outputs[k] = 0.0f;
+            }
+        }
+        return;
     }
 
-    // 1. Capa Oculta
-    std::vector<float> hiddenActivations(numHidden, 0.0f);
+    // Búferes en pila para evitar asignaciones dinámicas en arquitecturas compactas
+    constexpr int MAX_STACK_HIDDEN = 64;
+    float stackHidden[MAX_STACK_HIDDEN];
+    std::vector<float> heapHidden;
+    float* hiddenActivations = stackHidden;
+    if (numHidden > MAX_STACK_HIDDEN) {
+        heapHidden.resize(numHidden, 0.0f);
+        hiddenActivations = heapHidden.data();
+    }
+
     for (int j = 0; j < numHidden; ++j) {
-        float sum = biasesHidden[j];
+        float sum = biasesHidden[static_cast<Designar::nat_t>(j)];
         for (int i = 0; i < numInputs; ++i) {
-            sum += weightsInputHidden[j][i] * inputs[i];
+            sum += weightsInputHidden(static_cast<Designar::nat_t>(j), static_cast<Designar::nat_t>(i)) * inputs[i];
         }
         hiddenActivations[j] = ActivationFunction(sum);
     }
 
-    // 2. Capa de Salida
-    std::vector<float> outputs(numOutputs, 0.0f);
     for (int k = 0; k < numOutputs; ++k) {
-        float sum = biasesOutput[k];
+        float sum = biasesOutput[static_cast<Designar::nat_t>(k)];
         for (int j = 0; j < numHidden; ++j) {
-            sum += weightsHiddenOutput[k][j] * hiddenActivations[j];
+            sum += weightsHiddenOutput(static_cast<Designar::nat_t>(k), static_cast<Designar::nat_t>(j)) * hiddenActivations[j];
         }
         outputs[k] = ActivationFunction(sum);
     }
+}
 
+std::vector<float> NeuralNetwork::FeedForward(const std::vector<float>& inputs) const {
+    std::vector<float> outputs(numOutputs, 0.0f);
+    if (static_cast<int>(inputs.size()) < numInputs) {
+        return outputs;
+    }
+    FeedForwardInPlace(inputs.data(), static_cast<int>(inputs.size()), outputs.data(), numOutputs);
     return outputs;
 }
 
 void NeuralNetwork::InitializeHeuristicWeights() {
-    for (auto& row : weightsInputHidden) std::fill(row.begin(), row.end(), 0.0f);
-    std::fill(biasesHidden.begin(), biasesHidden.end(), 0.0f);
-    for (auto& row : weightsHiddenOutput) std::fill(row.begin(), row.end(), 0.0f);
-    std::fill(biasesOutput.begin(), biasesOutput.end(), 0.0f);
+    for (int j = 0; j < numHidden; ++j) {
+        for (int i = 0; i < numInputs; ++i) {
+            weightsInputHidden(static_cast<Designar::nat_t>(j), static_cast<Designar::nat_t>(i)) = 0.0f;
+        }
+        biasesHidden[static_cast<Designar::nat_t>(j)] = 0.0f;
+    }
+    for (int k = 0; k < numOutputs; ++k) {
+        for (int j = 0; j < numHidden; ++j) {
+            weightsHiddenOutput(static_cast<Designar::nat_t>(k), static_cast<Designar::nat_t>(j)) = 0.0f;
+        }
+        biasesOutput[static_cast<Designar::nat_t>(k)] = 0.0f;
+    }
+
+    if (numInputs < 5 || numHidden < 3 || numOutputs < 2) {
+        return;
+    }
 
     // Balance lateral
-    weightsInputHidden[0][0] = -1.2f;
-    weightsInputHidden[0][1] = -2.0f;
-    weightsInputHidden[0][3] =  2.0f;
-    weightsInputHidden[0][4] =  1.2f;
+    weightsInputHidden(0, 0) = -1.2f;
+    weightsInputHidden(0, 1) = -2.0f;
+    weightsInputHidden(0, 3) =  2.0f;
+    weightsInputHidden(0, 4) =  1.2f;
     biasesHidden[0] = 0.0f;
 
     // Detección frontal
-    weightsInputHidden[1][2] = -2.5f;
+    weightsInputHidden(1, 2) = -2.5f;
     biasesHidden[1] = 0.5f;
 
     // Conexión a giro
-    weightsHiddenOutput[0][0] = 1.8f;
-    weightsHiddenOutput[0][2] = 1.5f;
+    weightsHiddenOutput(0, 0) = 1.8f;
+    weightsHiddenOutput(0, 2) = 1.5f;
     biasesOutput[0] = 0.0f;
 
     // Conexión a acelerador
-    weightsHiddenOutput[1][1] = -0.6f;
+    weightsHiddenOutput(1, 1) = -0.6f;
     biasesOutput[1] = 0.85f;
 }
 
 void NeuralNetwork::RandomizeWeights(float minVal, float maxVal) {
-    std::random_device rd;
-    std::mt19937 gen(rd());
-    std::uniform_real_distribution<float> dis(minVal, maxVal);
-
     for (int j = 0; j < numHidden; ++j) {
         for (int i = 0; i < numInputs; ++i) {
-            weightsInputHidden[j][i] = dis(gen);
+            weightsInputHidden(static_cast<Designar::nat_t>(j), static_cast<Designar::nat_t>(i)) =
+                static_cast<float>(Designar::random_uniform(rng, static_cast<double>(minVal), static_cast<double>(maxVal)));
         }
-        biasesHidden[j] = dis(gen);
+        biasesHidden[static_cast<Designar::nat_t>(j)] =
+            static_cast<float>(Designar::random_uniform(rng, static_cast<double>(minVal), static_cast<double>(maxVal)));
     }
 
     for (int k = 0; k < numOutputs; ++k) {
         for (int j = 0; j < numHidden; ++j) {
-            weightsHiddenOutput[k][j] = dis(gen);
+            weightsHiddenOutput(static_cast<Designar::nat_t>(k), static_cast<Designar::nat_t>(j)) =
+                static_cast<float>(Designar::random_uniform(rng, static_cast<double>(minVal), static_cast<double>(maxVal)));
         }
-        biasesOutput[k] = dis(gen);
+        biasesOutput[static_cast<Designar::nat_t>(k)] =
+            static_cast<float>(Designar::random_uniform(rng, static_cast<double>(minVal), static_cast<double>(maxVal)));
     }
 }
 
 void NeuralNetwork::Mutate(float mutationRate, float mutationMagnitude) {
-    std::random_device rd;
-    std::mt19937 gen(rd());
-    std::uniform_real_distribution<float> probDis(0.0f, 1.0f);
     std::normal_distribution<float> noiseDis(0.0f, mutationMagnitude);
 
     auto mutateVal = [&](float& val) {
-        if (probDis(gen) < mutationRate) {
-            val += noiseDis(gen);
+        if (Designar::random(rng) < static_cast<Designar::real_t>(mutationRate)) {
+            val += noiseDis(rng);
             val = std::clamp(val, -3.0f, 3.0f);
         }
     };
 
     for (int j = 0; j < numHidden; ++j) {
         for (int i = 0; i < numInputs; ++i) {
-            mutateVal(weightsInputHidden[j][i]);
+            mutateVal(weightsInputHidden(static_cast<Designar::nat_t>(j), static_cast<Designar::nat_t>(i)));
         }
-        mutateVal(biasesHidden[j]);
+        mutateVal(biasesHidden[static_cast<Designar::nat_t>(j)]);
     }
 
     for (int k = 0; k < numOutputs; ++k) {
         for (int j = 0; j < numHidden; ++j) {
-            mutateVal(weightsHiddenOutput[k][j]);
+            mutateVal(weightsHiddenOutput(static_cast<Designar::nat_t>(k), static_cast<Designar::nat_t>(j)));
         }
-        mutateVal(biasesOutput[k]);
+        mutateVal(biasesOutput[static_cast<Designar::nat_t>(k)]);
     }
 }
 
@@ -132,15 +156,16 @@ NeuralNetwork NeuralNetwork::Crossover(const NeuralNetwork& parentA, const Neura
 
     std::vector<float> genomeA = parentA.GetFlatWeights();
     std::vector<float> genomeB = parentB.GetFlatWeights();
-    std::vector<float> childGenome(genomeA.size());
+    if (genomeA.size() != genomeB.size()) {
+        child.SetFlatWeights(genomeA);
+        return child;
+    }
 
-    std::random_device rd;
-    std::mt19937 gen(rd());
-    std::uniform_real_distribution<float> prob(0.0f, 1.0f);
+    std::vector<float> childGenome(genomeA.size());
 
     // Cruce uniforme (50% de probabilidad de heredar cada gen de A o B)
     for (size_t i = 0; i < genomeA.size(); ++i) {
-        childGenome[i] = (prob(gen) < 0.5f) ? genomeA[i] : genomeB[i];
+        childGenome[i] = Designar::random_Bernoulli(child.rng, 0.5) ? genomeA[i] : genomeB[i];
     }
 
     child.SetFlatWeights(childGenome);
@@ -153,37 +178,37 @@ std::vector<float> NeuralNetwork::GetFlatWeights() const {
 
     for (int j = 0; j < numHidden; ++j) {
         for (int i = 0; i < numInputs; ++i) {
-            flat.push_back(weightsInputHidden[j][i]);
+            flat.push_back(weightsInputHidden(static_cast<Designar::nat_t>(j), static_cast<Designar::nat_t>(i)));
         }
-        flat.push_back(biasesHidden[j]);
+        flat.push_back(biasesHidden[static_cast<Designar::nat_t>(j)]);
     }
 
     for (int k = 0; k < numOutputs; ++k) {
         for (int j = 0; j < numHidden; ++j) {
-            flat.push_back(weightsHiddenOutput[k][j]);
+            flat.push_back(weightsHiddenOutput(static_cast<Designar::nat_t>(k), static_cast<Designar::nat_t>(j)));
         }
-        flat.push_back(biasesOutput[k]);
+        flat.push_back(biasesOutput[static_cast<Designar::nat_t>(k)]);
     }
 
     return flat;
 }
 
 void NeuralNetwork::SetFlatWeights(const std::vector<float>& flatWeights) {
-    if ((int)flatWeights.size() != GetTotalWeightsCount()) return;
+    if (static_cast<int>(flatWeights.size()) != GetTotalWeightsCount()) return;
 
     int idx = 0;
     for (int j = 0; j < numHidden; ++j) {
         for (int i = 0; i < numInputs; ++i) {
-            weightsInputHidden[j][i] = flatWeights[idx++];
+            weightsInputHidden(static_cast<Designar::nat_t>(j), static_cast<Designar::nat_t>(i)) = flatWeights[idx++];
         }
-        biasesHidden[j] = flatWeights[idx++];
+        biasesHidden[static_cast<Designar::nat_t>(j)] = flatWeights[idx++];
     }
 
     for (int k = 0; k < numOutputs; ++k) {
         for (int j = 0; j < numHidden; ++j) {
-            weightsHiddenOutput[k][j] = flatWeights[idx++];
+            weightsHiddenOutput(static_cast<Designar::nat_t>(k), static_cast<Designar::nat_t>(j)) = flatWeights[idx++];
         }
-        biasesOutput[k] = flatWeights[idx++];
+        biasesOutput[static_cast<Designar::nat_t>(k)] = flatWeights[idx++];
     }
 }
 

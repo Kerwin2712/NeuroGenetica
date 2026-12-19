@@ -6,6 +6,7 @@
 #include <godot_cpp/classes/ref.hpp>
 
 #include "NeuralNetwork.hpp"
+#include "EvolutionEngine.hpp"
 
 namespace godot {
 
@@ -25,6 +26,26 @@ public:
 
     // Propagación hacia adelante: recibe lecturas de sensores y devuelve [dirección, aceleración]
     PackedFloat32Array predict(const PackedFloat32Array& sensor_inputs);
+
+    // Normaliza distancias crudas de rayos [0..max_range] y velocidad hacia [0..1]
+    PackedFloat32Array normalize_sensors(
+        const PackedFloat32Array& raw_distances,
+        float forward_speed,
+        float speed_limit,
+        float max_range = 35.0f
+    ) const;
+
+    // Normaliza sensores, ejecuta inferencia y acota salidas [-1, 1] en una sola llamada C++
+    PackedFloat32Array decide_from_sensors(
+        const PackedFloat32Array& raw_distances,
+        float forward_speed,
+        float speed_limit,
+        float max_range = 35.0f
+    ) const;
+
+    // Evaluación de rendimiento de carrera y nivel de entrenamiento en C++
+    float compute_race_fitness(float race_progress, float health, int total_collisions) const;
+    int compute_training_level(float fitness) const;
 
     // Mutación genética
     void mutate(float rate, float magnitude);

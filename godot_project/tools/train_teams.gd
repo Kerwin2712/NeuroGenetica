@@ -106,7 +106,8 @@ var mode: Mode = Mode.INIT
 var arena: Node3D = null
 var track: Track3D = null
 var car_scene: PackedScene = null
-var cars: Array[Car3D] = []
+var evolution: GodotEvolution = null
+var cars: Array[RaceVehicle3D] = []
 var car_speed_accum: Array[float] = []
 var car_speed_samples: Array[int] = []
 
@@ -144,7 +145,8 @@ func _initialize() -> void:
 	track = track_packed.instantiate() as Track3D
 	arena.add_child(track)
 
-	car_scene = load("res://scenes/Car3D.tscn") as PackedScene
+	car_scene = load("res://scenes/vehicle_body_3d.tscn") as PackedScene
+	evolution = GodotEvolution.new()
 
 func _load_weights_from_json(path: String) -> Array[PackedFloat32Array]:
 	var out: Array[PackedFloat32Array] = []
@@ -162,54 +164,19 @@ func _load_weights_from_json(path: String) -> Array[PackedFloat32Array]:
 	return out
 
 func _build_seed(cfg: Dictionary, steer_gain: float, brake_gain: float, jitter: float) -> PackedFloat32Array:
-	# 6 -> 8 -> 2 (74 pesos) alineados con Car3D.gd:
-	# Entradas: [0:left_far, 1:left, 2:front, 3:right, 4:right_far, 5:speed_norm]
-	# Salidas:  [0:steer (+ izq / - der), 1:throttle]
-	var w := PackedFloat32Array()
-	w.resize(74)
-	for i in range(74):
-		w[i] = 0.0
+	return evolution.build_seeded_weights(
+		steer_gain,
+		brake_gain,
+		float(cfg["seed_speed_weight"]),
+		float(cfg["seed_speed_bias"]),
+		float(cfg["seed_throttle_bias"]),
+		jitter
+	)
 
-	# h0 (0..6): Balance lateral (esquivar muros y autos)
-	w[0] = 1.15 * steer_gain
-	w[1] = 2.35 * steer_gain
-	w[3] = -2.35 * steer_gain
-	w[4] = -1.15 * steer_gain
-
-	# h1 (7..13): Frenado preventivo ante obstáculo frontal (muro o rival delante)
-	w[9] = -2.8
-	w[13] = 1.35
-
-	# h2 (14..20): Regulador de velocidad crucero por dificultad (usa input 5 = speed_norm)
-	w[19] = float(cfg["seed_speed_weight"])
-	w[20] = float(cfg["seed_speed_bias"])
-
-	# h3 (21..27): Evasión en diagonal cuando el frente está obstruido
-	w[21] = 1.6 * steer_gain
-	w[22] = 0.9 * steer_gain
-	w[23] = -0.8
-	w[24] = -0.9 * steer_gain
-	w[25] = -1.6 * steer_gain
-
-	# h4 (28..34): Estabilidad de carril
-	w[29] = 1.0 * steer_gain
-	w[31] = -1.0 * steer_gain
-
-	# Salida 0 (steer): 56..64
-	w[56] = 1.80
-	w[59] = 0.85
-	w[60] = 0.40
-
-	# Salida 1 (throttle): 65..73
-	w[66] = -brake_gain
-	w[67] = 1.55
-	w[73] = float(cfg["seed_throttle_bias"])
-
-	if jitter > 0.0:
-		for i in range(74):
-			if randf() < 0.45:
-				w[i] = clamp(w[i] + randfn(0.0, jitter), -3.0, 3.0)
-	return w
+func _body_spawn_transform(car_transform: Transform3D) -> Transform3D:
+	var body_transform := car_transform
+	body_transform.basis = Basis(Vector3.UP, PI) * body_transform.basis
+	return body_transform
 
 func _spawn_grid_10() -> void:
 	for c in cars:
@@ -221,14 +188,15 @@ func _spawn_grid_10() -> void:
 
 	var transforms := track.get_starting_grid_transforms(POP_SIZE)
 	for i in range(POP_SIZE):
-		var car := car_scene.instantiate() as Car3D
+		var car := car_scene.instantiate() as RaceVehicle3D
+		car.remove_embedded_camera()
 		arena.add_child(car)
 		car.track_ref = track
 		car.car_id = i + 1
 		car.car_name = DRIVER_NAMES[i]
 		car.is_player = false
 		car.brain = GodotBrain.new()
-		car.reset_car(transforms[i])
+		car.reset_car(_body_spawn_transform(transforms[i]))
 		car.is_frozen = false
 		cars.append(car)
 		car_speed_accum.append(0.0)
@@ -278,45 +246,26 @@ func _reset_grid() -> void:
 	sim_elapsed = 0.0
 	var transforms := track.get_starting_grid_transforms(POP_SIZE)
 	for i in range(POP_SIZE):
-		cars[i].reset_car(transforms[i])
+		cars[i].reset_car(_body_spawn_transform(transforms[i]))
 		cars[i].is_frozen = false
 		car_speed_accum[i] = 0.0
 		car_speed_samples[i] = 0
 
 func _compute_car_fitness(i: int, cfg: Dictionary) -> float:
-	var c: Car3D = cars[i]
+	var c: RaceVehicle3D = cars[i]
 	var avg_kmh: float = (car_speed_accum[i] / float(maxi(1, car_speed_samples[i]))) * 3.6
-	var min_kmh: float = cfg["min_kmh"]
-	var target_kmh: float = cfg["target_kmh"]
-	var max_kmh: float = cfg["max_kmh"]
-	var col_w: float = cfg["collision_weight"]
-
-	# Misma base de progreso que la copa (Track3D.puntuacion_progreso):
-	# premia avance real en pista, no vueltas en círculo ni marcha atrás.
-	var progress: float = Track3D.puntuacion_progreso(c.race_progress)
-	var health_score: float = c.health * 8.0
-	var survival: float = 1200.0 if c.is_alive else -1800.0
-	var col_penalty: float = c.total_collisions * col_w
-
-	# Calibración estricta de la banda de velocidad de cada dificultad
-	var speed_score: float = 0.0
-	if max_kmh > 500.0:
-		# Extremo: premiar velocidad real y vueltas récord sin sacrificar supervivencia
-		speed_score = avg_kmh * 22.0
-		if c.best_lap_time < 900.0:
-			speed_score += maxf(0.0, (48.0 - c.best_lap_time) * 180.0)
-	else:
-		var dist_to_target: float = abs(avg_kmh - target_kmh)
-		if avg_kmh >= min_kmh and avg_kmh <= max_kmh:
-			speed_score = 1800.0 - dist_to_target * 35.0
-		elif avg_kmh > max_kmh:
-			# Penalización dura si excede la velocidad de su categoría
-			speed_score = -260.0 * (avg_kmh - max_kmh)
-			progress *= 0.45
-		else:
-			speed_score = -120.0 * (min_kmh - avg_kmh)
-
-	return progress + health_score + survival + speed_score - col_penalty
+	return evolution.compute_training_fitness(
+		c.race_progress,
+		c.health,
+		c.is_alive,
+		c.total_collisions,
+		avg_kmh,
+		c.best_lap_time,
+		float(cfg["min_kmh"]),
+		float(cfg["target_kmh"]),
+		float(cfg["max_kmh"]),
+		float(cfg["collision_weight"])
+	)
 
 func _physics_process(delta: float) -> bool:
 	if mode == Mode.DONE:
@@ -344,7 +293,7 @@ func _physics_process(delta: float) -> bool:
 		var alive := 0
 		var finished_2 := 0
 		for i in range(cars.size()):
-			var c: Car3D = cars[i]
+			var c: RaceVehicle3D = cars[i]
 			if c.is_alive:
 				alive += 1
 				car_speed_accum[i] += maxf(0.0, c.speed)
@@ -359,7 +308,7 @@ func _physics_process(delta: float) -> bool:
 		var alive := 0
 		var finished_2 := 0
 		for i in range(cars.size()):
-			var c: Car3D = cars[i]
+			var c: RaceVehicle3D = cars[i]
 			if c.is_alive:
 				alive += 1
 				car_speed_accum[i] += maxf(0.0, c.speed)
@@ -374,20 +323,19 @@ func _physics_process(delta: float) -> bool:
 
 func _finish_generation() -> void:
 	var cfg: Dictionary = training_tiers[tier_idx]
-	var heap = MaxHeap.new()
 
 	var alive_count := 0
 	var total_cols := 0
-	var sum_score := 0.0
 	var sum_avg_kmh := 0.0
 	var sum_hp := 0.0
 	var best_lap := 999.0
 	var total_laps := 0
 	var current_weights: Array[PackedFloat32Array] = []
 	var current_stats: Array[Dictionary] = []
+	var scores := PackedFloat32Array()
 
 	for i in range(POP_SIZE):
-		var c: Car3D = cars[i]
+		var c: RaceVehicle3D = cars[i]
 		var avg_kmh: float = (car_speed_accum[i] / float(maxi(1, car_speed_samples[i]))) * 3.6
 		var score: float = _compute_car_fitness(i, cfg)
 		var w_copy := c.brain.get_weights().duplicate()
@@ -395,7 +343,6 @@ func _finish_generation() -> void:
 		if c.is_alive:
 			alive_count += 1
 		total_cols += c.total_collisions
-		sum_score += score
 		sum_avg_kmh += avg_kmh
 		sum_hp += c.health
 		total_laps += c.current_lap
@@ -415,16 +362,15 @@ func _finish_generation() -> void:
 		}
 		current_weights.append(w_copy)
 		current_stats.append(st)
-		heap.push(st, score)
+		scores.append(score)
 
-	# Puntuación global de la parrilla entera (premia que TODOS corran bien juntos)
-	var grid_score: float = (sum_score / float(POP_SIZE)) + (alive_count * 450.0) - (total_cols * 90.0)
+	# Puntuación global de la parrilla entera calculada en C++
+	var grid_score: float = evolution.compute_grid_score(scores, alive_count, total_cols)
+	var rescue_historical := grid_score < best_grid_score and best_grid_weights.size() == POP_SIZE
 	if grid_score > best_grid_score:
 		best_grid_score = grid_score
 		best_grid_weights = current_weights.duplicate(true)
 		best_grid_stats = current_stats.duplicate(true)
-
-	var top_k: Array = heap.get_top_k(POP_SIZE)
 
 	if gen_idx == 1 or gen_idx % 3 == 0 or gen_idx == int(cfg["generations"]):
 		var lap_str := ("%.2fs" % best_lap) if best_lap < 900.0 else "--"
@@ -441,38 +387,23 @@ func _finish_generation() -> void:
 			_start_benchmarks()
 		return
 
-	# Evolución con MaxHeap: conservar top 4 + cruzar/mutar el resto con mutación decreciente
+	# Evolución elitista O(k log N) con DeSiGNAR DynHeap en C++
 	var num_elites := 4
 	var progress := float(gen_idx) / float(cfg["generations"])
 	var mut_rate: float = float(cfg["mutation_rate"]) * (1.0 - 0.4 * progress)
 	var mut_mag: float = float(cfg["mutation_mag"]) * (1.0 - 0.5 * progress)
 
-	var next_weights: Array[PackedFloat32Array] = []
-	for e in range(num_elites):
-		next_weights.append(top_k[e]["weights"].duplicate())
+	var next_weights: Array = evolution.evolve_training_generation(
+		current_weights,
+		scores,
+		num_elites,
+		mut_rate,
+		mut_mag,
+		rescue_historical,
+		best_grid_weights,
+		true
+	)
 
-	# Si la generación actual empeoró frente a la mejor parrilla histórica, rescatar 2 élites históricos
-	if grid_score < best_grid_score and best_grid_weights.size() == POP_SIZE:
-		for h in range(2):
-			next_weights.append(best_grid_weights[h].duplicate())
-
-	while next_weights.size() < POP_SIZE - 1:
-		var pa := GodotBrain.new()
-		var pb := GodotBrain.new()
-		pa.set_weights(top_k[randi() % num_elites]["weights"])
-		pb.set_weights(top_k[randi() % mini(6, top_k.size())]["weights"])
-		var child: GodotBrain = pa.crossover(pb)
-		child.mutate(mut_rate, mut_mag)
-		next_weights.append(child.get_weights())
-
-	# 1 variante fresca alrededor del mejor con ligera perturbación
-	var b_top := GodotBrain.new()
-	b_top.set_weights(top_k[0]["weights"])
-	b_top.mutate(mut_rate * 0.6, mut_mag * 0.5)
-	next_weights.append(b_top.get_weights())
-
-	# Barajar posiciones de salida para que los genomas no dependan de un carril fijo
-	next_weights.shuffle()
 	for i in range(POP_SIZE):
 		cars[i].brain.set_weights(next_weights[i])
 
@@ -553,7 +484,7 @@ func _finish_benchmark_tier() -> void:
 	var total_cols := 0
 
 	for i in range(POP_SIZE):
-		var c: Car3D = cars[i]
+		var c: RaceVehicle3D = cars[i]
 		if c.is_alive:
 			alive += 1
 		if c.current_lap > max_laps:

@@ -1,6 +1,9 @@
 #pragma once
+
 #include <vector>
 #include <string>
+#include <linearalgebra.hpp>
+#include <random.hpp>
 
 class NeuralNetwork {
 public:
@@ -9,6 +12,9 @@ public:
 
     // Propagación hacia adelante: recibe entradas normalizadas y calcula salidas [-1, 1]
     std::vector<float> FeedForward(const std::vector<float>& inputs) const;
+
+    // Propagación sin asignaciones en heap para uso de alto rendimiento (GDExtension)
+    void FeedForwardInPlace(const float* inputs, int inputCount, float* outputs, int outputCount) const;
 
     // Inicializa la red con pesos totalmente aleatorios (comportamiento sin entrenar)
     void RandomizeWeights(float minVal = -1.0f, float maxVal = 1.0f);
@@ -39,11 +45,12 @@ private:
     int numHidden;
     int numOutputs;
 
-    // Matriz de pesos Capa Entrada -> Capa Oculta [numHidden x numInputs]
-    std::vector<std::vector<float>> weightsInputHidden;
-    std::vector<float> biasesHidden;
+    // Matrices de pesos y vectores de sesgos respaldados por DeSiGNAR
+    Designar::Matrix<float> weightsInputHidden;
+    Designar::Vector<float> biasesHidden;
 
-    // Matriz de pesos Capa Oculta -> Capa Salida [numOutputs x numHidden]
-    std::vector<std::vector<float>> weightsHiddenOutput;
-    std::vector<float> biasesOutput;
+    Designar::Matrix<float> weightsHiddenOutput;
+    Designar::Vector<float> biasesOutput;
+
+    mutable Designar::rng_t rng;
 };

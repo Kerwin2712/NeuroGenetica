@@ -1,4 +1,5 @@
 #include "NeuralNetwork.hpp"
+#include "EvolutionEngine.hpp"
 #include <iostream>
 #include <cassert>
 #include <cmath>
@@ -83,6 +84,45 @@ void TestMutation() {
     std::cout << "[PASS] TestMutation (Mutación gaussiana verificada)\n";
 }
 
+void TestEvolutionEngineWithDesignar() {
+    // 1. Selección elitista con Designar::DynHeap
+    std::vector<float> scores = { 120.0f, 950.0f, 410.0f, 990.0f, 300.0f };
+    std::vector<int> top3 = EvolutionEngine::SelectTopKIndices(scores, 3);
+    assert(top3.size() == 3);
+    assert(top3[0] == 3);
+    assert(top3[1] == 1);
+    assert(top3[2] == 2);
+
+    // 2. Normalización de sensores y cálculo de fitness/nivel
+    float rawDistances[5] = { 17.5f, 35.0f, 7.0f, 0.0f, 50.0f };
+    float normalized[6] = { 0 };
+    EvolutionEngine::NormalizeSensors(rawDistances, 5, 21.0f, 42.0f, 35.0f, normalized, 6);
+    assert(std::abs(normalized[0] - 0.5f) < 1e-5f);
+    assert(std::abs(normalized[1] - 1.0f) < 1e-5f);
+    assert(std::abs(normalized[2] - 0.2f) < 1e-5f);
+    assert(std::abs(normalized[3] - 0.0f) < 1e-5f);
+    assert(std::abs(normalized[4] - 1.0f) < 1e-5f);
+    assert(std::abs(normalized[5] - 0.5f) < 1e-5f);
+
+    float fitness = EvolutionEngine::ComputeRaceFitness(1.5f, 80.0f, 2);
+    assert(std::abs(fitness - (1.5f * 8000.0f + 80.0f * 1.5f - 24.0f)) < 1e-3f);
+    assert(EvolutionEngine::ComputeTrainingLevel(fitness) == 10);
+
+    // 3. Generación de semillas y evolución poblacional
+    std::vector<std::vector<float>> pop;
+    std::vector<float> popScores;
+    for (int i = 0; i < 6; ++i) {
+        pop.push_back(EvolutionEngine::BuildSeededWeights(1.0f, 1.5f, -2.4f, 1.5f, 0.1f, 0.05f));
+        popScores.push_back(static_cast<float>(i * 100));
+    }
+    auto nextGen = EvolutionEngine::EvolvePopulation(pop, popScores, 2, 0.15f, 0.2f, 4, false, {}, true, false);
+    assert(nextGen.size() == 6);
+    assert(nextGen[0].size() == 74);
+    assert(nextGen[0] == pop[5]);
+    assert(nextGen[1] == pop[4]);
+    std::cout << "[PASS] TestEvolutionEngineWithDesignar\n";
+}
+
 int main() {
     std::cout << "=== EJECUTANDO TESTS UNITARIOS: RED NEURONAL FEEDFORWARD ===\n";
     TestNetworkArchitecture();
@@ -90,6 +130,7 @@ int main() {
     TestObstacleAvoidanceSteering();
     TestFlatWeightsSerialization();
     TestMutation();
-    std::cout << "=== TODOS LOS TESTS DE RED NEURONAL PASARON (5/5) ===\n";
+    TestEvolutionEngineWithDesignar();
+    std::cout << "=== TODOS LOS TESTS DE RED NEURONAL PASARON (6/6) ===\n";
     return 0;
 }

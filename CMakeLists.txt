@@ -19,6 +19,11 @@ FetchContent_Declare(
 set(BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
 FetchContent_MakeAvailable(raylib)
 
+# Integración de la librería externa DeSiGNAR (solo librería estática, sin tests ni ejemplos)
+set(DESIGNAR_BUILD_SAMPLES OFF CACHE BOOL "" FORCE)
+set(DESIGNAR_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+add_subdirectory(third_party/DeSiGNAR EXCLUDE_FROM_ALL)
+
 # Fuentes del proyecto principal
 file(GLOB_RECURSE SOURCES "src/*.cpp")
 # Los bindings de Godot (src/godot) requieren godot-cpp y sólo se compilan con
@@ -32,9 +37,10 @@ target_include_directories(NeuroGenetica PRIVATE
     include/core
     include/ai
     include/graphics
+    third_party/DeSiGNAR/include
 )
 
-target_link_libraries(NeuroGenetica PRIVATE raylib)
+target_link_libraries(NeuroGenetica PRIVATE raylib Designar::Designar)
 
 # Ejecutable para Pruebas Unitarias de QuadTree y Geometría
 add_executable(QuadTreeTests 
@@ -51,11 +57,14 @@ target_link_libraries(QuadTreeTests PRIVATE raylib)
 add_executable(NeuralNetworkTests 
     tests/test_neural_network.cpp 
     src/ai/NeuralNetwork.cpp
+    src/ai/EvolutionEngine.cpp
 )
 target_include_directories(NeuralNetworkTests PRIVATE 
     include
     include/ai
+    third_party/DeSiGNAR/include
 )
+target_link_libraries(NeuralNetworkTests PRIVATE Designar::Designar)
 
 # Ejecutable para Pruebas Unitarias de Algoritmo Genético y Max-Heap (Fase 4)
 add_executable(GeneticAlgorithmTests 
@@ -70,8 +79,9 @@ target_include_directories(GeneticAlgorithmTests PRIVATE
     include
     include/core
     include/ai
+    third_party/DeSiGNAR/include
 )
-target_link_libraries(GeneticAlgorithmTests PRIVATE raylib)
+target_link_libraries(GeneticAlgorithmTests PRIVATE raylib Designar::Designar)
 
 # Integración con CTest para ejecución automatizada de pruebas unitarias
 enable_testing()

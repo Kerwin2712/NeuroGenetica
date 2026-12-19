@@ -589,25 +589,14 @@ func advance_to_next_cup_round():
 	cup_round += 1
 	generation += 1
 
-	# Selección Elitista Óptima en O(k log N) con Max-Heap
-	var num_elites = max(2, int(cars.size() * 0.25))
-	var elite_heap = MaxHeap.new()
+	# Selección Elitista Óptima en O(k log N) y evolución generacional en C++ (DeSiGNAR DynHeap)
+	var evolution := GodotEvolution.new()
+	var current_brains: Array = []
+	var current_fitnesses := PackedFloat32Array()
 	for car in cars:
-		elite_heap.push(car, car.fitness)
-	var elite_cars: Array = elite_heap.get_top_k(num_elites)
-
-	var new_brains: Array[GodotBrain] = []
-	for i in range(num_elites):
-		var elite = GodotBrain.new()
-		elite.set_weights(elite_cars[i].brain.get_weights())
-		new_brains.append(elite)
-
-	while new_brains.size() < cars.size():
-		var pA = new_brains[randi() % num_elites]
-		var pB = new_brains[randi() % num_elites]
-		var child = pA.crossover(pB)
-		child.mutate(0.10, 0.20)
-		new_brains.append(child)
+		current_brains.append(car.brain)
+		current_fitnesses.append(car.fitness)
+	var new_brains: Array = evolution.evolve_cup_round(current_brains, current_fitnesses, 0.25, 0.10, 0.20)
 
 	var grid_transforms = track.get_starting_grid_transforms(cars.size())
 	for i in range(cars.size()):

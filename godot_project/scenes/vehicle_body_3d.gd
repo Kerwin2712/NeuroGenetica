@@ -163,6 +163,7 @@ var sensor_debug_mesh: ImmediateMesh
 var _label_update_timer: float = 0.0
 var _last_label_text: String = ""
 var sensor_rays: Array[RayCast3D] = []
+var _raw_sensor_distances := PackedFloat32Array()
 var _sensor_inputs := PackedFloat32Array()
 
 
@@ -182,6 +183,7 @@ func _ready() -> void:
 		$Sensors/RayRight,
 		$Sensors/RayRightFar
 	]
+	_raw_sensor_distances.resize(5)
 	_sensor_inputs.resize(6)
 	for ray in sensor_rays:
 		ray.add_exception(self)
@@ -404,10 +406,16 @@ func _physics_process(delta: float) -> void:
 		steering_input = control_input["steer"]
 		throttle_input = control_input["throttle"]
 	else:
-		var outputs := brain.predict(read_sensors())
+		var forward_speed_sensor := _collect_raw_ray_distances()
+		var outputs := brain.decide_from_sensors(
+			_raw_sensor_distances,
+			forward_speed_sensor,
+			_get_effective_max_speed(),
+			35.0
+		)
 		if outputs.size() >= 2:
-			steering_input = clampf(outputs[0], -1.0, 1.0)
-			throttle_input = clampf(outputs[1], -1.0, 1.0)
+			steering_input = outputs[0]
+			throttle_input = outputs[1]
 	_update_turbo(delta, throttle_input, is_player and LocalPlayerControls3D.is_turbo_pressed(profile_slot))
 
 	var forward := global_transform.basis.z
@@ -485,8 +493,8 @@ func _physics_process(delta: float) -> void:
 			and (track_ref == null or track_ref.is_on_track(global_position)):
 		_last_safe_transform = global_transform
 		_has_last_safe_transform = true
-	fitness = Track3D.puntuacion_progreso(race_progress) + health * 1.5 - total_collisions * 12.0
-	training_level = clampi(1 + int(fitness / 400.0), 1, 10)
+	fitness = brain.compute_race_fitness(race_progress, health, total_collisions)
+	training_level = brain.compute_training_level(fitness)
 	if track_ref != null and race_time > 6.0 and distance_traveled < 15.0:
 		take_damage(20.0 * delta)
 
@@ -608,23 +616,33 @@ func remove_embedded_camera() -> void:
 		remove_child(embedded_camera)
 		embedded_camera.free()
 
-func read_sensors() -> PackedFloat32Array:
+func _collect_raw_ray_distances() -> float:
 	const MAX_RANGE := 35.0
+	if _raw_sensor_distances.size() != sensor_rays.size():
+		_raw_sensor_distances.resize(sensor_rays.size())
 	for index in range(sensor_rays.size()):
 		var ray := sensor_rays[index]
 		ray.force_raycast_update()
 		if ray.is_colliding():
-			var distance := ray.global_position.distance_to(ray.get_collision_point())
-			_sensor_inputs[index] = clampf(distance / MAX_RANGE, 0.0, 1.0)
+			_raw_sensor_distances[index] = ray.global_position.distance_to(ray.get_collision_point())
 		else:
-			_sensor_inputs[index] = 1.0
+			_raw_sensor_distances[index] = MAX_RANGE
 
 	var forward := global_transform.basis.z
 	forward.y = 0.0
 	forward = forward.normalized()
-	var forward_speed := linear_velocity.dot(forward)
-	var speed_limit := _get_effective_max_speed()
-	_sensor_inputs[5] = clampf(forward_speed / maxf(speed_limit, 0.001), 0.0, 1.0)
+	return linear_velocity.dot(forward)
+
+
+func read_sensors() -> PackedFloat32Array:
+	const MAX_RANGE := 35.0
+	var forward_speed := _collect_raw_ray_distances()
+	_sensor_inputs = brain.normalize_sensors(
+		_raw_sensor_distances,
+		forward_speed,
+		_get_effective_max_speed(),
+		MAX_RANGE
+	)
 	return _sensor_inputs
 
 
