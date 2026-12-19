@@ -51,7 +51,7 @@ El proyecto opera bajo una **arquitectura híbrida**: Godot Engine 4 gestiona la
         ▼                               ▼                               ▼
 ┌────────────────────┐       ┌───────────────────────┐       ┌────────────────────┐
 │     Track3D.gd     │       │   Parrilla (10 Autos) │       │  CameraRig3D.gd &  │
-│ - Pista 4 carriles │       │  Car3D.gd (Física 3D) │       │   UI / Telemetría  │
+│ - Pista 4 carriles │       │ RaceVehicle3D (3D)    │       │   UI / Telemetría  │
 │ - SpatialTree3D.gd │       │  - Sensores (d², 1/R) │       │ - GTA / Isométrica │
 │   (AABB O(log P))  │       │  - Daño HP & Colisión │       │ - Menú, Semáforo,  │
 │ - Wireframe (Q)    │       │  - MaxHeap.gd O(k lgN)│       │   Podio & HUD (I)  │
@@ -78,7 +78,7 @@ La escena universal `godot_project/scenes/Poderes/Base para poderes/power_pickup
 1. **`SimulationManager3D.gd` (Orquestador 3D)**: Gestiona el menú principal, selector de escuderías, semáforo de salida, Modo Copa/Espectador, telemetría (`I`), guardado JSON (`G`), podio y evolución generacional apoyada en `MaxHeap.gd`.
 2. **`GodotBrain` + `NeuralNetwork` (C++17 GDExtension)**: Puente nativo compilado en `godot_project/bin/` que expone la red neuronal Feedforward ($\tanh$, genoma de pesos/sesgos, cruce y mutación) directamente a Godot a velocidad nativa.
 3. **`SpatialTree3D.gd` (Árbol Espacial 3D)**: Árbol de cajas envolventes 3D (`AABB`) sin asignaciones en heap por consulta, usado por `Track3D.gd` para verificar límites de pista en $O(\log P)$ y renderizar los cuadrantes en tiempo real (`Q`).
-4. **`Car3D.gd` (Vehículo 3D y Sensores Optimizados)**: Cinemática 3D, colisiones entre vehículos, sistema de 100 HP y sensores de distancia optimizados con $d^2$ y multiplicación por recíproco.
+4. **`RaceVehicle3D` (`scenes/vehicle_body_3d.gd`, vehículo 3D y sensores)**: Física `VehicleBody3D`, colisiones entre vehículos, sistema de 100 HP y sensores de distancia para la red neuronal.
 5. **`MaxHeap.gd` / `MaxHeap.hpp` (Cola de Prioridad)**: Montículo máximo binario para extraer el podio y los progenitores élite en $O(k \log N)$.
 6. **`CameraRig3D.gd`**: Controlador de 4 perspectivas (GTA Cenital, Isométrica Libre con ratón, Isométrica de Coche y Tercera Persona).
 

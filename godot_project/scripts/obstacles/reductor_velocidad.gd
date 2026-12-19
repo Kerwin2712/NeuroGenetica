@@ -52,7 +52,7 @@ func _exit_tree() -> void:
 	active_cars.clear()
 
 func _on_body_entered(body: Node3D) -> void:
-	# El cuerpo puede ser el vehículo o un cuerpo físico hijo, como el Ball de Car3D.
+	# El cuerpo puede ser el vehículo o un cuerpo físico hijo.
 	var car = _find_vehicle_from_body(body)
 	if not car:
 		return

@@ -1,11 +1,10 @@
 extends Node3D
 
-const CAR3D_SCENE: PackedScene = preload("res://scenes/Car3D.tscn")
 const VEHICLE_BODY_SCENE: PackedScene = preload("res://scenes/vehicle_body_3d.tscn")
 const FREEZE_POWER_PICKUP_SCENE: PackedScene = preload("res://scenes/Poderes/Generadores/freeze_power_pickup.tscn")
 const SPLIT_SCREEN_SCRIPT: Script = preload("res://scripts/SplitScreenManager3D.gd")
 
-@onready var car: Node3D = $Car3D
+@onready var car: Node3D = $Vehicle
 @onready var camera: CameraRig3D = $CameraRig3D
 @onready var health_label: Label = $CanvasLayer/HUD/HealthLabel
 @onready var speed_label: Label = $CanvasLayer/HUD/SpeedLabel
@@ -20,9 +19,8 @@ var split_screen: SplitScreenManager3D = null
 
 
 func _ready() -> void:
-	vehicle_selector.add_item("Carro clásico (Car3D)", 0)
-	vehicle_selector.add_item("Vehículo nuevo (VehicleBody3D)", 1)
-	vehicle_selector.select(1)
+	vehicle_selector.add_item("Vehículo 3D (VehicleBody3D)", 0)
+	vehicle_selector.select(0)
 	vehicle_selector.item_selected.connect(_on_vehicle_selected)
 
 	player_count_selector.add_item("1 jugador", 1)
@@ -30,12 +28,7 @@ func _ready() -> void:
 	player_count_selector.select(0)
 	player_count_selector.item_selected.connect(_on_player_count_selected)
 
-	if car is Car3D:
-		car.is_player = true
-		car.car_name = "Auto de prueba"
-		car.car_id = 1
-		car.manual_control_slot = LocalPlayerControls3D.PlayerSlot.JUGADOR_1
-	elif car is VehicleBody3D:
+	if car is VehicleBody3D:
 		car.is_player = true
 		car.car_name = "Auto de prueba"
 		car.car_id = 1
@@ -78,27 +71,18 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _process(_delta: float) -> void:
-	if car is Car3D:
-		speed_label.text = "Velocidad: %.0f km/h" % abs(car.speed * 3.6)
-		health_label.text = "Salud: %.0f%%" % car.health
-		turbo_label.text = "Turbo: %.0f%%" % car.turbo
-	elif car is VehicleBody3D:
+	if car is VehicleBody3D:
 		speed_label.text = "Velocidad: %.0f km/h" % (car.linear_velocity.length() * 3.6)
 		health_label.text = "Salud: %.0f%%" % car.health
 		turbo_label.text = "Turbo: %.0f%%" % car.turbo
 
 
 func reset_car() -> void:
-	if car is Car3D:
-		var spawn := Transform3D(Basis.IDENTITY, Vector3(0.0, 0.0, 8.0))
-		car.reset_car(spawn)
-	elif car is VehicleBody3D:
+	if car is VehicleBody3D:
 		var spawn := Transform3D(Basis(Vector3.UP, PI), Vector3(0.0, 0.0, 8.0))
 		car.reset_car(spawn)
 	if is_instance_valid(second_car):
-		if second_car is Car3D:
-			second_car.reset_car(Transform3D(Basis.IDENTITY, Vector3(3.0, 0.0, 8.0)))
-		elif second_car is VehicleBody3D:
+		if second_car is VehicleBody3D:
 			second_car.reset_car(Transform3D(Basis(Vector3.UP, PI), Vector3(3.0, 0.0, 8.0)))
 	camera.focus_on_car(car, true)
 	split_screen.update_targets([car, second_car] if is_instance_valid(second_car) else [car])
@@ -122,13 +106,9 @@ func can_expire_power_freeze() -> bool:
 
 
 func _on_vehicle_selected(index: int) -> void:
-	if index < 0 or index > 1:
+	if index != 0:
 		push_error("La selección de vehículo no es válida.")
 		return
-	if (index == 0 and car is Car3D) or (index == 1 and car is VehicleBody3D):
-		return
-	_replace_primary_and_optional_second(index)
-	_update_vehicle_hud()
 
 
 func _on_player_count_selected(index: int) -> void:
@@ -152,9 +132,7 @@ func _set_player_count(count: int) -> void:
 			remove_child(second_car)
 			second_car.queue_free()
 			second_car = null
-		if car is Car3D:
-			car.transform = Transform3D(Basis.IDENTITY, Vector3(0.0, 0.0, 8.0))
-		elif car is VehicleBody3D:
+		if car is VehicleBody3D:
 			car.transform = Transform3D(Basis(Vector3.UP, PI), Vector3(0.0, 0.0, 8.0))
 		if split_screen:
 			split_screen.disable()
@@ -164,55 +142,13 @@ func _set_player_count(count: int) -> void:
 		return
 
 	if not is_instance_valid(second_car):
-		second_car = _instantiate_vehicle(car is VehicleBody3D)
+		second_car = _instantiate_vehicle()
 		add_child(second_car)
 	_configure_two_player_positions()
 	split_screen.configure([car, second_car], get_viewport())
 
 
-func _replace_primary_and_optional_second(vehicle_index: int) -> void:
-	var has_second := is_instance_valid(second_car)
-	var next_car := _instantiate_vehicle(vehicle_index == 1)
-	remove_child(car)
-	car.queue_free()
-	car = next_car
-	add_child(car)
-
-	if has_second:
-		var next_second := _instantiate_vehicle(vehicle_index == 1)
-		remove_child(second_car)
-		second_car.queue_free()
-		second_car = next_second
-		add_child(second_car)
-		_configure_two_player_positions()
-
-	if is_instance_valid(second_car):
-		_configure_two_player_positions()
-	else:
-		_configure_one_player_position()
-
-	camera.target_car = car
-	camera.current_mode = CameraRig3D.CameraMode.CHASE_CAM
-	camera.is_player_driving = true
-	camera.make_current()
-	camera.focus_on_car(car, true)
-	camera_label.text = "Cámara: tercera persona [V]"
-	if split_screen:
-		if is_instance_valid(second_car):
-			split_screen.configure([car, second_car], get_viewport())
-		else:
-			split_screen.disable()
-
-
-func _instantiate_vehicle(use_vehicle_body: bool) -> Node3D:
-	if not use_vehicle_body:
-		var new_car := CAR3D_SCENE.instantiate() as Car3D
-		new_car.is_player = true
-		new_car.car_name = "Auto de prueba"
-		new_car.car_id = 1
-		new_car.manual_control_slot = LocalPlayerControls3D.PlayerSlot.JUGADOR_1
-		return new_car
-
+func _instantiate_vehicle() -> Node3D:
 	var new_vehicle := VEHICLE_BODY_SCENE.instantiate() as VehicleBody3D
 	new_vehicle.is_player = true
 	new_vehicle.manual_control_slot = LocalPlayerControls3D.PlayerSlot.JUGADOR_1
@@ -224,25 +160,19 @@ func _instantiate_vehicle(use_vehicle_body: bool) -> Node3D:
 
 
 func _configure_one_player_position() -> void:
-	if car is Car3D:
-		car.transform = Transform3D(Basis.IDENTITY, Vector3(0.0, 0.0, 8.0))
-	elif car is VehicleBody3D:
+	if car is VehicleBody3D:
 		car.transform = Transform3D(Basis(Vector3.UP, PI), Vector3(0.0, 0.0, 8.0))
 	if car is Node:
 		car.manual_control_slot = LocalPlayerControls3D.PlayerSlot.JUGADOR_1
 
 
 func _configure_two_player_positions() -> void:
-	if car is Car3D:
-		car.transform = Transform3D(Basis.IDENTITY, Vector3(-3.0, 0.0, 8.0))
-	elif car is VehicleBody3D:
+	if car is VehicleBody3D:
 		car.transform = Transform3D(Basis(Vector3.UP, PI), Vector3(-3.0, 0.0, 8.0))
 	car.manual_control_slot = LocalPlayerControls3D.PlayerSlot.JUGADOR_1
 
 	if is_instance_valid(second_car):
-		if second_car is Car3D:
-			second_car.transform = Transform3D(Basis.IDENTITY, Vector3(3.0, 0.0, 8.0))
-		elif second_car is VehicleBody3D:
+		if second_car is VehicleBody3D:
 			second_car.transform = Transform3D(Basis(Vector3.UP, PI), Vector3(3.0, 0.0, 8.0))
 		second_car.manual_control_slot = LocalPlayerControls3D.PlayerSlot.JUGADOR_2
 

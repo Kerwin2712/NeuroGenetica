@@ -11,8 +11,7 @@
 
 using namespace godot;
 
-// Capa física de los vehículos. Tanto el nuevo `VehicleBody3D` como el legado
-// `Car3D` viven en la capa 1; la capa 2 se reserva para suelo, muros y
+// Los vehículos viven en la capa 1; la capa 2 se reserva para suelo, muros y
 // obstáculos sólidos. El Area3D del charco sólo debe ver la capa 1.
 static constexpr int VEHICLE_COLLISION_LAYER = 1;
 static constexpr uint64_t SOURCE_IMMUNITY_DURATION_MSEC = 750;
@@ -121,7 +120,7 @@ Node *OilTrap::find_car(Node3D *p_body) const {
     }
     // Sin acoplarse a un modelo concreto: se acepta cualquier nodo con
     // apply_oil_effect. Se sube por los padres porque el cuerpo que entra en
-    // el Area3D puede ser un hijo del vehículo (p. ej. la "Ball" de Car3D).
+    // el Area3D puede ser un hijo del vehículo.
     Node *node = p_body;
     while (node) {
         if (node->has_method("apply_oil_effect")) {

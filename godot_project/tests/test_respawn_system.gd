@@ -1,7 +1,7 @@
 extends SceneTree
 
 # Verificación headless del sistema de reaparición, antivuelco y modo fantasma:
-# - Respawn automático al agotar la salud (RaceVehicle3D y Car3D).
+# - Respawn automático al agotar la salud (RaceVehicle3D).
 # - Respawn manual: R para Jugador 1 y P para Jugador 2.
 # - Respawn automático tras permanecer volcado más de 1.5 s.
 # - Posición segura entregada por el gestor (SimulationManager3D / HighwayManager3D).
@@ -71,7 +71,6 @@ func _max_transparency(node: Node) -> float:
 func _run() -> void:
 	_add_ground()
 	await _test_race_vehicle_respawn()
-	await _test_car3d_respawn()
 	await _test_manager_safe_transforms()
 	await _test_cup_no_premature_finish()
 	print("RESPAWN_SYSTEM_RESULT=", all_ok)
@@ -179,59 +178,6 @@ func _test_race_vehicle_respawn() -> void:
 	await process_frame
 
 
-func _test_car3d_respawn() -> void:
-	var manager := FakeRespawnManager.new()
-	root.add_child(manager)
-	var car := (load("res://scenes/Car3D.tscn") as PackedScene).instantiate() as Car3D
-	manager.add_child(car)
-	await physics_frame
-	await physics_frame
-
-	_check(car.ghost_duration == 1.0, "Car3D mantiene 1 s de modo fantasma por defecto")
-	_check(car.flip_respawn_delay == 1.5, "Car3D mantiene 1.5 s de umbral de vuelco")
-	manager.safe_transform = Transform3D(Basis.IDENTITY, Vector3(10.0, 0.0, 5.0))
-	car.take_damage(car.max_health)
-	_check(not car.is_alive and car.is_respawning, "Car3D programa reaparición al agotar salud")
-	await _wait(0.9)
-	_check(car.is_alive and is_equal_approx(car.health, car.max_health), "Car3D restaura salud en la reaparición")
-	_check(car.is_ghost, "Car3D activa modo fantasma tras reaparecer")
-	_check(
-		Vector2(car.global_position.x - 10.0, car.global_position.z - 5.0).length() < 0.8,
-		"Car3D reaparece en la posición segura"
-	)
-	_check(car.ball.collision_layer == 0 and (car.ball.collision_mask & 1) == 0, "Car3D desactiva la colisión del Ball con vehículos")
-	_check(car.ball.collision_mask & 2 != 0, "Car3D conserva la colisión del Ball con el suelo")
-	_check(car.collision_area.collision_mask == 0 and not car.collision_area.monitoring, "Car3D desactiva el área de impacto durante el modo fantasma")
-	_check(_max_transparency(car.sports_car) > 0.0, "Car3D aplica transparencia visual durante el modo fantasma")
-	var health_ghost: float = car.health
-	car.take_damage(60.0)
-	_check(is_equal_approx(car.health, health_ghost), "Car3D es invulnerable durante el modo fantasma")
-	await _wait(1.15)
-	_check(not car.is_ghost, "El modo fantasma de Car3D termina tras 1 segundo")
-	_check(car.ball.collision_layer == 1 and car.ball.collision_mask == 3, "Car3D restaura capas del Ball")
-	_check(car.collision_area.collision_mask == 3 and car.collision_area.monitoring, "Car3D restaura el área de impacto")
-	_check(is_zero_approx(_max_transparency(car.sports_car)), "Car3D restaura la transparencia visual")
-
-	# Reaparición manual de Car3D: conserva la salud actual.
-	car.is_player = true
-	car.manual_control_slot = 0
-	car.health = 40.0
-	manager.safe_transform = Transform3D(Basis.IDENTITY, Vector3(14.0, 0.0, 5.0))
-	_set_physical_key(KEY_R, true)
-	await physics_frame
-	await physics_frame
-	_set_physical_key(KEY_R, false)
-	_check(car.is_ghost and is_equal_approx(car.health, 40.0), "La reaparición manual de Car3D no regenera la salud")
-	_check(
-		Vector2(car.global_position.x - 14.0, car.global_position.z - 5.0).length() < 0.8,
-		"Car3D reaparece manualmente en la posición segura"
-	)
-
-	car.queue_free()
-	manager.queue_free()
-	await process_frame
-
-
 func _test_manager_safe_transforms() -> void:
 	var track := Track3D.new()
 	root.add_child(track)
@@ -251,13 +197,6 @@ func _test_manager_safe_transforms() -> void:
 	_check(track.is_on_track(safe_track.origin), "La posición de Copa queda sobre la pista")
 	_check(safe_track.basis.z.normalized().dot(tangente.normalized()) > 0.99, "La orientación de RaceVehicle3D mira hacia delante en pista")
 
-	var car := (load("res://scenes/Car3D.tscn") as PackedScene).instantiate() as Car3D
-	root.add_child(car)
-	await physics_frame
-	car.current_checkpoint = 2
-	var safe_car := sim.get_respawn_transform(car)
-	_check(safe_car.basis.z.normalized().dot(tangente.normalized()) < -0.99, "La orientación de Car3D respeta su frente en -Z")
-
 	# La autopista entrega un punto detrás del accidente en el carril más cercano.
 	vehicle.global_position = Vector3(2.0, 0.25, -50.0)
 	var hw := HighwayManager3D.new()
@@ -272,7 +211,6 @@ func _test_manager_safe_transforms() -> void:
 	_check(safe_hw.basis.z.normalized().dot(Vector3.FORWARD) > 0.99, "La orientación de Autopista mira hacia el tráfico")
 
 	vehicle.queue_free()
-	car.queue_free()
 	track.queue_free()
 	await process_frame
 

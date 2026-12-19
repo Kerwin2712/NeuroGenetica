@@ -9,8 +9,8 @@ var t := 0.0
 var all_ok := true
 
 var car_packed: PackedScene
-var player_car: Car3D
-var ai_car: Car3D
+var player_car: RaceVehicle3D
+var ai_car: RaceVehicle3D
 var trap_consume: Node
 var trap_persistent: Node
 var overlay: CanvasLayer
@@ -43,13 +43,13 @@ func _initialize() -> void:
 	overlay = _make_overlay()
 	root.add_child(overlay)
 
-	car_packed = load("res://scenes/Car3D.tscn")
-	_check(car_packed != null, "Car3D.tscn carga")
+	car_packed = load("res://scenes/vehicle_body_3d.tscn")
+	_check(car_packed != null, "vehicle_body_3d.tscn carga")
 	if car_packed == null:
 		_finish()
 		return
 
-	player_car = car_packed.instantiate() as Car3D
+	player_car = car_packed.instantiate() as RaceVehicle3D
 	player_car.is_player = true
 	root.add_child(player_car)
 
@@ -90,7 +90,7 @@ func _process(delta: float) -> bool:
 
 	if stage == 0 and t > 0.15:
 		stage = 1
-		trap_consume.call("_on_body_entered", player_car.ball)
+		trap_consume.call("_on_body_entered", player_car)
 		_check(player_car.is_under_oil_effect(), "El jugador queda afectado al pisar el charco")
 		_check(player_car.oil_controls_inverted, "Los controles del jugador se invierten")
 		_check(overlay.call("is_smudge_visible"), "La mancha aparece para el jugador")
@@ -116,15 +116,15 @@ func _process(delta: float) -> bool:
 		_check(not overlay.call("is_smudge_visible"), "La mancha desaparece al terminar")
 
 		# Crear el auto IA ahora y disparar el charco persistente.
-		ai_car = car_packed.instantiate() as Car3D
+		ai_car = car_packed.instantiate() as RaceVehicle3D
 		ai_car.is_player = false
 		root.add_child(ai_car)
-		ai_car.ball.global_position = Vector3(40, 0.381, 0)
+		ai_car.global_position = Vector3(40, 0.381, 0)
 
 	elif stage == 3 and t > 1.8:
 		stage = 4
 		_check(not is_instance_valid(trap_consume), "El charco con consume_on_trigger=true se libera a los 1.5 s")
-		trap_persistent.call("_on_body_entered", ai_car.ball)
+		trap_persistent.call("_on_body_entered", ai_car)
 		_check(ai_car.is_under_oil_effect(), "Un auto IA también sufre el aceite")
 		_check(ai_car.oil_controls_inverted, "Al auto IA se le invierten los controles")
 		_check(not overlay.call("is_smudge_visible"), "El aceite de la IA NO mancha la pantalla del jugador")

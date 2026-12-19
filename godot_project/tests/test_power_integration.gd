@@ -49,8 +49,12 @@ func _probar_copa() -> void:
 
 	var bases := carrera.power_bases_root.get_children()
 	_check(bases.size() == SimulationManager3D.POWER_BASE_PLACEMENTS.size(), "La Copa coloca todas las bases previstas (real=%d)" % bases.size())
+	var track_pickups := carrera.track.find_children("OilPowerPickup_*", "PowerPickupBase", true, false)
+	_check(track_pickups.is_empty(), "La pista no duplica bidones aparte de las bases de Copa")
 	var todas_validas := true
 	var todas_en_pista := true
+	var sin_solapamientos := true
+	var posiciones_bases: Array[Vector3] = []
 	var hay_aceite := false
 	var hay_congelacion := false
 	for base_variant in bases:
@@ -74,6 +78,10 @@ func _probar_copa() -> void:
 		else:
 			todas_validas = false
 		var punto: Vector3 = base.global_position
+		for previa in posiciones_bases:
+			if Vector2(previa.x - punto.x, previa.z - punto.z).length() < 5.0:
+				sin_solapamientos = false
+		posiciones_bases.append(punto)
 		var min_dist := INF
 		if carrera.track != null:
 			for cp in carrera.track.centerline_points:
@@ -86,6 +94,7 @@ func _probar_copa() -> void:
 		"La Copa mezcla bases de aceite (recogibles por IA) y congelación (solo jugadores)"
 	)
 	_check(todas_en_pista, "Todas las bases de Copa quedan dentro del ancho de pista")
+	_check(sin_solapamientos, "Las bases de Copa no se solapan entre sí (incluida la salida)")
 
 	# Reintentar una ronda debe reconstruir las bases desde cero.
 	carrera._rebuild_power_bases()
@@ -246,23 +255,6 @@ func _probar_vehiculos() -> void:
 	j1.try_add_power("oil_trap")
 	j1.reset_car(Transform3D(Basis.IDENTITY, Vector3(0.0, 0.5, 0.0)))
 	_check(j1.get_power_count() == 0, "reset_car vacía el inventario de RaceVehicle3D")
-
-	var car_scene := load("res://scenes/Car3D.tscn") as PackedScene
-	var car := car_scene.instantiate() as Car3D
-	car.is_player = true
-	car.manual_control_slot = 0
-	car.is_frozen = true
-	arena.add_child(car)
-	car.global_transform = Transform3D(Basis.IDENTITY, Vector3(70.0, 0.0, 0.0))
-	await process_frame
-	var sistema_car := car.get_node_or_null("VehiclePowerSystem")
-	_check(sistema_car != null, "Car3D integra su nodo VehiclePowerSystem")
-	if sistema_car != null:
-		_check(not sistema_car.is_processing_unhandled_input(), "El input nativo de poderes está desactivado en Car3D")
-	_check(car.try_add_power("oil_trap"), "Car3D puede recoger un bidón")
-	_check(car.get_power_count() == 1 and car.has_power(), "Car3D refleja el bidón en su inventario")
-	car.reset_car(Transform3D(Basis.IDENTITY, Vector3(70.0, 0.0, 0.0)))
-	_check(car.get_power_count() == 0, "reset_car vacía el inventario de Car3D")
 
 	arena.queue_free()
 	await process_frame

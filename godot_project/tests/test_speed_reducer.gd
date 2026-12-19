@@ -4,6 +4,11 @@ var all_ok := true
 
 func _initialize() -> void:
 	print("SPEED_REDUCER_TEST_BEGIN")
+	call_deferred("_run")
+
+
+func _run() -> void:
+	await process_frame
 	_test_modifiers()
 	_test_obstacle_detection()
 	_test_vehicle_impacts()
@@ -12,12 +17,9 @@ func _initialize() -> void:
 	quit(0 if all_ok else 1)
 
 func _test_modifiers() -> void:
-	var car_scene: PackedScene = load("res://scenes/Car3D.tscn")
-	var car: Car3D = car_scene.instantiate() as Car3D
+	var car_scene: PackedScene = load("res://scenes/vehicle_body_3d.tscn")
+	var car: RaceVehicle3D = car_scene.instantiate() as RaceVehicle3D
 	root.add_child(car)
-	car.ball = car.get_node("Ball") as RigidBody3D
-	car.ball_collision = car.get_node("Ball/CollisionShape3D") as CollisionShape3D
-	car.sports_car = car.get_node("1980s Sports Car") as Node3D
 
 	_check(abs(car._get_effective_max_speed() - car.max_speed) < 0.001, "Velocidad normal sin modificadores")
 
@@ -69,15 +71,12 @@ func _test_modifiers() -> void:
 	_check(abs(car._get_effective_max_speed() - car.max_speed) < 0.001, "Reset restaura la velocidad efectiva normal")
 
 	var initial_health := car.health
-	var initial_collisions := car.total_collisions
 	var ground := StaticBody3D.new()
 	root.add_child(ground)
-	var controller: Node = car.get_node_or_null("ImpactController")
-	if controller:
-		controller.previous_ball_velocity = Vector3(12.0, 0.0, 0.0)
-		controller._on_ball_body_entered(ground)
+	car._previous_linear_velocity = Vector3(12.0, 0.0, 0.0)
+	car._on_body_entered(ground)
 	_check(car.health == initial_health, "El suelo no destruye ni dana al vehiculo")
-	_check(car.total_collisions == initial_collisions, "El suelo no genera colisiones falsas")
+	_check(car.total_collisions == 0, "El suelo no genera colisiones falsas")
 
 	var barrier_scene: PackedScene = load("res://scenes/obstacles/barrera_concreto.tscn")
 	var barrier: Node = barrier_scene.instantiate()
@@ -85,57 +84,45 @@ func _test_modifiers() -> void:
 	var barrier_profile = barrier.get_vehicle_interaction_profile()
 	_check(barrier_profile != null, "La barrera expone su perfil de interaccion")
 
-	var barrier_controller: Node = car.get_node_or_null("ImpactController")
-	if barrier_controller:
-		if barrier_controller.has_method("initialize_controller"):
-			barrier_controller.initialize_controller()
-		barrier_controller.previous_ball_velocity = Vector3(12.0, 0.0, 0.0)
-		var health_before_barrier := car.health
-		barrier_controller._on_ball_body_entered(barrier)
-		_check(car.health < health_before_barrier, "Un impacto a velocidad alta dana a la barrera")
-		var health_after_first_impact := car.health
-		barrier_controller._on_ball_body_entered(barrier)
-		_check(car.health == health_after_first_impact, "El contacto prolongado no dana repetidamente")
+	var health_before_barrier := car.health
+	car._previous_linear_velocity = Vector3(20.0, 0.0, 0.0)
+	car._on_body_entered(barrier)
+	_check(car.health < health_before_barrier, "Un impacto a velocidad alta dana contra la barrera")
+	var health_after_first_impact := car.health
+	car._on_body_entered(barrier)
+	_check(car.health == health_after_first_impact, "El contacto prolongado no dana repetidamente")
 
-		barrier_controller.reset_controller()
-		barrier_controller.previous_ball_velocity = Vector3(3.0, 0.0, 0.0)
-		barrier_controller._on_ball_body_exited(barrier)
-		barrier_controller._on_ball_body_entered(barrier)
-		_check(car.health == health_after_first_impact, "Un contacto lento queda por debajo del umbral")
-
-	car.speed = -12.0
-	car.update_distance_traveled(1.0)
-	_check(car.distance_traveled >= 12.0, "Marcha atras cuenta recorrido positivo")
-	car.race_time = 10.0
-	car.take_damage(0.0)
-	_check(car.is_alive, "Marcha atras prolongada no destruye el vehiculo")
+	var slow_car: RaceVehicle3D = car_scene.instantiate() as RaceVehicle3D
+	root.add_child(slow_car)
+	slow_car._previous_linear_velocity = Vector3(2.0, 0.0, 0.0)
+	slow_car._on_body_entered(barrier)
+	_check(slow_car.health == slow_car.max_health, "Un contacto lento queda por debajo del umbral")
 
 	source_a.queue_free()
 	source_b.queue_free()
+	slow_car.queue_free()
 	car.queue_free()
 
 func _test_obstacle_detection() -> void:
-	var car_scene: PackedScene = load("res://scenes/Car3D.tscn")
+	var car_scene: PackedScene = load("res://scenes/vehicle_body_3d.tscn")
 	var reducer_scene: PackedScene = load("res://scenes/obstacles/reductor_velocidad.tscn")
-	var car: Car3D = car_scene.instantiate() as Car3D
+	var car: RaceVehicle3D = car_scene.instantiate() as RaceVehicle3D
 	var reducer: Node = reducer_scene.instantiate()
 	root.add_child(car)
 	root.add_child(reducer)
-	car.ball = car.get_node("Ball") as RigidBody3D
 
 	var detector: Node = reducer.get_node("Detector")
 	_check(detector != null, "El script del reductor está asociado al Area3D")
 
-	var ball: RigidBody3D = car.ball
-	detector._on_body_entered(ball)
+	detector._on_body_entered(car)
 	var car_id := car.get_instance_id()
-	_check(detector.active_cars.has(car_id), "El Ball hijo de Car3D se identifica correctamente")
+	_check(detector.active_cars.has(car_id), "El vehículo se identifica correctamente")
 	_check(car.speed_modifiers.has(detector.get_instance_id()), "El reductor registra el modificador en el vehículo")
 
-	detector._on_body_entered(ball)
+	detector._on_body_entered(car)
 	_check(detector.active_cars.size() == 1, "La entrada repetida no crea registros duplicados")
 
-	detector._on_body_exited(ball)
+	detector._on_body_exited(car)
 	_check(not detector.active_cars.has(car_id), "La salida elimina el registro activo")
 	_check(car.speed_modifiers[detector.get_instance_id()].recovery_timer == detector.recovery_time, "La salida transmite el tiempo de recuperación")
 
@@ -144,30 +131,22 @@ func _test_obstacle_detection() -> void:
 	car.queue_free()
 
 func _test_vehicle_impacts() -> void:
-	var car_scene: PackedScene = load("res://scenes/Car3D.tscn")
-	var car_a: Car3D = car_scene.instantiate() as Car3D
-	var car_b: Car3D = car_scene.instantiate() as Car3D
+	var car_scene: PackedScene = load("res://scenes/vehicle_body_3d.tscn")
+	var car_a: RaceVehicle3D = car_scene.instantiate() as RaceVehicle3D
+	var car_b: RaceVehicle3D = car_scene.instantiate() as RaceVehicle3D
 	root.add_child(car_a)
 	root.add_child(car_b)
-	car_a.ball = car_a.get_node("Ball") as RigidBody3D
-	car_b.ball = car_b.get_node("Ball") as RigidBody3D
 
-	var controller_a: Node = car_a.get_node("ImpactController")
-	var controller_b: Node = car_b.get_node("ImpactController")
-	controller_a.initialize_controller()
-	controller_b.initialize_controller()
-
-	controller_a.previous_ball_velocity = Vector3(20.0, 0.0, 0.0)
-	controller_b.previous_ball_velocity = Vector3(18.0, 0.0, 0.0)
+	car_a._previous_linear_velocity = Vector3(20.0, 0.0, 0.0)
+	car_b.linear_velocity = Vector3(20.0, 0.0, 0.0)
 	var health_a := car_a.health
-	controller_a._on_ball_body_entered(car_b.ball)
+	car_a._on_body_entered(car_b)
 	_check(car_a.health == health_a, "Vehiculos en el mismo sentido reciben poco o ningun dano")
 
-	controller_a.reset_controller()
-	controller_a.previous_ball_velocity = Vector3(20.0, 0.0, 0.0)
-	controller_b.previous_ball_velocity = Vector3(-20.0, 0.0, 0.0)
+	car_a._previous_linear_velocity = Vector3(20.0, 0.0, 0.0)
+	car_b.linear_velocity = Vector3(-20.0, 0.0, 0.0)
 	health_a = car_a.health
-	controller_a._on_ball_body_entered(car_b.ball)
+	car_a._on_body_entered(car_b)
 	_check(car_a.health < health_a, "Vehiculos opuestos producen dano por velocidad relativa")
 
 func _check(condition: bool, label: String) -> void:

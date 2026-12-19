@@ -37,12 +37,12 @@ func _test_vehicle_choices() -> void:
 	var selector := test_world.get_node("CanvasLayer/HUD/InfoPanel/VBox/VehicleSelector") as OptionButton
 	var camera := test_world.get_node("CameraRig3D") as CameraRig3D
 	_check(test_world.get("car") is VehicleBody3D, "VehicleBody3D está seleccionado al iniciar")
-	_check(selector.item_count == 2, "Selector ofrece los dos vehículos")
+	_check(selector.item_count == 1, "Selector ofrece únicamente VehicleBody3D")
 
-	selector.select(1)
-	test_world.call("_on_vehicle_selected", 1)
+	selector.select(0)
+	test_world.call("_on_vehicle_selected", 0)
 	var selected_vehicle: Node3D = test_world.get("car") as Node3D
-	_check(selected_vehicle is VehicleBody3D, "Se puede cambiar a VehicleBody3D")
+	_check(selected_vehicle is VehicleBody3D, "El vehículo activo es VehicleBody3D")
 	_check(camera.target_car == selected_vehicle, "La cámara sigue al VehicleBody3D")
 	_check(test_world.get_node("CanvasLayer/HUD/HealthLabel").visible, "Salud se muestra en VehicleBody3D")
 	_check(test_world.get_node("CanvasLayer/HUD/TurboLabel").visible, "Turbo se muestra en VehicleBody3D")
@@ -60,13 +60,5 @@ func _test_vehicle_choices() -> void:
 			test_world.get_node("CanvasLayer/HUD/TurboLabel").text == "Turbo: 40%",
 			"El HUD muestra el turbo de VehicleBody3D"
 		)
-
-	selector.select(0)
-	test_world.call("_on_vehicle_selected", 0)
-	selected_vehicle = test_world.get("car") as Node3D
-	_check(selected_vehicle is Car3D, "Se puede volver a Car3D")
-	_check(camera.target_car == selected_vehicle, "La cámara vuelve a seguir a Car3D")
-	_check(test_world.get_node("CanvasLayer/HUD/HealthLabel").visible, "Salud vuelve a mostrarse en Car3D")
-	_check(test_world.get_node("CanvasLayer/HUD/TurboLabel").visible, "Turbo vuelve a mostrarse en Car3D")
 
 	_finish()

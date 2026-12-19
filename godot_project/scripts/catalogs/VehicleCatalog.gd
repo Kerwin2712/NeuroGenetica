@@ -1,8 +1,7 @@
 class_name VehicleCatalog
 
 # Catálogo de vehículos.
-# Todos los modos activos usan VehicleBody3D; Car3D se conserva para comparar
-# el comportamiento en TestWorld3D.
+# Todos los modos activos usan VehicleBody3D.
 
 const VEHICLES := [
 	{

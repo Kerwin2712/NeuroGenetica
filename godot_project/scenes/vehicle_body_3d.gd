@@ -74,8 +74,8 @@ var brain: GodotBrain
 ## al centro de masa. En VehicleBody3D escalar `engine_force` sólo aumenta el
 ## par en las ruedas motrices y gran parte se pierde en patinaje y cabeceo del
 ## chasis, por lo que el turbo apenas se notaba; este empuje complementario
-## (análogo a la fuerza central que ya usa Car3D) hace que el turbo acelere de
-## forma clara sin alterar los factores documentados de velocidad/aceleración.
+## hace que el turbo acelere de forma clara sin alterar los factores
+## documentados de velocidad/aceleración.
 @export_range(0.0, 2.0, 0.05) var turbo_extra_force_factor: float = 2.0
 var turbo: float = 100.0
 var turbo_active: bool = false
@@ -919,7 +919,7 @@ func _get_interaction_profile(body: Node) -> VehicleInteractionProfile:
 func _find_vehicle_owner(body: Node) -> Node3D:
 	var current: Node = body
 	while current != null:
-		if current is VehicleBody3D or current is Car3D:
+		if current is VehicleBody3D:
 			return current as Node3D
 		current = current.get_parent()
 	return null
@@ -928,11 +928,6 @@ func _find_vehicle_owner(body: Node) -> Node3D:
 func _get_other_velocity(body: Node, vehicle_owner: Node3D) -> Vector3:
 	if vehicle_owner is VehicleBody3D:
 		return vehicle_owner.linear_velocity
-	if vehicle_owner is Car3D:
-		var controller := vehicle_owner.get_node_or_null("ImpactController")
-		if controller != null and controller.has_method("get_previous_linear_velocity"):
-			return controller.call("get_previous_linear_velocity")
-		return vehicle_owner.velocity
 	if body is RigidBody3D:
 		return body.linear_velocity
 	if body is CharacterBody3D:

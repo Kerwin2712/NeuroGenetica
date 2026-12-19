@@ -22,7 +22,7 @@ El sistema aplica el principio de **Responsabilidad Única (SRP)** y desacopla l
 └──────────┬──────────┘          └───────────┬───────────┘          └──────────┬──────────┘
            │                                 │                                 │
 ┌──────────┴──────────┐          ┌───────────┴───────────┐          ┌──────────┴──────────┐
-│ - Track3D.gd        │          │ - Car3D.gd (100 HP)   │          │ - CameraRig3D.gd    │
+│ - Track3D.gd        │          │ - RaceVehicle3D (HP)  │          │ - CameraRig3D.gd    │
 │ - SpatialTree3D.gd  │          │ - Raycasting (d²,1/R) │          │ - Menú / Semáforo   │
 │   (AABB O(log P))   │          │ - MaxHeap.gd O(k lgN) │          │ - Telemetría (I)    │
 └─────────────────────┘          └───────────┬───────────┘          │ - Podio / JSON (G)  │
@@ -62,11 +62,11 @@ NeuroGenetica/
 │   │   └── liblibneurogenetica...dll # Binario nativo de GodotBrain + NeuralNetwork
 │   ├── scenes/                       # Escenas tridimensionales y de respaldo
 │   │   ├── Main3D.tscn               # Escena principal 3D (pista, parrilla, luces, cámara y HUD)
-│   │   └── Car3D.tscn                # Prefab 3D del vehículo (chasis, ruedas, faros y colisionador)
+│   │   └── vehicle_body_3d.tscn      # Prefab 3D del vehículo (VehicleBody3D con ruedas, chasis y sensores)
 │   ├── scripts/                      # Lógica 3D, estructuras espaciales y UI en GDScript
 │   │   ├── SimulationManager3D.gd    # Orquestador: Menú, Copa, Semáforo, Podio, Telemetría y JSON
 │   │   ├── Track3D.gd                # Circuito 3D de 4 carriles, muros y depuración de cuadrantes
-│   │   ├── Car3D.gd                  # Física 3D, daño HP y sensores optimizados (d² y 1/R)
+│   │   └── (vehículo) vehicle_body_3d.gd # Física 3D VehicleBody3D, daño HP y sensores de la IA
 │   │   ├── SpatialTree3D.gd          # Árbol de partición espacial 3D (AABB, 0 asignaciones en heap)
 │   │   ├── MaxHeap.gd                # Montículo Máximo (Cola de Prioridad) para podio y elitismo
 │   │   └── CameraRig3D.gd            # 4 vistas: GTA Cenital, Isométrica Libre/Auto y 3ª Persona
@@ -110,7 +110,7 @@ NeuroGenetica/
 - **`SimulationManager3D.gd`**: Controla los estados globales del juego (`MENU`, `COUNTDOWN`, `RACING`, `RESULTS`), la parrilla de 10 vehículos en 4 carriles, el sistema de puntos de la Copa, la carga/guardado de escuderías en `.json`, la telemetría (`I`) y la transición entre rondas usando `MaxHeap.gd`.
 - **`Track3D.gd`**: Construye procedimentalmente la malla 3D del circuito (asfalto de 22 m de ancho, 4 carriles discontinuos, bordillos rojiblancos y muros colisionables) e indexa sus 138 segmentos dentro de `SpatialTree3D`. Permite alternar el wireframe de depuración con `Q`.
 - **`SpatialTree3D.gd`**: Árbol espacial jerárquico basado en cajas `AABB` tridimensionales. Realiza consultas `is_on_track` en tiempo **$O(\log P)$** sin asignaciones dinámicas por fotograma (sin `duplicate()` ni lambdas de ordenamiento) y genera una malla 3D de cajas para inspección visual.
-- **`Car3D.gd`**: Implementa el movimiento físico 3D, dirección dependiente de la velocidad, sistema de energía (100 HP con daño proporcional al impacto y desgaste sobre el pasto), y sensores de raycasting optimizados con distancias al cuadrado ($d^2$) y multiplicación por recíproco (`INV_MAX_RANGE`).
+- **`scenes/vehicle_body_3d.gd` (`RaceVehicle3D`)**: Implementa el vehículo físico `VehicleBody3D`, dirección dependiente de la velocidad, sistema de energía (100 HP con daño proporcional al impacto y desgaste sobre el pasto), turbo, reaparición y sensores de raycasting para la red neuronal.
 - **`MaxHeap.gd`**: Montículo binario genérico (`push`, `pop_max`, `sift_up`, `sift_down`, `get_top_k`) usado para clasificar el podio y seleccionar a los mejores genomas élite en **$O(k \log N)$**.
 - **`CameraRig3D.gd`**: Interpola suavemente entre vista **GTA Cenital**, **Isométrica Libre** (arrastre + zoom), **Isométrica de Auto** y **Tercera Persona**.
 
@@ -155,7 +155,7 @@ En cada paso físico de Godot Engine 4 (60 Hz, escalable a $\times 2$ y $\times 
                     │  2. Sensores y Consultas 3D       │
                     │  - Track3D → SpatialTree3D        │
                     │    is_on_track() en O(log P)      │
-                    │  - Car3D → Rayos optimizados      │
+                    │  - RaceVehicle3D → Sensores       │
                     │    (distancias d² y 1/R_max)      │
                     └─────────────────┬─────────────────┘
                                       │

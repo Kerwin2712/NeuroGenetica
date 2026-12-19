@@ -758,5 +758,6 @@ mesh = SubResource("ArrayMesh_8rr60")
 skeleton = NodePath("")
 
 [node name="AudioVehiculo3D" type="Node3D" parent="." unique_id=1518293377]
+script = ExtResource("4_audio_vehiculo")
 
 [node name="VehiclePowerSystem" type="VehiclePowerSystem" parent="."]

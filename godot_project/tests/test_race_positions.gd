@@ -30,15 +30,10 @@ func _initialize() -> void:
 
 func _set_vehicle_position(vehicle: Node3D, pos: Vector3) -> void:
 	vehicle.global_position = pos
-	if vehicle is Car3D:
-		var car := vehicle as Car3D
-		car.ball.global_position = Vector3(pos.x, car._locked_ball_y, pos.z)
 
 
 func _step_vehicle(vehicle: Node3D, delta: float = 0.016) -> void:
-	if vehicle is Car3D:
-		(vehicle as Car3D)._physics_process(delta)
-	elif vehicle is RaceVehicle3D:
+	if vehicle is RaceVehicle3D:
 		(vehicle as RaceVehicle3D)._physics_process(delta)
 
 
@@ -67,8 +62,7 @@ func _run() -> void:
 
 	_test_track_doors()
 	_test_sorting()
-	await _test_vehicle_progress(true)
-	await _test_vehicle_progress(false)
+	await _test_vehicle_progress()
 	track.free()
 
 	print("RACE_POSITIONS_RESULT=", all_ok)
@@ -147,25 +141,15 @@ func _test_sorting() -> void:
 	manager.free()
 
 
-func _test_vehicle_progress(is_race_vehicle: bool) -> void:
-	var etiqueta := "RaceVehicle3D" if is_race_vehicle else "Car3D"
-	print("-- Progreso de carrera en %s --" % etiqueta)
-	var vehicle
-	if is_race_vehicle:
-		var scene := load("res://scenes/vehicle_body_3d.tscn") as PackedScene
-		vehicle = scene.instantiate() as RaceVehicle3D
-	else:
-		var scene := load("res://scenes/Car3D.tscn") as PackedScene
-		vehicle = scene.instantiate() as Car3D
+func _test_vehicle_progress() -> void:
+	print("-- Progreso de carrera en RaceVehicle3D --")
+	var scene := load("res://scenes/vehicle_body_3d.tscn") as PackedScene
+	var vehicle := scene.instantiate() as RaceVehicle3D
 	root.add_child(vehicle)
 	await process_frame
 
 	vehicle.set_physics_process(false)
-	if vehicle is Car3D:
-		(vehicle as Car3D).is_frozen = false
-		(vehicle as Car3D).is_player = true
-	else:
-		(vehicle as RaceVehicle3D).is_player = true
+	vehicle.is_player = true
 	vehicle.track_ref = track
 	vehicle.laps_to_finish = 2
 	var spawn := Transform3D(Basis.IDENTITY, track.checkpoints[0] - track.checkpoint_tangents[0] * 4.0)
