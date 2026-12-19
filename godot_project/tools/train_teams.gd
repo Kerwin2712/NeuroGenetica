@@ -11,8 +11,6 @@ extends SceneTree
 # Uso:
 #   godot --headless --path godot_project --script tools/train_teams.gd
 
-const MaxHeap = preload("res://scripts/MaxHeap.gd")
-
 const POP_SIZE := 10
 const SIM_TIME_SCALE := 10.0
 const PHYSICS_STEPS_PER_FRAME := 32

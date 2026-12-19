@@ -258,8 +258,8 @@ func _physics_process(delta: float) -> void:
 	race_time += delta
 	var throttle_input := 0.0
 	var steering_input := 0.0
+	var profile_slot := manual_control_slot if manual_control_slot >= 0 else LocalPlayerControls3D.PlayerSlot.JUGADOR_1
 	if is_player:
-		var profile_slot := manual_control_slot if manual_control_slot >= 0 else LocalPlayerControls3D.PlayerSlot.JUGADOR_1
 		var control_input := LocalPlayerControls3D.get_move_input(profile_slot)
 		steering_input = control_input["steer"]
 		throttle_input = control_input["throttle"]
@@ -268,7 +268,6 @@ func _physics_process(delta: float) -> void:
 		if outputs.size() >= 2:
 			steering_input = clampf(outputs[0], -1.0, 1.0)
 			throttle_input = clampf(outputs[1], -1.0, 1.0)
-	var profile_slot := manual_control_slot if manual_control_slot >= 0 else LocalPlayerControls3D.PlayerSlot.JUGADOR_1
 	_update_turbo(delta, throttle_input, is_player and LocalPlayerControls3D.is_turbo_pressed(profile_slot))
 
 	var forward := global_transform.basis.z

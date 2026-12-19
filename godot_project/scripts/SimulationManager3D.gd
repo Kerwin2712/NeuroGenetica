@@ -7,7 +7,6 @@ class_name SimulationManager3D
 
 signal exited_to_menu
 
-const MaxHeap = preload("res://scripts/MaxHeap.gd")
 const SPLIT_SCREEN_SCRIPT: Script = preload("res://scripts/SplitScreenManager3D.gd")
 const DISTRIBUCION_BANNER_INFERIOR: Script = preload("res://scripts/ui/DistribucionBannerInferior.gd")
 const GO_START_SPEED_THRESHOLD: float = 1.0

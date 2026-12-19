@@ -19,6 +19,21 @@ func _ejecutar() -> void:
 	var definition = load("res://resources/powers/oil_trap_power.tres")
 	_check(definition != null, "El recurso de poder del aceite carga.")
 
+	var track_scene := load(RaceConfig.default_config().get_track_scene()) as PackedScene
+	_check(track_scene != null, "El circuito predeterminado carga.")
+	if track_scene != null:
+		var track := track_scene.instantiate() as Track3D
+		root.add_child(track)
+		await process_frame
+		var track_pickups := track.find_children("OilPowerPickup_*", "PowerPickupBase", true, false)
+		_check(track_pickups.size() == 2, "El circuito de carrera genera dos bidones sobre la pista.")
+		for pickup in track_pickups:
+			_check(pickup.get("pickup_logic_enabled") == true, "Cada generador del circuito permite recoger poderes.")
+			_check(pickup.get_node("BaseVisualContainer").visible, "La base del generador queda visible en carrera.")
+			_check(pickup.get_node("PickupAnchor").visible, "El bidón del generador queda visible en carrera.")
+		track.queue_free()
+		await process_frame
+
 	var carrier_world := Node3D.new()
 	carrier_world.name = "MundoPruebaPoderes"
 	root.add_child(carrier_world)
@@ -174,6 +189,7 @@ func _ejecutar() -> void:
 				break
 		_check(picked_up, "El contacto de física añade el poder y oculta solo PickupAnchor.")
 		_check(base_visual.visible, "BaseVisualContainer permanece visible al recoger el poder.")
+		await process_frame
 		_check(not pickup_area.monitoring, "El área se desactiva durante el respawn.")
 
 		var respawned := false
@@ -287,6 +303,22 @@ func _probar_entrada_real_de_poderes() -> void:
 			"La trampa de J1 queda alineada con el asfalto."
 		)
 	_check(not player_1.is_under_oil_effect(), "El emisor conserva inmunidad a su propia trampa.")
+	var trap_from_j1 := _get_oil_trap(world)
+	if trap_from_j1 != null:
+		player_2.global_position = Vector3(
+			trap_from_j1.global_position.x,
+			0.4,
+			trap_from_j1.global_position.z
+		)
+		var second_player_hit := false
+		for _frame in range(30):
+			await physics_frame
+			if player_2.is_under_oil_effect():
+				second_player_hit = true
+				break
+		_check(second_player_hit, "El charco lanzado por J1 afecta al otro vehículo al pisarlo.")
+	player_2.clear_oil_effect()
+	player_2.global_position = Vector3(15.0, 1.0, 0.0)
 	var release_e := InputEventKey.new()
 	release_e.keycode = KEY_E
 	release_e.physical_keycode = KEY_E

@@ -90,7 +90,7 @@ bool OilTrapPowerBehavior::execute(Node3D *p_vehicle, const Ref<PowerDefinition>
     }
 
     trap->set_meta("source_vehicle_id", (int64_t)p_vehicle->get_instance_id());
-    Transform3D trap_global_transform = trap->get_global_transform();
+    Transform3D trap_global_transform = trap->get_transform();
     trap_global_transform.origin = spawn_position;
     trap->set_transform(spawn_root_3d->get_global_transform().affine_inverse() * trap_global_transform);
     spawn_root->add_child(trap);

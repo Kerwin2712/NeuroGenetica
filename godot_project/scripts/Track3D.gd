@@ -1,7 +1,7 @@
 extends Node3D
 class_name Track3D
 
-const SpatialTree3D = preload("res://scripts/SpatialTree3D.gd")
+const POWER_PICKUP_SCENE_PATH := "res://scenes/Poderes/Generadores/oil_power_pickup.tscn"
 
 @export var track_width: float = 22.0  # Ancho de pista para 4-5 carriles
 @export var barrier_height: float = 2.2
@@ -89,6 +89,7 @@ func build_track():
 	generate_lane_markings()
 	generate_start_finish_line()
 	place_track_obstacles()
+	place_power_pickups()
 
 	# Construir Árbol de Partición Espacial 3D (SpatialTree3D) para consultas O(log N)
 	build_spatial_tree()
@@ -119,6 +120,35 @@ func place_track_obstacles():
 		reducer.position = curr + norm * float(placements[i]["lane_offset"]) + Vector3(0.0, 0.08, 0.0)
 		reducer.basis = Basis(norm, Vector3.UP, -dir)
 		reducer.scale = Vector3(2.4, 1.0, 1.4)
+
+func place_power_pickups() -> void:
+	if centerline_points.size() < 20:
+		return
+
+	var pickup_scene := load(POWER_PICKUP_SCENE_PATH) as PackedScene
+	if pickup_scene == null:
+		push_error("Track3D: no se pudo cargar el generador de poderes: " + POWER_PICKUP_SCENE_PATH)
+		return
+
+	var placements := [
+		{"frac": 0.12, "lane_offset": -2.5},
+		{"frac": 0.46, "lane_offset": 2.5}
+	]
+	var total := centerline_points.size()
+	for i in range(placements.size()):
+		var idx := int(total * float(placements[i]["frac"])) % total
+		var curr := centerline_points[idx]
+		var nxt := centerline_points[(idx + 1) % total]
+		var dir := (nxt - curr).normalized()
+		var norm := Vector3(-dir.z, 0.0, dir.x).normalized()
+		var pickup := pickup_scene.instantiate() as Node3D
+		if pickup == null:
+			push_error("Track3D: la escena del generador no tiene una raíz Node3D.")
+			continue
+
+		pickup.name = "OilPowerPickup_Track_%d" % (i + 1)
+		pickup.position = curr + norm * float(placements[i]["lane_offset"])
+		add_child(pickup)
 
 func build_spatial_tree():
 	var min_v = Vector3(INF, -5, INF)
@@ -382,7 +412,7 @@ func get_starting_grid_transforms(car_count: int) -> Array[Transform3D]:
 
 	for i in range(car_count):
 		var lane_idx = i % 4
-		var row_idx = i / 4
+		var row_idx := i >> 2
 
 		var lane_offset = lane_offsets[lane_idx]
 		# Escalonamiento estilo F1 para mayor realismo

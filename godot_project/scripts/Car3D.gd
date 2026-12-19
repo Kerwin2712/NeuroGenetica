@@ -359,9 +359,9 @@ func _physics_process(delta: float):
 	# 1. Obtener entradas de conducción (Humano o Red Neuronal C++)
 	var steer_input: float = 0.0
 	var throttle_input: float = 0.0
+	var profile_slot := manual_control_slot if manual_control_slot >= 0 else LocalPlayerControls3D.PlayerSlot.JUGADOR_1
 
 	if is_player:
-		var profile_slot := manual_control_slot if manual_control_slot >= 0 else LocalPlayerControls3D.PlayerSlot.JUGADOR_1
 		var control_input := LocalPlayerControls3D.get_move_input(profile_slot)
 		steer_input = control_input["steer"]
 		throttle_input = control_input["throttle"]
@@ -378,7 +378,6 @@ func _physics_process(delta: float):
 		steer_input = -steer_input
 
 	# 1b. Actualizar el turbo del jugador (se consume conforme a su uso)
-	var profile_slot := manual_control_slot if manual_control_slot >= 0 else LocalPlayerControls3D.PlayerSlot.JUGADOR_1
 	var turbo_pressed: bool = is_player and LocalPlayerControls3D.is_turbo_pressed(profile_slot)
 	_update_turbo(delta, throttle_input, turbo_pressed)
 
@@ -625,14 +624,14 @@ func sync_with_ball():
 func update_distance_traveled(delta: float) -> void:
 	distance_traveled += abs(speed) * delta
 
-func align_with_y(transform: Transform3D, new_y: Vector3) -> Transform3D:
-	var right = (-transform.basis.z).cross(new_y).normalized()
+func align_with_y(p_transform: Transform3D, new_y: Vector3) -> Transform3D:
+	var right = (-p_transform.basis.z).cross(new_y).normalized()
 	if right.length_squared() < 0.001:
-		return transform
-	transform.basis.x = right
-	transform.basis.y = new_y
-	transform.basis.z = right.cross(new_y).normalized()
-	return transform.orthonormalized()
+		return p_transform
+	p_transform.basis.x = right
+	p_transform.basis.y = new_y
+	p_transform.basis.z = right.cross(new_y).normalized()
+	return p_transform.orthonormalized()
 
 
 # Lectura optimizada de sensores de distancia
